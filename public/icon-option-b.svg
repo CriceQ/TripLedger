@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="拾旅">
+  <rect width="512" height="512" rx="112" fill="#f7f6f3"/>
+  <circle cx="120" cy="330" r="14" fill="#4a5568"/>
+  <circle cx="170" cy="286" r="14" fill="#4a5568"/>
+  <circle cx="228" cy="254" r="14" fill="#4a5568"/>
+  <circle cx="292" cy="236" r="14" fill="#4a5568"/>
+  <circle cx="348" cy="230" r="10" fill="#4a5568" opacity="0.55"/>
+  <path d="M360 206 L430 168 L392 246 L380 214 Z" fill="#4a5568"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none">
+  <!-- Waves — seaside -->
+  <g stroke="#7a9eb0" stroke-width="2.5" stroke-linecap="round" fill="none">
+    <path d="M12 48 Q40 32 68 48 T124 48 T160 48"/>
+    <path d="M8 72 Q36 56 64 72 T120 72 T160 72"/>
+    <path d="M4 96 Q32 80 60 96 T116 96 T160 96"/>
+    <path d="M10 120 Q38 104 66 120 T122 120 T160 120"/>
+  </g>
+  <circle cx="118" cy="36" r="14" fill="#a8c4d4" opacity="0.55"/>
+  <circle cx="118" cy="36" r="8" fill="#c5d9e4" opacity="0.5"/>
+  <path d="M28 132 Q48 118 70 132 T112 132" stroke="#9bb8c8" stroke-width="2" fill="none" stroke-linecap="round"/>
+</svg>

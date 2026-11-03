@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none">
+  <!-- Hotpot + panda face — Chengdu -->
+  <!-- pot -->
+  <ellipse cx="78" cy="108" rx="48" ry="18" fill="#c4a484" opacity="0.45"/>
+  <path d="M30 108 V78 Q30 52 78 52 Q126 52 126 78 V108" fill="#d4b896" opacity="0.4" stroke="#b8956e" stroke-width="2.5"/>
+  <ellipse cx="78" cy="78" rx="42" ry="14" fill="#e8c4a0" opacity="0.5"/>
+  <!-- steam -->
+  <g stroke="#b0b8c4" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.55">
+    <path d="M58 48 Q54 36 60 28"/>
+    <path d="M78 44 Q74 32 80 22"/>
+    <path d="M98 48 Q102 36 96 28"/>
+  </g>
+  <!-- panda face corner -->
+  <g transform="translate(108,18)" fill="#9ca3af" opacity="0.55">
+    <circle cx="22" cy="28" r="22" fill="#d1d5db" opacity="0.7"/>
+    <ellipse cx="8" cy="14" rx="10" ry="12"/>
+    <ellipse cx="36" cy="14" rx="10" ry="12"/>
+    <ellipse cx="14" cy="28" rx="6" ry="7"/>
+    <ellipse cx="30" cy="28" rx="6" ry="7"/>
+    <circle cx="22" cy="34" r="4"/>
+  </g>
+</svg>

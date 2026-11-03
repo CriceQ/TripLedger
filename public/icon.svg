@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ShiLu">
+  <defs>
+    <!-- Soft postcard sky: dawn blue → warm sand (no mint) -->
+    <linearGradient id="sky" x1="0.1" y1="0" x2="0.95" y2="1">
+      <stop offset="0%" stop-color="#93C5FD"/>
+      <stop offset="48%" stop-color="#BFDBFE"/>
+      <stop offset="100%" stop-color="#FDE68A"/>
+    </linearGradient>
+    <filter id="lift" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0F172A" flood-opacity="0.18"/>
+    </filter>
+    <filter id="sunGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="photo">
+      <rect x="-78" y="-104" width="156" height="152" rx="6"/>
+    </clipPath>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#sky)"/>
+
+  <g transform="translate(256 256)">
+    <!-- Postage stamp: scalloped teeth on all 4 sides -->
+    <g transform="translate(-22 14) rotate(-12)" filter="url(#lift)">
+      <path
+        fill="#FFFFFF"
+        d="M-118 -78
+           H-106 A8 8 0 0 0 -90 -78
+           H-74 A8 8 0 0 0 -58 -78
+           H-42 A8 8 0 0 0 -26 -78
+           H-10 A8 8 0 0 0 6 -78
+           H22 A8 8 0 0 0 38 -78
+           H54 A8 8 0 0 0 70 -78
+           H86 A8 8 0 0 0 102 -78
+           H118
+           V-66 A8 8 0 0 0 118 -50
+           V-34 A8 8 0 0 0 118 -18
+           V-2 A8 8 0 0 0 118 14
+           V30 A8 8 0 0 0 118 46
+           V62 A8 8 0 0 0 118 78
+           V90
+           H102 A8 8 0 0 0 86 90
+           H70 A8 8 0 0 0 54 90
+           H38 A8 8 0 0 0 22 90
+           H6 A8 8 0 0 0 -10 90
+           H-26 A8 8 0 0 0 -42 90
+           H-58 A8 8 0 0 0 -74 90
+           H-90 A8 8 0 0 0 -106 90
+           H-118
+           V78 A8 8 0 0 0 -118 62
+           V46 A8 8 0 0 0 -118 30
+           V14 A8 8 0 0 0 -118 -2
+           V-18 A8 8 0 0 0 -118 -34
+           V-50 A8 8 0 0 0 -118 -66
+           V-78 Z"
+      />
+      <!-- Inner stamp frame -->
+      <rect x="-102" y="-62" width="204" height="128" rx="4" fill="none"
+            stroke="#1E293B" stroke-width="3.5" opacity="0.22"/>
+      <!-- Stamp lines -->
+      <g stroke="#1E293B" stroke-width="5" stroke-linecap="round" stroke-dasharray="8 9" opacity="0.42">
+        <line x1="-82" y1="-22" x2="52" y2="-22"/>
+        <line x1="-82" y1="6" x2="28" y2="6"/>
+        <line x1="-82" y1="34" x2="40" y2="34"/>
+      </g>
+    </g>
+
+    <!-- Polaroid -->
+    <g transform="rotate(8)" filter="url(#lift)">
+      <rect x="-92" y="-120" width="184" height="220" rx="14" fill="#FFFFFF"/>
+      <rect x="-78" y="-104" width="156" height="152" rx="6" fill="#E0F2FE"/>
+
+      <g clip-path="url(#photo)">
+        <!-- Sun, clear of ridge -->
+        <circle cx="42" cy="-52" r="26" fill="#F59E0B" filter="url(#sunGlow)"/>
+
+        <!-- One continuous ridge: left peak → valley → right peak (polyline, round joins) -->
+        <path
+          d="M-86 58
+             L-42 6
+             L-8 42
+             L48 -22
+             L86 58"
+          fill="none"
+          stroke="#1E293B"
+          stroke-width="13"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <!-- Ground line sharing the same endpoints -->
+        <path
+          d="M-86 58 H86"
+          fill="none"
+          stroke="#1E293B"
+          stroke-width="8"
+          stroke-linecap="round"
+        />
+
+        <!-- Seagull: white W -->
+        <path
+          d="M-28 -36 Q-18 -52 -8 -36 Q2 -52 12 -36"
+          fill="none"
+          stroke="#FFFFFF"
+          stroke-width="7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </g>
+
+      <!-- Date dashes -->
+      <g stroke="#1E293B" stroke-width="3.5" stroke-linecap="round" opacity="0.3">
+        <line x1="-48" y1="74" x2="-18" y2="74"/>
+        <line x1="-8" y1="74" x2="18" y2="74"/>
+        <line x1="28" y1="74" x2="50" y2="74"/>
+      </g>
+    </g>
+  </g>
+</svg>

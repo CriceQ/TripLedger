@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="拾旅">
+  <defs>
+    <radialGradient id="wash" cx="38%" cy="32%" r="70%">
+      <stop offset="0%" stop-color="#d8f3e7"/>
+      <stop offset="55%" stop-color="#eaf8f1"/>
+      <stop offset="100%" stop-color="#fafaf8"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#wash)"/>
+  <path d="M168 128 L344 128 L352 136 L344 144 L352 152 L344 160 L352 168 L344 176 L352 184 L344 192 L352 200 L344 208 L352 216 L344 224 L352 232 L344 240 L352 248 L344 256 L352 264 L344 272 L352 280 L344 288 L352 296 L344 304 L352 312 L344 320 L352 328 L344 336 L352 344 L344 352 L352 360 L344 368 L352 376 L344 384 L168 384 L160 376 L168 368 L160 360 L168 352 L160 344 L168 336 L160 328 L168 320 L160 312 L168 304 L160 296 L168 288 L160 280 L168 272 L160 264 L168 256 L160 248 L168 240 L160 232 L168 224 L160 216 L168 208 L160 200 L168 192 L160 184 L168 176 L160 168 L168 160 L160 152 L168 144 L160 136 L168 128 Z" fill="#4a5568"/>
+  <rect x="198" y="188" width="116" height="14" rx="4" fill="#fafaf8"/>
+  <rect x="198" y="226" width="116" height="14" rx="4" fill="#fafaf8"/>
+  <rect x="198" y="264" width="88" height="14" rx="4" fill="#fafaf8"/>
+  <rect x="198" y="302" width="104" height="14" rx="4" fill="#fafaf8"/>
+</svg>

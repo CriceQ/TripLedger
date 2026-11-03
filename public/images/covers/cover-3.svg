@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none">
+  <!-- Snow peaks + crescent moon — northwest -->
+  <circle cx="118" cy="36" r="18" fill="#c5b8d8" opacity="0.35"/>
+  <circle cx="126" cy="32" r="16" fill="#fafaf8"/>
+  <g fill="#9aafc4" opacity="0.75">
+    <path d="M8 128 L48 52 L78 128 Z"/>
+    <path d="M62 128 L98 40 L138 128 Z"/>
+    <path d="M108 128 L138 72 L160 128 Z"/>
+  </g>
+  <g fill="#dce6ef" opacity="0.8">
+    <path d="M48 52 L58 78 L42 74 Z"/>
+    <path d="M98 40 L110 70 L90 68 Z"/>
+  </g>
+  <path d="M8 128 H160" stroke="#8aa0b4" stroke-width="2" opacity="0.4"/>
+</svg>

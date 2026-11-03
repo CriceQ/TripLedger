@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ShiLu">
+  <defs>
+    <linearGradient id="loopBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ecfdf5"/>
+      <stop offset="100%" stop-color="#e0f2fe"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#loopBg)"/>
+  <path
+    d="M140 256
+       C140 186 204 186 256 256
+       C308 326 372 326 372 256
+       C372 186 308 186 256 256
+       C204 326 140 326 140 256"
+    fill="none"
+    stroke="#4a5568"
+    stroke-width="32"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

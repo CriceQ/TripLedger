@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+html,
+body,
+#root {
+  background-color: #f5f5f4;
+  min-height: 100%;
+}
+
+/* Injected by MainActivity on Android 15+ when env(safe-area-*) is 0 */
+:root {
+  --sat: 0px;
+  --sab: 0px;
+}
+
+body {
+  color: #37352f;
+  @apply font-sans font-light;
+}
+
+@keyframes trip-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.detail-fade-in-up {
+  animation: fade-in-up 300ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-fade-in-up {
+    animation: none;
+  }
+}
+
+@keyframes pending-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.pending-dot {
+  animation: pending-breathe 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pending-dot {
+    animation: none;
+    opacity: 0.85;
+  }
+}
+
+.trip-view {
+  animation: trip-fade 300ms ease-out;
+}
+
+/** Soft linen grain — base #f5f5f4 matches status-bar / app shell for seamless notch. */
+.paper-ledger {
+  background-color: #f5f5f4;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 3px,
+      rgba(55, 53, 47, 0.015) 3px,
+      rgba(55, 53, 47, 0.015) 4px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent,
+      transparent 3px,
+      rgba(55, 53, 47, 0.012) 3px,
+      rgba(55, 53, 47, 0.012) 4px
+    ),
+    radial-gradient(ellipse at 20% 0%, rgba(255, 248, 240, 0.4), transparent 55%),
+    radial-gradient(ellipse at 90% 30%, rgba(240, 248, 252, 0.28), transparent 50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trip-view {
+    animation: none;
+  }
+}
+
+@utility scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility touch-callout-none {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Pull-to-refresh: fill flex parent, keep list scroll inside PTR */
+.ledger-ptr.ptr,
+.ledger-ptr .ptr__children {
+  height: 100%;
+  min-height: 0;
+}
+
+.ledger-ptr .ptr__loader {
+  margin: 0;
+}
