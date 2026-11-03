@@ -57,36 +57,49 @@ npx cap sync android
 npx cap open android
 ```
 
+## 两种产物
+
+| 产物 | 给谁用 | 怎么拿 |
+|------|--------|--------|
+| **独立客户端 (APK)** | 手机用户 | GitHub [Releases](https://github.com/CriceQ/TripLedger/releases) 下载 `TripLedger-*-android.apk` |
+| **一键私有云服务端 (Docker)** | 有一台服务器的人 | 同页下载 `TripLedger-*-server-docker.zip` |
+
+拾旅**不绑定**任何公共后端。APK 首次启动会强制配置你自己的服务器地址（可手动输入或扫码）。
+
 ## Deploy PocketBase with Docker
 
-拾旅不绑定任何公共后端。下载 APK 后，首次打开会要求填写**你自己的** PocketBase 地址。
+<a id="deploy-pocketbase-with-docker"></a>
 
-### 一键启动（推荐小白）
+**解压服务端包后，在服务器上执行 `docker compose up -d --build`，即可拥有你自己的拾旅服务端和网页版。**
 
-服务器已安装 [Docker](https://docs.docker.com/get-docker/) 时，在空目录执行：
+Release 里的 `*-server-docker.zip` 已包含：预构建网页 `dist/`、`Dockerfile`、`docker-compose.yml`、PocketBase linux_amd64 二进制。镜像构建**不再依赖 npm**（适合国内服务器）。
+
+### 一键启动（推荐：用 Release 包）
 
 ```bash
-mkdir -p pb_data && docker run -d \
-  --name tripledger-pb \
-  --restart unless-stopped \
-  -p 8090:8090 \
-  -v "$PWD/pb_data:/pb_data" \
-  ghcr.io/muchobien/pocketbase:latest
+unzip TripLedger-*-server-docker.zip -d tripledger-server
+cd tripledger-server
+docker compose up -d --build
 ```
 
 然后：
 
-1. 浏览器打开 `http://服务器公网IP:8090/_/` 创建管理员账号
-2. 按本仓库 `scripts/` 说明导入集合 / 规则（或自行建表）
-3. 在 App「配置服务器地址」填入：`http://服务器公网IP:8090`（若挂了反代路径，带上路径，如 `https://example.com/pb`）
+1. 浏览器打开 `http://服务器IP:8090/_/` 创建 PocketBase 管理员
+2. 按仓库 [scripts/README.md](./scripts/README.md) 导入集合 / 规则（首次必要）
+3. 网页版：`http://服务器IP:8090/`（与 API 同源，无需再配地址）
+4. 手机 App：打开 `http://服务器IP:8090/connect.html`，用 App 内「扫码配置」扫描二维码
 
-云厂商安全组 / 防火墙需放行 **8090**（或你反代的 80/443）。
+数据目录挂载在 `./pb_data`。云厂商安全组请放行 **8090**（或你反代的 80/443）。
 
-### 不用 Docker
+从源码构建时：先在本机 `npm run build`，再把 [PocketBase linux_amd64 zip](https://github.com/pocketbase/pocketbase/releases) 重命名为 `pocketbase_linux_amd64.zip` 放到仓库根目录，然后 `docker compose up -d --build`。
 
-从 [PocketBase 官网](https://pocketbase.io/docs/) 下载对应系统二进制，解压后运行 `./pocketbase serve --http=0.0.0.0:8090`。
+常用命令：
 
-生产环境建议再套 Nginx / Caddy 做 HTTPS，参见 [Going to production](https://pocketbase.io/docs/going-to-production/)。
+```bash
+docker compose logs -f
+docker compose down
+docker compose up -d --build
+```
 
 ## Environment
 

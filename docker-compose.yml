@@ -1,0 +1,10 @@
+services:
+  tripledger:
+    build: .
+    container_name: tripledger
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    volumes:
+      # PocketBase data (users, collections, files) — keep across upgrades
+      - ./pb_data:/app/pb_data

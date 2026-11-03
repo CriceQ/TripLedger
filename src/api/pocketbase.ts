@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import PocketBase from 'pocketbase'
 
 export const CUSTOM_PB_URL_KEY = 'custom_pb_url'
@@ -20,6 +21,28 @@ export function getDefaultPocketBaseUrl(): string {
   return import.meta.env.VITE_POCKETBASE_URL?.trim() || 'http://127.0.0.1:8090'
 }
 
+/**
+ * When the SPA is hosted by PocketBase (Docker pb_public), API is same-origin.
+ * Also supports nginx prefix mounts like http://host/pb/ → API root http://host/pb.
+ * Skip on native Capacitor shells and Vite dev server.
+ */
+export function getSameOriginPocketBaseUrl(): string | null {
+  if (typeof window === 'undefined') return null
+  if (Capacitor.isNativePlatform()) return null
+  if (import.meta.env.DEV) return null
+  const { protocol, host, pathname } = window.location
+  if (!protocol.startsWith('http') || !host) return null
+  const origin = `${protocol}//${host}`.replace(/\/+$/, '')
+  // Production 120 nginx: /pb/ → PocketBase root; /tl/ → Docker preview
+  if (pathname === '/pb' || pathname.startsWith('/pb/')) {
+    return `${origin}/pb`
+  }
+  if (pathname === '/tl' || pathname.startsWith('/tl/')) {
+    return `${origin}/tl`
+  }
+  return origin
+}
+
 export function getStoredPocketBaseUrl(): string | null {
   try {
     const raw = localStorage.getItem(CUSTOM_PB_URL_KEY)?.trim() ?? ''
@@ -29,13 +52,19 @@ export function getStoredPocketBaseUrl(): string | null {
   }
 }
 
-/** Resolved URL: custom localStorage first, then build-time env default. */
+/** Resolved URL: custom → same-origin (web) → build-time env default. */
 export function getPocketBaseUrl(): string {
-  return getStoredPocketBaseUrl() || getDefaultPocketBaseUrl()
+  return (
+    getStoredPocketBaseUrl() ||
+    getSameOriginPocketBaseUrl() ||
+    getDefaultPocketBaseUrl()
+  )
 }
 
 export function isUsingDefaultPocketBaseUrl(): boolean {
-  return !getStoredPocketBaseUrl()
+  if (getStoredPocketBaseUrl()) return false
+  if (getSameOriginPocketBaseUrl()) return false
+  return true
 }
 
 export function normalizePocketBaseUrl(raw: string): string {
@@ -59,6 +88,35 @@ export function normalizePocketBaseUrl(raw: string): string {
   return `${parsed.protocol}//${parsed.host}${parsed.pathname}`.replace(/\/+$/, '')
 }
 
+/** Accept plain URL, JSON `{url|pb}`, or `tripledger://configure?url=`. */
+export function parseServerConfigQrPayload(raw: string): string {
+  const text = raw.trim()
+  if (!text) throw new Error('未识别到服务器地址')
+
+  if (text.startsWith('{')) {
+    try {
+      const data = JSON.parse(text) as { url?: unknown; pb?: unknown }
+      const candidate = String(data.url ?? data.pb ?? '').trim()
+      if (candidate) return normalizePocketBaseUrl(candidate)
+    } catch {
+      // fall through
+    }
+  }
+
+  if (/^tripledger:/i.test(text)) {
+    try {
+      const normalized = text.replace(/^tripledger:/i, 'https:')
+      const parsed = new URL(normalized)
+      const candidate = parsed.searchParams.get('url')?.trim()
+      if (candidate) return normalizePocketBaseUrl(candidate)
+    } catch {
+      // fall through
+    }
+  }
+
+  return normalizePocketBaseUrl(text)
+}
+
 export function isBlockedDeveloperPocketBaseUrl(url: string): boolean {
   try {
     const normalized = normalizePocketBaseUrl(url)
@@ -70,10 +128,14 @@ export function isBlockedDeveloperPocketBaseUrl(url: string): boolean {
 }
 
 /**
- * Open-source gate: require a user-owned PocketBase URL before login.
- * Empty custom URL, or pointing at the developer private host, both force setup.
+ * Open-source gate for native APK: require a user-owned PocketBase URL.
+ * Web hosted by Docker/PocketBase uses same-origin and skips this gate.
  */
 export function needsForcedServerConfig(): boolean {
+  if (getSameOriginPocketBaseUrl()) {
+    const stored = getStoredPocketBaseUrl()
+    return Boolean(stored && isBlockedDeveloperPocketBaseUrl(stored))
+  }
   const stored = getStoredPocketBaseUrl()
   if (!stored) return true
   return isBlockedDeveloperPocketBaseUrl(stored)
