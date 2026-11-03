@@ -18,7 +18,12 @@ import {
   savePendingExpenses,
   toDraftFromPending,
 } from './api/pendingExpenses'
-import { isRequestAborted, pb, withTimeout } from './api/pocketbase'
+import {
+  isRequestAborted,
+  needsForcedServerConfig,
+  pb,
+  withTimeout,
+} from './api/pocketbase'
 import {
   countSpaceMembersFast,
   displaySpaceLabel,
@@ -1782,6 +1787,16 @@ function App() {
     let cancelled = false
 
     async function hydrateAuth() {
+      // Open-source builds must configure their own PocketBase before any session.
+      if (needsForcedServerConfig()) {
+        pb.authStore.clear()
+        if (!cancelled) {
+          setAuthed(false)
+          setAuthReady(true)
+        }
+        return
+      }
+
       // JWT may still look valid locally after server-side invalidation.
       const hadSession = pb.authStore.isValid && Boolean(pb.authStore.record?.id)
       if (pb.authStore.isValid) {

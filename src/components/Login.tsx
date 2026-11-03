@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { pb } from '../api/pocketbase'
+import {
+  isUsingDefaultPocketBaseUrl,
+  needsForcedServerConfig,
+  pb,
+} from '../api/pocketbase'
+import ServerConfigModal from './ServerConfigModal'
 import { showToast } from './Toast'
 
 const lineField =
@@ -129,8 +134,22 @@ export default function Login({ onAuthed }: LoginProps) {
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [busy, setBusy] = useState(false)
   const [resendLeft, setResendLeft] = useState(0)
+  const [forceServerConfig, setForceServerConfig] = useState(() =>
+    needsForcedServerConfig(),
+  )
+  const [serverOpen, setServerOpen] = useState(() => needsForcedServerConfig())
+  const [usingDefaultServer, setUsingDefaultServer] = useState(() =>
+    isUsingDefaultPocketBaseUrl(),
+  )
 
   const resendCooling = resendLeft > 0
+
+  useEffect(() => {
+    const forced = needsForcedServerConfig()
+    setForceServerConfig(forced)
+    setUsingDefaultServer(isUsingDefaultPocketBaseUrl())
+    if (forced) setServerOpen(true)
+  }, [])
 
   useEffect(() => {
     if (!resendCooling) return
@@ -214,6 +233,12 @@ export default function Login({ onAuthed }: LoginProps) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (needsForcedServerConfig()) {
+      setForceServerConfig(true)
+      setServerOpen(true)
+      showToast('请先配置您自己的服务器地址')
+      return
+    }
     const identity = email.trim()
     const name = displayName.trim()
     if (!identity || !password) {
@@ -370,6 +395,18 @@ export default function Login({ onAuthed }: LoginProps) {
             </button>
           </div>
         </div>
+        <ServerConfigModal
+          open={serverOpen}
+          required={forceServerConfig}
+          onClose={() => {
+            if (forceServerConfig) return
+            setServerOpen(false)
+          }}
+          onSaved={() => {
+            setForceServerConfig(needsForcedServerConfig())
+            setUsingDefaultServer(isUsingDefaultPocketBaseUrl())
+          }}
+        />
       </div>
     )
   }
@@ -382,6 +419,11 @@ export default function Login({ onAuthed }: LoginProps) {
       <p className="mt-3 text-center text-sm font-light text-[#787774]">
         {isRegister ? '创建账号，验证邮箱后即可登录' : '验证通过后登录，与另一半同步记账'}
       </p>
+      {usingDefaultServer ? (
+        <p className="mt-3 text-center text-[11px] font-light leading-relaxed text-[#c4c4c0]">
+          当前为开发者默认服务器，建议在底部配置您自己的服务器。
+        </p>
+      ) : null}
       <form className="mt-12 space-y-6" onSubmit={handleSubmit}>
         {isRegister ? (
           <label className="block space-y-1.5">
@@ -448,8 +490,28 @@ export default function Login({ onAuthed }: LoginProps) {
           >
             {isRegister ? '已有账号？去登录' : '没有账号？去注册'}
           </button>
+          <button
+            className="min-h-10 w-full text-[11px] font-light text-[#c4c4c0] transition-opacity active:opacity-70"
+            type="button"
+            disabled={busy}
+            onClick={() => setServerOpen(true)}
+          >
+            ⚙️ 配置服务器地址
+          </button>
         </div>
       </form>
+      <ServerConfigModal
+        open={serverOpen}
+        required={forceServerConfig}
+        onClose={() => {
+          if (forceServerConfig) return
+          setServerOpen(false)
+        }}
+        onSaved={() => {
+          setForceServerConfig(needsForcedServerConfig())
+          setUsingDefaultServer(isUsingDefaultPocketBaseUrl())
+        }}
+      />
     </div>
   )
 }

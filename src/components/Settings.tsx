@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { CapacitorUpdater } from '@capgo/capacitor-updater'
 import type { LatestVersion } from '@capgo/capacitor-updater'
 import { useEffect, useState } from 'react'
-import { pb } from '../api/pocketbase'
+import { getCurrentPocketBaseUrl, pb } from '../api/pocketbase'
 import { useEmailVerified } from '../hooks/useEmailVerified'
 import {
   loadDefaultCurrency,
@@ -12,6 +12,7 @@ import {
 } from '../storage'
 import { CURRENCIES } from '../types'
 import CenterModal from './CenterModal'
+import ServerConfigModal from './ServerConfigModal'
 import { showToast } from './Toast'
 
 const VERIFY_COOLDOWN_SEC = 60
@@ -108,6 +109,8 @@ export default function Settings({ onLogout }: SettingsProps) {
     () => String(pb.authStore.record?.name ?? '').trim() || '我',
   )
   const [prefOpen, setPrefOpen] = useState(false)
+  const [serverOpen, setServerOpen] = useState(false)
+  const [serverUrl, setServerUrl] = useState(() => getCurrentPocketBaseUrl())
   const [aboutOpen, setAboutOpen] = useState(false)
   const [updateState, setUpdateState] = useState<UpdateState>('idle')
   const [updateInfo, setUpdateInfo] = useState<LatestVersion | null>(null)
@@ -373,6 +376,18 @@ export default function Settings({ onLogout }: SettingsProps) {
         <button
           type="button"
           className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
+          onClick={() => setServerOpen(true)}
+        >
+          <span className="shrink-0 text-sm font-light text-[#4a5568]">服务器环境</span>
+          <span className="flex min-w-0 items-center gap-1 text-xs font-light text-[#9ca3af]">
+            <span className="truncate">{serverUrl}</span>
+            <ChevronIcon />
+          </span>
+        </button>
+        <div className="border-b border-[#d4d4cf]/60" />
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
           onClick={() => setAboutOpen(true)}
         >
           <span className="text-sm font-light text-[#4a5568]">关于拾旅</span>
@@ -507,6 +522,15 @@ export default function Settings({ onLogout }: SettingsProps) {
           </div>
         </div>
       </CenterModal>
+
+      <ServerConfigModal
+        open={serverOpen}
+        onClose={() => setServerOpen(false)}
+        onSaved={(url) => {
+          setServerUrl(url)
+          onLogout()
+        }}
+      />
 
       <CenterModal
         open={aboutOpen}

@@ -31,7 +31,7 @@ npm install
 cp .env.example .env
 ```
 
-Edit `.env`:
+Edit `.env` (build-time fallback only — open-source APK users must configure their own URL in the app):
 
 ```bash
 VITE_POCKETBASE_URL=http://127.0.0.1:8090
@@ -57,13 +57,46 @@ npx cap sync android
 npx cap open android
 ```
 
+## Deploy PocketBase with Docker
+
+拾旅不绑定任何公共后端。下载 APK 后，首次打开会要求填写**你自己的** PocketBase 地址。
+
+### 一键启动（推荐小白）
+
+服务器已安装 [Docker](https://docs.docker.com/get-docker/) 时，在空目录执行：
+
+```bash
+mkdir -p pb_data && docker run -d \
+  --name tripledger-pb \
+  --restart unless-stopped \
+  -p 8090:8090 \
+  -v "$PWD/pb_data:/pb_data" \
+  ghcr.io/muchobien/pocketbase:latest
+```
+
+然后：
+
+1. 浏览器打开 `http://服务器公网IP:8090/_/` 创建管理员账号
+2. 按本仓库 `scripts/` 说明导入集合 / 规则（或自行建表）
+3. 在 App「配置服务器地址」填入：`http://服务器公网IP:8090`（若挂了反代路径，带上路径，如 `https://example.com/pb`）
+
+云厂商安全组 / 防火墙需放行 **8090**（或你反代的 80/443）。
+
+### 不用 Docker
+
+从 [PocketBase 官网](https://pocketbase.io/docs/) 下载对应系统二进制，解压后运行 `./pocketbase serve --http=0.0.0.0:8090`。
+
+生产环境建议再套 Nginx / Caddy 做 HTTPS，参见 [Going to production](https://pocketbase.io/docs/going-to-production/)。
+
 ## Environment
 
 | Variable | Description |
 |----------|-------------|
-| `VITE_POCKETBASE_URL` | PocketBase base URL (required for API) |
+| `VITE_POCKETBASE_URL` | Build-time fallback only. Release APKs should keep `127.0.0.1:8090`; real URL is set in-app via `localStorage.custom_pb_url`. |
 
 **Do not commit `.env`.** Only `.env.example` is tracked.
+
+**Release note:** Before packaging a public APK, ensure `.env` does **not** point at a private developer host. The app blocks known private hosts and forces first-run server setup when no custom URL is saved.
 
 Admin / schema scripts under `scripts/` need:
 

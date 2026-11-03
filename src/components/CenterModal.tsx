@@ -13,6 +13,8 @@ type CenterModalProps = {
   cancelLabel?: string
   confirmDisabled?: boolean
   showFooter?: boolean
+  /** Hide cancel / mask / Escape dismiss (e.g. forced setup). */
+  dismissible?: boolean
   /** Soft blur on dim mask — off by default (expensive on Android WebView). */
   maskBlur?: boolean
   /** Allow nested dropdowns to paint outside the card. */
@@ -32,6 +34,7 @@ export default function CenterModal({
   cancelLabel = '取消',
   confirmDisabled = false,
   showFooter = true,
+  dismissible = true,
   maskBlur = false,
   overflowVisible = false,
   size = 'default',
@@ -49,7 +52,7 @@ export default function CenterModal({
   }, [open])
 
   useEffect(() => {
-    if (!open) return
+    if (!open || !dismissible) return
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
       event.preventDefault()
@@ -57,7 +60,7 @@ export default function CenterModal({
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
+  }, [open, onClose, dismissible])
 
   if (!open) return null
 
@@ -67,14 +70,22 @@ export default function CenterModal({
         size === 'lg' ? 'px-4' : 'px-[7.5%]'
       }`}
     >
-      <button
-        type="button"
-        aria-label="关闭"
-        className={`absolute inset-0 bg-[#4a5568]/40 transition-opacity duration-300 ${
-          maskBlur ? 'backdrop-blur-sm' : ''
-        } ${shown ? 'opacity-100' : 'opacity-0'}`}
-        onClick={onClose}
-      />
+      {dismissible ? (
+        <button
+          type="button"
+          aria-label="关闭"
+          className={`absolute inset-0 bg-[#4a5568]/40 transition-opacity duration-300 ${
+            maskBlur ? 'backdrop-blur-sm' : ''
+          } ${shown ? 'opacity-100' : 'opacity-0'}`}
+          onClick={onClose}
+        />
+      ) : (
+        <div
+          className={`absolute inset-0 bg-[#4a5568]/40 transition-opacity duration-300 ${
+            maskBlur ? 'backdrop-blur-sm' : ''
+          } ${shown ? 'opacity-100' : 'opacity-0'}`}
+        />
+      )}
       <div
         role="dialog"
         aria-modal="true"
@@ -94,13 +105,15 @@ export default function CenterModal({
         <div className={overflowVisible ? 'overflow-visible' : undefined}>{children}</div>
         {showFooter ? (
           <div className="flex border-t border-[#d4d4cf]/60">
-            <button
-              type="button"
-              className="min-h-11 flex-1 text-base font-light text-[#787774]"
-              onClick={() => (onCancel ?? onClose)()}
-            >
-              {cancelLabel}
-            </button>
+            {dismissible ? (
+              <button
+                type="button"
+                className="min-h-11 flex-1 text-base font-light text-[#787774]"
+                onClick={() => (onCancel ?? onClose)()}
+              >
+                {cancelLabel}
+              </button>
+            ) : null}
             <button
               type="button"
               className="min-h-11 flex-1 text-base font-light text-[#4a5568] disabled:text-[#9ca3af]"
