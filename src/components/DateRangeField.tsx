@@ -1,3 +1,9 @@
+/**
+ * @file 日期区间字段（草稿日历，确认后才写回）
+ * @description
+ * 筛选不要手滑就改条件：面板里先选起点再选终点，点确认才 onChange。
+ * 点外部或 Escape 丢掉草稿。周从一开始，配色跟账本灰黑调对齐。
+ */
 import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { DayPicker } from 'react-day-picker'
@@ -6,11 +12,18 @@ import { zhCN } from 'react-day-picker/locale'
 import 'react-day-picker/style.css'
 
 type DateRangeFieldProps = {
+  /** 区间起点 YYYY-MM-DD；空串表示未选。 */
   from: string
+  /** 区间终点 YYYY-MM-DD。 */
   to: string
   onChange: (from: string, to: string) => void
 }
 
+/**
+ * 覆盖 react-day-picker CSS 变量，使区间日历与账本灰黑调一致；
+ * 日格高度 40px、日按钮 36px，兼顾触控与面板紧凑；
+ * 导航 44px 对齐最小触控热区；区外日期透明度 0.45，弱化邻月但不消失。
+ */
 const calendarStyle = {
   '--rdp-accent-color': '#37352f',
   '--rdp-accent-background-color': 'rgb(55 53 47 / 0.08)',
@@ -34,6 +47,11 @@ const calendarStyle = {
   '--rdp-outside-opacity': '0.45',
 } as CSSProperties
 
+/**
+ * @description 严格解析 YYYY-MM-DD 为本地 Date；非法或日历溢出日（如 2/30）返回 undefined，避免静默滚到下月。
+ * @param value 已确认或草稿里的日期串
+ * @returns 本地 Date；无法解析时 undefined
+ */
 function parseIso(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   if (!match) return undefined
@@ -47,16 +65,33 @@ function parseIso(value: string) {
   return date
 }
 
+/**
+ * @description Date → YYYY-MM-DD（本地时区，不用 toISOString 以免 UTC 错日）。
+ * @param date 日历点中的本地日期
+ * @returns 本地日历日的 ISO 日期串
+ */
 function toIso(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${date.getFullYear()}-${month}-${day}`
 }
 
+/**
+ * @description 触发器展示用：斜杠更易读，存储仍用连字符。
+ * @param value YYYY-MM-DD
+ * @returns 将连字符换成斜杠后的展示文案
+ */
 function display(value: string) {
   return value.replaceAll('-', '/')
 }
 
+/**
+ * @description 细描边月导航箭头，替代 DayPicker 默认粗图标。
+ * @param props.orientation 朝向，缺省向左
+ * @param props.className 库传入的额外类名，缺省当空串，避免拼出 "undefined"
+ * @param props.disabled 禁用时降低透明度
+ * @returns 24 视口内的描边箭头
+ */
 function ThinChevron({ orientation = 'left', className, disabled }: ChevronProps) {
   const path =
     orientation === 'right'
@@ -70,7 +105,7 @@ function ThinChevron({ orientation = 'left', className, disabled }: ChevronProps
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      className={`h-4 w-4 text-[#9ca3af] ${disabled ? 'opacity-40' : ''} ${className ?? ''}`}
+      className={`h-4 w-4 text-[#9ca3af] ${disabled ? 'opacity-40' : ''} ${className ?? '' /* 库未传 class 时不写入 undefined */}`}
       fill="none"
       stroke="currentColor"
       strokeWidth={1.5}
@@ -80,10 +115,19 @@ function ThinChevron({ orientation = 'left', className, disabled }: ChevronProps
   )
 }
 
+/**
+ * @description 日期区间选择：先点起点再点终点，确认后才写回；点外部或 Escape 取消草稿，避免误触改筛选。
+ * @param props.from 已确认起点 YYYY-MM-DD；空串表示未选
+ * @param props.to 已确认终点 YYYY-MM-DD
+ * @param props.onChange 确认或清除后回写起止
+ * @returns 区间触发条；打开时为草稿日历与清除/取消/确认
+ */
 export default function DateRangeField({ from, to, onChange }: DateRangeFieldProps) {
   const [open, setOpen] = useState(false)
+  // 面板内草稿与已确认值分离，取消时可丢弃。
   const [tempFrom, setTempFrom] = useState(from)
   const [tempTo, setTempTo] = useState(to)
+  /** true 表示已选起点、等待终点点击。 */
   const [awaitingEnd, setAwaitingEnd] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const panelId = useId()
@@ -91,6 +135,7 @@ export default function DateRangeField({ from, to, onChange }: DateRangeFieldPro
   const confirmedTo = parseIso(to)
   const draftFrom = parseIso(tempFrom)
   const draftTo = parseIso(tempTo)
+  // DayPicker range 需要 to；仅有起点时用自身占位，才能高亮单日。
   const selected: DateRange | undefined = draftFrom
     ? { from: draftFrom, to: draftTo ?? draftFrom }
     : undefined
@@ -111,6 +156,7 @@ export default function DateRangeField({ from, to, onChange }: DateRangeFieldPro
   }
 
   function confirm() {
+    // 只选了一天：起止相同，当作单日区间。
     if (tempFrom && !tempTo) {
       onChange(tempFrom, tempFrom)
     } else {
@@ -127,6 +173,7 @@ export default function DateRangeField({ from, to, onChange }: DateRangeFieldPro
     onChange('', '')
   }
 
+  // 点面板外或 Escape 丢弃草稿。依赖 from/to：外部筛选被重置时，cancel 能回到最新已确认值。
   useEffect(() => {
     if (!open) return
 
@@ -148,6 +195,12 @@ export default function DateRangeField({ from, to, onChange }: DateRangeFieldPro
     }
   }, [open, from, to])
 
+  /**
+   * @description 自定义两点选区：第一次设起点并清空终点；第二次按日历序排布起止，允许终点早于起点（自动对调）。
+   * @param _range DayPicker 的 range 草稿，此处不用，改由 awaitingEnd 自己记步骤
+   * @param day 本次点中的日期
+   * @returns 无。只更新草稿起止
+   */
   function chooseDay(_range: DateRange | undefined, day: Date) {
     const iso = toIso(day)
     if (!awaitingEnd || !tempFrom) {
@@ -200,10 +253,12 @@ export default function DateRangeField({ from, to, onChange }: DateRangeFieldPro
           <DayPicker
             mode="range"
             locale={zhCN}
+            // 1 = 周一开始，与中文周序一致；关掉切月动画，避免面板高度跟着跳
             weekStartsOn={1}
             navLayout="around"
             animate={false}
             selected={selected}
+            // 草稿起点优先，否则已确认起点，都没有则本月，避免打开空白月
             defaultMonth={draftFrom ?? confirmedFrom ?? new Date()}
             onSelect={chooseDay}
             style={calendarStyle}

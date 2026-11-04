@@ -1,3 +1,11 @@
+/**
+ * @file 底部四 Tab 导航
+ * @description
+ * 固定底栏；`hidden` 时滑出并禁点（如全屏扫码、强制配置）。
+ * 高度 h-16 + safe-area，避免被 Home Indicator 挡住。
+ */
+
+/** 记账 Tab 图标 */
 function PenIcon() {
   return (
     <svg
@@ -14,6 +22,7 @@ function PenIcon() {
   )
 }
 
+/** 足迹 Tab 图标 */
 function ListIcon() {
   return (
     <svg
@@ -34,6 +43,7 @@ function ListIcon() {
   )
 }
 
+/** 账本 Tab 图标 */
 function BookIcon() {
   return (
     <svg
@@ -53,6 +63,7 @@ function BookIcon() {
   )
 }
 
+/** 设置 Tab 图标 */
 function SettingIcon() {
   return (
     <svg
@@ -69,6 +80,7 @@ function SettingIcon() {
   )
 }
 
+/** 主 Tab 定义；id 与 App 路由状态一一对应 */
 export const TABS = [
   { id: 'entry', label: '记账', icon: PenIcon },
   { id: 'list', label: '足迹', icon: ListIcon },
@@ -81,9 +93,16 @@ export type TabId = (typeof TABS)[number]['id']
 type BottomNavProps = {
   activeTab: TabId
   onChange: (tab: TabId) => void
+  /** true 时整栏滑出并 pointer-events-none */
   hidden?: boolean
 }
 
+/**
+ * @description 底部导航栏
+ * @param props.activeTab 当前选中 Tab
+ * @param props.onChange 切换回调（由 App 统一改状态并触发页动画）
+ * @param props.hidden 是否隐藏底栏
+ */
 export default function BottomNav({ activeTab, onChange, hidden = false }: BottomNavProps) {
   return (
     <nav
@@ -103,15 +122,22 @@ export default function BottomNav({ activeTab, onChange, hidden = false }: Botto
               type="button"
               aria-label={tab.label}
               aria-current={selected ? 'page' : undefined}
-              className={`flex flex-1 flex-col items-center justify-center gap-1 text-xs font-light transition-colors duration-500 ease-in-out ${
+              className={`flex flex-1 flex-col items-center justify-center gap-1 text-xs font-light transition-colors duration-300 ease-out ${
                 selected
                   ? 'text-[#37352f]'
                   : 'text-[#9b9a97] hover:text-[#787774]'
               }`}
               onClick={() => onChange(tab.id)}
             >
-              <Icon />
-              {tab.label}
+              <span
+                className={`inline-flex transition-transform duration-300 ease-out ${
+                  // 选中略放大，增强当前页感知
+                  selected ? 'scale-110' : 'scale-100'
+                }`}
+              >
+                <Icon />
+              </span>
+              <span className="transition-colors duration-300 ease-out">{tab.label}</span>
             </button>
           )
         })}

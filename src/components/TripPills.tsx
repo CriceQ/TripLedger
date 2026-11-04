@@ -1,3 +1,9 @@
+/**
+ * @file 行程胶囊条（横滑选择 / 搜索 / 新建）
+ * @description
+ * 行程名是「城市 + YYYY年M月」。横滑只露出城市，选中项滚进视口。
+ * 搜索和城市联想点到区域外就收起，避免挡住胶囊；新建确认后立刻选中这条行程。
+ */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { searchPlaces } from '../data/cities'
 import CenterModal from './CenterModal'
@@ -15,25 +21,41 @@ type TripPillsProps = {
   onCreateTrip?: (name: string) => void
 }
 
+/**
+ * @description 胶囊和搜索结果只展示城市：剥掉末尾年月和多余分隔。剥完为空则退回原名，避免空白按钮。
+ * @param name 完整行程名
+ * @returns 城市侧文案；清洗后为空时仍是原名
+ */
 function tripCityLabel(name: string) {
   return (
     name
       .replace(/(\d{4}年\d{1,2}月)$/, '')
       .replace(/\|+/g, ' ')
       .replace(/\s+/g, ' ')
-      .trim() || name
+      .trim() || name // 全是分隔符时仍显示原名
   )
 }
 
+/**
+ * @description 新建弹窗的默认年月，取打开当时的本地今天，而不是写死某年。
+ * @returns 未补零的年、月字符串，与滚轮 option.value 一致
+ */
 function currentYearMonth() {
   const now = new Date()
   return { year: String(now.getFullYear()), month: String(now.getMonth() + 1) }
 }
 
+/**
+ * @description 去掉行政区后缀，行程名用短城市名，避免「杭州市2026年11月」过长。
+ * @param name 用户输入或联想里的地名
+ * @returns 去掉末尾行政区后的名字；对不上后缀则原样返回
+ */
 function bareCityName(name: string) {
+  // 长后缀在前：先匹配「特别行政区」，否则「区」会把「香港特别行政区」切坏
   return name.replace(/(特别行政区|自治州|地区|盟|市|区|县)$/, '')
 }
 
+/** @description 搜索图标。默认 14px，胶囊按钮里可传入更大的 className。 */
 function SearchIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
   return (
     <svg
@@ -50,6 +72,14 @@ function SearchIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
   )
 }
 
+/**
+ * @description 行程胶囊。搜索只过滤已有行程；新建把「城市+年+月」拼成名字后选中。
+ * @param props.trips 当前账本的行程名
+ * @param props.value 选中的行程名，null 表示都未选
+ * @param props.onChange 点选或新建成功后的选中回调
+ * @param props.onCreateTrip 可选。未传时仍 onChange，只是不通知父级落库
+ * @returns 横滑胶囊或搜索框，以及新建行程弹窗
+ */
 export default function TripPills({ trips, value, onChange, onCreateTrip }: TripPillsProps) {
   const [creating, setCreating] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -62,12 +92,14 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
   const searchWrapRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const selectedRef = useRef<HTMLButtonElement>(null)
+  // 联想层关闭时不查表，下拉随空数组卸掉
   const cityMatches = cityOpen ? searchPlaces(city) : []
   const queryTrimmed = query.trim()
   const dropdownOpen = searchOpen && queryTrimmed.length > 0
 
   const filteredTrips = useMemo(() => {
     const q = queryTrimmed.toLowerCase()
+    // 空关键字不做过滤；下拉另由 dropdownOpen 控制，避免一聚焦就铺全表
     if (!q) return trips
     return trips.filter((name) => {
       const label = tripCityLabel(name).toLowerCase()
@@ -75,11 +107,13 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
     })
   }, [trips, queryTrimmed])
 
+  // 搜索框或结果层打开时不滚动，否则会把正在看的列表拽走；平时把选中胶囊滚进可视区
   useEffect(() => {
     if (searchOpen || dropdownOpen) return
     selectedRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
   }, [value, searchOpen, dropdownOpen])
 
+  // 打开即聚焦。点搜索区域外清空并收起，避免半截关键字留在胶囊条上
   useEffect(() => {
     if (!searchOpen) return
     searchInputRef.current?.focus()
@@ -93,6 +127,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [searchOpen])
 
+  // 点城市输入框外只收起联想，已输入的城市名留给确认
   useEffect(() => {
     if (!cityOpen) return
     function onPointerDown(event: MouseEvent) {
@@ -125,16 +160,18 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
 
   function confirmCreate() {
     const place = bareCityName(city.trim())
+    // 只剩后缀或空白时不拼名字，否则会得到「2026年11月」这种没有城市的行程
     if (!place) {
       showToast('请输入城市名')
       return
     }
     const name = `${place}${year}年${Number(month)}月`
-    onCreateTrip?.(name)
+    onCreateTrip?.(name) // 父组件未传创建回调时只切换选中，不报错
     closeCreate()
     onChange(name)
   }
 
+  // 2020 起共 11 年（到 2030）：覆盖已有行程并留一点未来，滚轮不无限拉长
   const yearOptions = Array.from({ length: 11 }, (_, index) => {
     const option = String(2020 + index)
     return { value: option, label: `${option}年` }
@@ -188,6 +225,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
                           selected ? 'bg-[#4a5568]/5 text-[#4a5568]' : 'text-[#4a5568]'
                         }`}
                         onMouseDown={(event) => {
+                          // 早于 input blur；preventDefault 保住焦点，否则下拉在 click 前被卸掉
                           event.preventDefault()
                           selectTrip(name)
                         }}
@@ -205,6 +243,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
             <div
               className="scrollbar-hide min-w-0 flex-1 overflow-x-auto"
               style={{
+                // 右侧 28px 渐隐，提示还能横滑，同时不挡旁边的搜索/新建
                 maskImage:
                   'linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent)',
                 WebkitMaskImage:
@@ -276,6 +315,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
               }}
               onFocus={() => setCityOpen(true)}
               onKeyDown={(event) => {
+                // 单行输入的 Enter 不确认弹窗，避免城市还没从联想里选定就提交
                 if (event.key !== 'Enter') return
                 event.preventDefault()
               }}
@@ -286,6 +326,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
                   ...new Map(
                     cityMatches.map((place) => {
                       const label = bareCityName(place.name)
+                      // \u0000 拼进 key：同名不同省仍分开，同省同名只留一条
                       return [`${label}\u0000${place.province}`, { place, label }] as const
                     }),
                   ).values(),
@@ -298,7 +339,10 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
                       className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 text-left text-base font-light ${
                         selected ? 'text-[#37352f]' : 'text-[#787774]'
                       }`}
-                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseDown={(event) => {
+                        // 早于输入框 blur，否则联想层先卸掉，click 点空
+                        event.preventDefault()
+                      }}
                       onClick={() => {
                         setCity(label)
                         setCityOpen(false)

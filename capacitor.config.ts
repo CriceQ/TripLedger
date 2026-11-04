@@ -14,16 +14,6 @@ const config: CapacitorConfig = {
     androidScheme: 'http',
     cleartext: true,
   },
-  plugins: {
-    CapacitorUpdater: {
-      autoUpdate: true,
-      // Phone currently cannot complete TLS to lzcirce.xyz:443 (RST). Keep HTTP update channel.
-      updateUrl: 'http://120.77.250.125/updates/api',
-      statsUrl: '',
-      httpsOnly: false,
-      appId: 'com.travel.expense',
-    },
-  },
 };
 
 export default config;

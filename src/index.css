@@ -1,3 +1,9 @@
+/**
+ * 全局样式与动画
+ * - 纸色底 #f5f5f4 与原生状态栏/导航栏一致，刘海区无色差缝
+ * - --sat/--sab 由 MainActivity 注入：Android 15+ 上 env(safe-area-*) 常为 0
+ * - 扫码态隐藏 #root，相机画在 WebView 后方；激光线只用 transform，避免 layout thrash
+ */
 @import "tailwindcss";
 
 html,
@@ -7,7 +13,7 @@ body,
   min-height: 100%;
 }
 
-/* Injected by MainActivity on Android 15+ when env(safe-area-*) is 0 */
+/* MainActivity 在 Android 15+ 注入；默认 0，Web 仍可用 env(safe-area-*) */
 :root {
   --sat: 0px;
   --sab: 0px;
@@ -18,6 +24,56 @@ body {
   @apply font-sans font-light;
 }
 
+/*
+ * 原生扫码：相机在 WebView 后面绘制。
+ * 隐藏 React 主树；ScannerOverlay 挂在 body 上仍可见。
+ */
+html.barcode-scanner-active,
+html.barcode-scanner-active body {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html.barcode-scanner-active #root {
+  visibility: hidden !important;
+  background: transparent !important;
+}
+
+/* 只用 transform 动画激光线——勿改 top/left/margin，否则每帧触发布局 */
+@keyframes scanner-laser-move {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    /* 2px = 激光线高度，到底时刚好贴底边 */
+    transform: translate3d(0, calc(100% - 2px), 0);
+  }
+}
+
+.scanner-laser-track {
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.scanner-laser-shuttle {
+  will-change: transform;
+  /* 2.1s + alternate：匀速往返，比单程复位更自然 */
+  animation: scanner-laser-move 2.1s linear infinite alternate;
+}
+
+.scanner-laser {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(124, 255, 178, 0.15) 15%,
+    rgba(124, 255, 178, 0.95) 50%,
+    rgba(124, 255, 178, 0.15) 85%,
+    transparent 100%
+  );
+  box-shadow: 0 0 10px rgba(124, 255, 178, 0.55);
+}
+
+/* 行程详情淡入 */
 @keyframes trip-fade {
   from {
     opacity: 0;
@@ -27,7 +83,8 @@ body {
   }
 }
 
-@keyframes fade-in-up {
+/* 列表/卡片轻微上浮入场（4px，刻意克制） */
+@keyframes fadeInUp {
   from {
     opacity: 0;
     transform: translateY(4px);
@@ -39,15 +96,33 @@ body {
 }
 
 .detail-fade-in-up {
-  animation: fade-in-up 300ms ease-out both;
+  animation: fadeInUp 0.4s ease-in-out forwards;
+}
+
+/* Tab 页切换入场（6px / 0.3s） */
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: pageEnter 0.3s ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .detail-fade-in-up {
+  .detail-fade-in-up,
+  .page-enter {
     animation: none;
   }
 }
 
+/* 离线 pending 圆点呼吸，提示「未同步」 */
 @keyframes pending-breathe {
   0%,
   100% {
@@ -75,7 +150,10 @@ body {
   animation: trip-fade 300ms ease-out;
 }
 
-/** Soft linen grain — base #f5f5f4 matches status-bar / app shell for seamless notch. */
+/*
+ * 软麻布底纹：底色仍 #f5f5f4，与状态栏无缝；
+ * 细网格 + 暖/冷径向光，避免纯色死板，又不抢内容。
+ */
 .paper-ledger {
   background-color: #f5f5f4;
   background-image:
@@ -103,6 +181,7 @@ body {
   }
 }
 
+/* 隐藏滚动条但仍可滚（下拉面板等） */
 @utility scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -111,13 +190,14 @@ body {
   }
 }
 
+/* 禁长按系统菜单 / 选中（卡片长按进多选时） */
 @utility touch-callout-none {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
 }
 
-/* Pull-to-refresh: fill flex parent, keep list scroll inside PTR */
+/* 下拉刷新容器：吃满 flex 父级，滚动发生在 PTR 内部 */
 .ledger-ptr.ptr,
 .ledger-ptr .ptr__children {
   height: 100%;

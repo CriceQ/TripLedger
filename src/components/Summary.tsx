@@ -1,3 +1,9 @@
+/**
+ * @file 足迹页支出汇总卡
+ * @description
+ * 按币种汇总；主币种放大显示，其余币种列在下方。
+ * 分类条最小宽度 4%：金额极小时仍可见色条，避免「看不见可点」。
+ */
 import type { Category, Expense } from '../types'
 import { CATEGORIES, CURRENCIES } from '../types'
 import {
@@ -13,6 +19,9 @@ type CurrencySummary = {
   byCategory: { category: Category; total: number }[]
 }
 
+/**
+ * @description 将账单聚合成「币种 → 分类」；币种顺序：预设 CURRENCIES 优先，其余追加
+ */
 function summarize(expenses: Expense[]): CurrencySummary[] {
   const totals = new Map<string, Map<Category, number>>()
   const counts = new Map<string, number>()
@@ -36,6 +45,7 @@ function summarize(expenses: Expense[]): CurrencySummary[] {
 
   return ordered.map((currency) => {
     const byCategory = totals.get(currency) ?? new Map<Category, number>()
+    // 按 CATEGORIES 固定顺序输出，色条顺序稳定
     const rows = CATEGORIES.flatMap((category) => {
       const total = byCategory.get(category) ?? 0
       return total === 0 ? [] : [{ category, total }]
@@ -57,6 +67,12 @@ type SummaryProps = {
   onSelectCategory: (category: string) => void
 }
 
+/**
+ * @description 汇总卡片；点分类条可筛选（回传 onSelectCategory）
+ * @param props.tripName 保留入参兼容父组件（当前 UI 未展示）
+ * @param props.expenses 已按行程过滤的账单
+ * @param props.selectedCategory 空=全部
+ */
 export default function Summary({
   tripName: _tripName,
   expenses,
@@ -122,6 +138,7 @@ export default function Summary({
             </div>
           ) : (
             categories.map((row) => {
+              // 下限 4%：极小占比仍可见可点
               const ratio = amount > 0 ? Math.max((row.total / amount) * 100, 4) : 0
               const color = CATEGORY_BAR_COLORS[row.category]
               return (
@@ -153,6 +170,9 @@ export default function Summary({
   )
 }
 
+/**
+ * @description 列表点颜色：复用 theme.categoryAccent
+ */
 export function categoryDotColor(category: string): string {
   return categoryAccent(category)
 }

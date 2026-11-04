@@ -1,13 +1,27 @@
+/**
+ * @file 账单（expenses）PocketBase CRUD
+ * @description
+ * 所有读写必须带 space 过滤，防止跨账本串数据。
+ * expand createdBy 用于列表展示记账人；expand 失败时用 authStore 姓名兜底。
+ */
 import type { RecordModel } from 'pocketbase'
 import type { Category, Expense } from '../types'
 import { CATEGORIES } from '../types'
 import { pb } from './pocketbase'
 
+/** 新建/编辑表单提交体：不含服务端生成的 id 与创建人字段 */
 export type ExpenseDraft = Omit<
   Expense,
   'id' | 'createdById' | 'createdByName' | 'created' | 'isPending'
 >
 
+/**
+ * @description
+ * 从记录或 expand 解析记账人。PB 可能返回 relation id 字符串或 expand 对象，
+ * 多路径取值是为了兼容不同 SDK/fields 裁剪结果。
+ * @param record expenses 原始记录
+ * @returns 用户 id 与展示名（名优先，否则邮箱前缀）
+ */
 function createdByMeta(record: RecordModel): { id: string; name: string } {
   const expanded = record.expand?.createdBy as RecordModel | undefined
   const raw = record.createdBy
@@ -24,6 +38,11 @@ function createdByMeta(record: RecordModel): { id: string; name: string } {
   return { id: id.trim(), name }
 }
 
+/**
+ * @description 将 PB Record 映射为前端 Expense；非法分类回落「其他」，金额 NaN 当 0
+ * @param record PocketBase expenses 记录
+ * @returns 应用层账单对象
+ */
 export function toExpense(record: RecordModel): Expense {
   const category = String(record.category ?? '')
   const createdBy = createdByMeta(record)
@@ -33,6 +52,7 @@ export function toExpense(record: RecordModel): Expense {
     time: String(record.time ?? ''),
     location: String(record.location ?? ''),
     tripName: String(record.tripName ?? ''),
+    // 历史数据或脏写入可能不在 CATEGORIES 内，统一归「其他」避免 UI 崩溃
     category: ((CATEGORIES as readonly string[]).includes(category)
       ? category
       : '其他') as Category,
@@ -48,6 +68,13 @@ export function toExpense(record: RecordModel): Expense {
   }
 }
 
+/**
+ * @description 组装写入 payload；仅在创建时附带 createdBy，避免更新误改归属
+ * @param draft 表单草稿
+ * @param spaceId 所属账本
+ * @param createdById 可选，创建人 user id
+ * @returns 可直接交给 PB create/update 的字段对象
+ */
 function toPayload(draft: ExpenseDraft, spaceId: string, createdById?: string) {
   const payload: Record<string, unknown> = {
     date: draft.date,
@@ -69,13 +96,22 @@ function toPayload(draft: ExpenseDraft, spaceId: string, createdById?: string) {
   return payload
 }
 
+/**
+ * @description
+ * 拉取某账本全部账单。使用 getFullList + batch:100，避免一次性超大响应在移动 WebView 上 OOM；
+ * requestKey 按 space 隔离，减少并发切换账本时的串结果。
+ * @param spaceId 账本 id；空则直接返回 []（防未选账本误拉全库）
+ * @returns 按日期/时间倒序的 Expense 列表
+ * @throws PB 网络或权限错误（调用方需结合 isRequestAborted 处理）
+ */
 export async function fetchExpenses(spaceId: string): Promise<Expense[]> {
   const id = spaceId.trim()
   if (!id) return []
-  // Paginate instead of one giant getFullList — more reliable on mobile WebView.
+  // 分页批量拉取，比单次巨型 getFullList 在手机 WebView 上更稳
   const records = await pb.collection('expenses').getFullList({
     filter: `space = "${id}"`,
     sort: '-date,-time',
+    // 每批 100 条：兼顾请求次数与单包体积
     batch: 100,
     expand: 'createdBy',
     fields: '*,expand.createdBy.id,expand.createdBy.name,expand.createdBy.email',
@@ -84,12 +120,20 @@ export async function fetchExpenses(spaceId: string): Promise<Expense[]> {
   return records.map(toExpense)
 }
 
+/**
+ * @description 创建账单；expand 未带回姓名时，若创建人是自己则用 authStore.name 补齐展示
+ * @param draft 表单草稿
+ * @param spaceId 账本 id
+ * @returns 新建后的 Expense（含 id）
+ * @throws PB create 失败（规则/校验/网络）
+ */
 export async function createExpense(draft: ExpenseDraft, spaceId: string): Promise<Expense> {
   const userId = String(pb.authStore.record?.id ?? '').trim()
   const record = await pb.collection('expenses').create(toPayload(draft, spaceId, userId || undefined), {
     expand: 'createdBy',
   })
   const expense = toExpense(record)
+  // 部分环境 expand 权限导致 name 为空，列表会显示空白记账人——仅对自己做本地兜底
   if (!expense.createdByName && userId && expense.createdById === userId) {
     const selfName = String(pb.authStore.record?.name ?? '').trim()
     if (selfName) return { ...expense, createdByName: selfName }
@@ -97,6 +141,14 @@ export async function createExpense(draft: ExpenseDraft, spaceId: string): Promi
   return expense
 }
 
+/**
+ * @description 更新已有账单；不改 createdBy，只改业务字段与 space 绑定
+ * @param id expenses 记录 id
+ * @param draft 最新草稿
+ * @param spaceId 账本 id（写入 space 字段，保持归属一致）
+ * @returns 更新后的 Expense
+ * @throws PB update 失败
+ */
 export async function updateExpense(
   id: string,
   draft: ExpenseDraft,
@@ -108,6 +160,11 @@ export async function updateExpense(
   return toExpense(record)
 }
 
+/**
+ * @description 删除单条账单（硬删）；调用方需已做确认弹窗
+ * @param id expenses 记录 id
+ * @throws PB delete 失败
+ */
 export async function deleteExpense(id: string): Promise<void> {
   await pb.collection('expenses').delete(id)
 }

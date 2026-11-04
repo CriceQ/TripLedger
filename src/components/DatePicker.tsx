@@ -1,3 +1,10 @@
+/**
+ * @file 单日日期选择（月历 + 年月滚轮）
+ * @description
+ * 表单选一天：触发条显示已存 ISO 日期，弹层 portal 到 body 居中，避开父级裁剪。
+ * 点标题才打开年月滚轮，确定后才翻月；Escape 先关滚轮再关弹层。
+ * 年份限在「今年 −15 ～ +2」，未来月只提示预订，不拦选日。
+ */
 import { WheelPicker, WheelPickerWrapper } from '@ncdai/react-wheel-picker'
 import '@ncdai/react-wheel-picker/style.css'
 import { useEffect, useId, useMemo, useState } from 'react'
@@ -11,6 +18,7 @@ import {
 type DatePickerProps = {
   value: string
   onChange: (value: string) => void
+  /** 历史预留。当前弹层固定居中，组件不读取此字段。 */
   align?: 'start' | 'end'
 }
 
@@ -21,12 +29,19 @@ const MONTH_OPTIONS = Array.from({ length: 12 }, (_, index) => {
   return { value: String(month), label: `${month}月` }
 })
 
+/** @description 日、月补成两位，写回字符串才能保持 YYYY-MM-DD。 */
 function pad(value: number) {
   return String(value).padStart(2, '0')
 }
 
+/**
+ * @description 严格解析 YYYY-MM-DD。格式不对，或日历溢出（如 2 月 30 日），返回 null，避免静默滚到下个月。
+ * @param value 表单里的日期字符串
+ * @returns 合法年月日；否则 null
+ */
 function parseIsoDate(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  // 空串、占位文案都不是日期，调用方改显示「选择日期」
   if (!match) return null
   const year = Number(match[1])
   const month = Number(match[2])
@@ -37,21 +52,35 @@ function parseIsoDate(value: string) {
     date.getMonth() !== month - 1 ||
     date.getDate() !== day
   ) {
+    // Date 会把非法日进位；对不上原数字说明不是真实日期
     return null
   }
   return { year, month, day }
 }
 
+/**
+ * @description 月份加减。交给 Date 处理跨年进位（12 月 +1 变成次年 1 月）。
+ * @param year 当前年
+ * @param month 当前月，1–12
+ * @param delta 前一月为 -1，后一月为 1
+ * @returns 进位后的年与月
+ */
 function shiftMonth(year: number, month: number, delta: number) {
   const date = new Date(year, month - 1 + delta, 1)
   return { year: date.getFullYear(), month: date.getMonth() + 1 }
 }
 
+/**
+ * @description 可选年份窗口：过去 15 年覆盖旧行程，未来 2 年够预订，再宽滚轮过长。
+ * @returns min / max 闭区间，以及今年 now
+ */
 function yearBounds() {
   const now = new Date().getFullYear()
+  // 15、2 是产品窗口，不是日历算法：旧账本与短期预订
   return { min: now - 15, max: now + 2, now }
 }
 
+/** @description 按年份窗口生成滚轮项，标签带「年」。 */
 function buildYearOptions() {
   const { min, max } = yearBounds()
   return Array.from({ length: max - min + 1 }, (_, index) => {
@@ -60,6 +89,12 @@ function buildYearOptions() {
   })
 }
 
+/**
+ * @description 把年月夹进窗口。月必须落在 1–12，年超出则贴边，避免滚轮对上空值。
+ * @param year 待校正年
+ * @param month 待校正月
+ * @returns 窗口内的年与月
+ */
 function clampYearMonth(year: number, month: number) {
   const { min, max } = yearBounds()
   const safeYear = Math.min(max, Math.max(min, year))
@@ -67,11 +102,18 @@ function clampYearMonth(year: number, month: number) {
   return { year: safeYear, month: safeMonth }
 }
 
+/** @description 没有合法已存日期时，月历落在今天所在月，而不是年份列表的首尾。 */
 function todayCursor() {
   const now = new Date()
   return clampYearMonth(now.getFullYear(), now.getMonth() + 1)
 }
 
+/**
+ * @description 单日选择器。打开时优先回到已存日期所在月；选中某日立即写回并关闭。
+ * @param props.value 已存 YYYY-MM-DD，空串或非法则视为未选
+ * @param props.onChange 选中写回 ISO 日期，清除写回空串
+ * @returns 下划线触发条；打开时 portal 出月历或年月滚轮
+ */
 export default function DatePicker({ value, onChange }: DatePickerProps) {
   const parsed = parseIsoDate(value)
   const [open, setOpen] = useState(false)
@@ -79,6 +121,7 @@ export default function DatePicker({ value, onChange }: DatePickerProps) {
   const [monthPickerOpen, setMonthPickerOpen] = useState(false)
   const [draftYear, setDraftYear] = useState(() => String(todayCursor().year))
   const [draftMonth, setDraftMonth] = useState(() => String(todayCursor().month))
+  // 已存日期优先；解析失败则今天，避免一打开就停在窗口边界年
   const [cursor, setCursor] = useState(() =>
     parsed ? clampYearMonth(parsed.year, parsed.month) : todayCursor(),
   )
@@ -86,6 +129,7 @@ export default function DatePicker({ value, onChange }: DatePickerProps) {
   const yearOptions = useMemo(buildYearOptions, [])
   const currentYear = yearBounds().now
 
+  // 先以 opacity-0 挂上，下一帧再 shown，淡入才有起点；关闭立刻收起，避免关着还在淡入
   useEffect(() => {
     if (!open) {
       setShown(false)
@@ -95,6 +139,7 @@ export default function DatePicker({ value, onChange }: DatePickerProps) {
     return () => window.cancelAnimationFrame(frame)
   }, [open])
 
+  // 年月滚轮叠在月历上：Escape 只关滚轮，再按一次才关整个弹层
   useEffect(() => {
     if (!open) return
 
@@ -118,7 +163,7 @@ export default function DatePicker({ value, onChange }: DatePickerProps) {
   }
 
   function openPanel() {
-    // Prefer the saved date when in range; otherwise land on today (not list ends).
+    // 已存日期在年份窗口内时回到该月；非法或越界则落在今天，而不是滚轮列表的首尾
     const next = parsed
       ? clampYearMonth(parsed.year, parsed.month)
       : todayCursor()
@@ -139,6 +184,7 @@ export default function DatePicker({ value, onChange }: DatePickerProps) {
   function confirmMonthPicker() {
     const nextYear = Number(draftYear)
     const nextMonth = Number(draftMonth)
+    // 滚轮值异常时不改月历，只关掉滚轮，避免光标变成 NaN
     if (Number.isFinite(nextYear) && Number.isFinite(nextMonth)) {
       setCursor(clampYearMonth(nextYear, nextMonth))
     }
@@ -147,7 +193,9 @@ export default function DatePicker({ value, onChange }: DatePickerProps) {
 
   const year = cursor.year
   const month = cursor.month
+  // Date 的月份从 0 起；传入 month、日为 0，得到本月最后一天
   const dayCount = new Date(year, month, 0).getDate()
+  // getDay() 周日为 0；+6 再 %7 把周一调成第 0 列，与 WEEKDAYS 从「一」对齐
   const leading = (new Date(year, month - 1, 1).getDay() + 6) % 7
 
   return (

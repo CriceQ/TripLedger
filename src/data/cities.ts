@@ -1,14 +1,22 @@
+/**
+ * @file 行政区划地点库（china-division）
+ * @description
+ * 基于省市区 JSON 构建可搜索 Place 与别名表，供 LocationField 联想与 resolveLocation 归类。
+ * 直辖市（11/12/31/50）按「省」级条目加入，避免只有「市辖区」无城市名可搜。
+ */
 import areas from 'china-division/dist/areas.json'
 import cities from 'china-division/dist/cities.json'
 import regions from 'china-division/dist/HK-MO-TW.json'
 import provinces from 'china-division/dist/provinces.json'
 
+/** 联想列表项：行政区代码 + 展示名 + 所属省短名 */
 export type Place = {
   code: string
   name: string
   province: string
 }
 
+/** 无独立城市语义的占位名，搜索中跳过 */
 const SKIPPED_CITY_NAMES = new Set([
   '市辖区',
   '县',
@@ -18,6 +26,7 @@ const SKIPPED_CITY_NAMES = new Set([
 
 const provinceName = new Map(provinces.map((province) => [province.code, province.name]))
 
+/** 省名缩短：去掉自治区/省/市后缀，列表更紧凑 */
 function shortProvince(name: string) {
   return name
     .replace(/维吾尔自治区|壮族自治区|回族自治区|自治区$/, '')
@@ -26,13 +35,15 @@ function shortProvince(name: string) {
     .replace(/市$/, '')
 }
 
+/**
+ * @description 构建去重后的地点表；同「裸名+省」只保留一条，避免市/县重复刷屏
+ */
 function buildPlaces(): Place[] {
   const places: Place[] = []
   const seen = new Set<string>()
 
   function add(place: Place) {
-    // Prefer unique display identity (bare name + province) so 乌鲁木齐市 / 乌鲁木齐
-    // don't both appear in search results.
+    // 用裸名+省做身份：乌鲁木齐市 / 乌鲁木齐 只留一条
     const key = `${bareName(place.name)}\u0000${place.province}`
     if (seen.has(key)) return
     seen.add(key)
@@ -40,6 +51,7 @@ function buildPlaces(): Place[] {
   }
 
   for (const province of provinces) {
+    // 11京 12津 31沪 50渝：直辖市本身当作可选「城市」
     if (province.code === '11' || province.code === '12' || province.code === '31' || province.code === '50') {
       add({
         code: province.code,
@@ -82,8 +94,10 @@ function buildPlaces(): Place[] {
   return places
 }
 
+/** 全量地点（模块加载时构建一次） */
 export const places = buildPlaces()
 
+/** 去掉市/区/县等后缀，便于模糊匹配与去重 */
 function bareName(name: string) {
   return name.replace(/(特别行政区|自治州|地区|盟|市|区|县)$/, '')
 }
@@ -92,13 +106,18 @@ type CityAlias = {
   alias: string
   city: string
   province: string
+  /** 0=市/直辖市级；1=区县级（解析时市级优先） */
   level: 0 | 1
 }
 
+/** 展示用城市名：去掉末尾「市」 */
 function displayCity(name: string) {
   return name.endsWith('市') ? name.slice(0, -1) : name
 }
 
+/**
+ * @description 构建别名表：全称/短名均可命中；区县挂到所属市
+ */
 function buildAliases(): CityAlias[] {
   const aliases: CityAlias[] = []
   const cityByCode = new Map(cities.map((city) => [city.code, city]))
@@ -164,6 +183,9 @@ function buildAliases(): CityAlias[] {
 
 const cityAliases = buildAliases()
 
+/**
+ * @description 在同级命中中选「最长且最早出现」的唯一城市；多城市并列则放弃，避免误判
+ */
 function pickAlias(hits: CityAlias[], text: string) {
   if (hits.length === 0) return undefined
   const longest = Math.max(...hits.map((hit) => hit.alias.length))
@@ -175,6 +197,11 @@ function pickAlias(hits: CityAlias[], text: string) {
   return names.size === 1 ? top[0] : undefined
 }
 
+/**
+ * @description 从自由文本地点解析城市与省；先市级别名再区县，失败则原样 +「其他」
+ * @param location 用户输入的地点串
+ * @returns { city, province }
+ */
 export function resolveLocation(location: string): { city: string; province: string } {
   const text = location.trim()
   if (!text) return { city: '', province: '' }
@@ -194,6 +221,12 @@ export function resolveLocation(location: string): { city: string; province: str
   return { city: match.city, province: match.province || '其他' }
 }
 
+/**
+ * @description 地点联想：精确 > 前缀(城市) > 前缀 > 包含(城市) > 包含；默认最多 8 条
+ * @param query 关键字
+ * @param limit 返回条数上限（默认 8，避免下拉过长）
+ * @returns Place[]
+ */
 export function searchPlaces(query: string, limit = 8): Place[] {
   const keyword = query.trim().toLowerCase()
   if (!keyword) return []
@@ -203,6 +236,7 @@ export function searchPlaces(query: string, limit = 8): Place[] {
       const name = place.name.toLowerCase()
       const bare = bareName(place.name).toLowerCase()
       const cityLike = /(市|自治州|特别行政区)$/.test(place.name)
+      // score 越小越靠前：0 精确 … 4 弱包含；5 占位未用
       let score = 5
       if (name === keyword || bare === keyword) score = 0
       else if ((name.startsWith(keyword) || bare.startsWith(keyword)) && cityLike) score = 1
@@ -220,7 +254,7 @@ export function searchPlaces(query: string, limit = 8): Place[] {
         a.place.name.localeCompare(b.place.name, 'zh'),
     )
 
-  // Dedupe by display name + province (e.g. 乌鲁木齐市 / 乌鲁木齐县 → one row).
+  // 再按裸名+省去重（如乌鲁木齐市 / 乌鲁木齐县）
   const deduped: Place[] = []
   const seen = new Set<string>()
   for (const item of ranked) {

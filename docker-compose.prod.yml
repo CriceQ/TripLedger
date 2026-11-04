@@ -1,0 +1,13 @@
+# Production override used on 120.77.250.125 (/opt/tripledger).
+# Host systemd PocketBase is disabled; Docker owns :8090 and mounts real data.
+# Do NOT mount pb_public — web assets come from the image so `docker compose up -d --build` refreshes the SPA.
+services:
+  tripledger:
+    image: tripledger-tripledger:latest
+    container_name: tripledger
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    volumes:
+      - /opt/pocketbase/pb_data:/app/pb_data
+      - /opt/pocketbase/pb_migrations:/app/pb_migrations

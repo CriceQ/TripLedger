@@ -1,3 +1,10 @@
+/**
+ * @file 账单列表（左滑删除 / 短按编辑 / 长按菜单）
+ * @description
+ * 手势在卡片内完成：纵向交给页面滚动，横向只允许左滑露出删除。
+ * 删除一律先确认。创建者角标只读本地 PocketBase authStore，不发请求，因此没有网络异常分支。
+ * resetKey 变化时收起已滑开的卡片，避免切换筛选后残留删除条。
+ */
 import { memo, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { pb } from '../api/pocketbase'
@@ -7,19 +14,31 @@ import ActionSheet from './ActionSheet'
 import CenterModal from './CenterModal'
 import { categoryDotColor } from './Summary'
 
+/** 左滑露出的删除按钮宽度（px），与 DOM w-[88px] 保持一致。 */
 const DELETE_WIDTH = 88
+/** 松手时判定「打开删除」的水平位移阈值（px）。 */
 const OPEN_THRESHOLD = 40
+/** 超过此位移才视为拖动，避免轻触被当成滑动。 */
 const MOVE_THRESHOLD = 10
-/** Hold longer than this, then release → open action menu. */
+/** 长按超过此时长（ms）后松手 → 打开操作菜单（避免菜单出现在手指下方）。 */
 const LONG_PRESS_MS = 450
 
 type ExpenseListProps = {
   expenses: Expense[]
+  /** 外部切换行程/筛选时递增，用于强制收起已滑开的卡片。 */
   resetKey?: number
   onEdit: (id: string) => void
   onDelete: (id: string) => void
 }
 
+/**
+ * @description
+ * 解析创建者角标文案：无 id 视为旧数据不展示；
+ * 与当前登录用户同 id 显示「我」，否则取姓名首字。
+ * @param expense 账单
+ * @param selfId 当前登录用户 id；空串表示 auth 未就绪
+ * @returns 角标数据；没有创建者 id 时返回 null（不展示）
+ */
 function creatorLabel(
   expense: Expense,
   selfId: string,
@@ -29,10 +48,16 @@ function creatorLabel(
   if (selfId && id === selfId) {
     return { initial: '我', name: '我', isSelf: true }
   }
+  // 成员名缺失时用「成员」兜底，避免空白气泡；首字仍空时用「·」，防止圆点里空白。
   const name = expense.createdByName?.trim() || '成员'
   return { initial: name.charAt(0) || '·', name, isSelf: false }
 }
 
+/**
+ * @description 自己/单字名只显示圆点；多字名再跟截断全名，省横向空间。
+ * @param props.creator creatorLabel 的结果
+ * @returns 创建者角标
+ */
 function CreatorBadge({
   creator,
 }: {
@@ -59,6 +84,16 @@ function CreatorBadge({
   )
 }
 
+/**
+ * @description
+ * 单条账单卡片：左滑删除 + 轻触编辑 + 长按出菜单。
+ * memo 比较 expense 引用 / open / selfId，避免列表滚动时无关卡侧重渲。
+ * 不比较回调：父级每次 map 都新建函数，纳入比较会让 memo 失效。
+ * @param props.expense 当前账单（按引用比较）
+ * @param props.open 删除条是否滑开
+ * @param props.selfId 当前用户 id，用于「我」角标
+ * @returns 可滑动的账单卡片
+ */
 const ExpenseCard = memo(function ExpenseCard({
   expense,
   open,
@@ -93,14 +128,17 @@ const ExpenseCard = memo(function ExpenseCard({
     }
   }
 
+  // 非拖动时把视觉位移同步到 open 状态（父级强制关闭时也生效）。
   useEffect(() => {
     if (dragging) return
     setOffset(open ? -DELETE_WIDTH : 0)
   }, [open, dragging])
 
+  // 卸载时清定时器，防止长按回调打到已卸载组件。
   useEffect(() => () => clearHoldTimer(), [])
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    // 仅主指针（左键/单指），忽略右键。
     if (event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
     startRef.current = { x: event.clientX, y: event.clientY, open }
@@ -120,6 +158,7 @@ const ExpenseCard = memo(function ExpenseCard({
     const deltaX = event.clientX - start.x
     const deltaY = event.clientY - start.y
 
+    // 纵向主导 → 交给页面滚动，取消本次手势。
     if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaY) > MOVE_THRESHOLD) {
       clearHoldTimer()
       startRef.current = null
@@ -131,9 +170,11 @@ const ExpenseCard = memo(function ExpenseCard({
     if (Math.abs(deltaX) > MOVE_THRESHOLD) {
       movedRef.current = true
       clearHoldTimer()
+      // 已判定为滑动则取消长按，避免滑完又弹出菜单。
       longPressedRef.current = false
     }
 
+    // 未打开时禁止右滑（只能左滑露出删除）。
     if (deltaX > 0 && !start.open) {
       setOffset(0)
       return
@@ -153,7 +194,7 @@ const ExpenseCard = memo(function ExpenseCard({
     try {
       event.currentTarget.releasePointerCapture(event.pointerId)
     } catch {
-      // already released
+      // 指针可能已被浏览器提前释放，忽略 InvalidStateError。
     }
 
     if (!start) return
@@ -171,7 +212,7 @@ const ExpenseCard = memo(function ExpenseCard({
 
     setOffset(start.open ? -DELETE_WIDTH : 0)
 
-    // Long-press → open action menu on release (avoid menu under finger).
+    // 长按松手再开菜单：菜单不会出现在手指正下方。
     if (longPressedRef.current) {
       longPressedRef.current = false
       event.preventDefault()
@@ -181,6 +222,7 @@ const ExpenseCard = memo(function ExpenseCard({
       return
     }
 
+    // 已打开时轻触：收起删除条，不进入编辑。
     if (start.open) {
       onOpenChange(false)
       setOffset(0)
@@ -203,7 +245,7 @@ const ExpenseCard = memo(function ExpenseCard({
     try {
       event.currentTarget.releasePointerCapture(event.pointerId)
     } catch {
-      // ignore
+      // 取消手势时捕获可能已失效，忽略即可。
     }
   }
 
@@ -232,6 +274,7 @@ const ExpenseCard = memo(function ExpenseCard({
         }`}
         style={{
           transform: `translateX(${offset}px)`,
+          // 允许纵向滚动，横向由我们自己处理。
           touchAction: 'pan-y',
         }}
         onPointerDown={onPointerDown}
@@ -239,7 +282,7 @@ const ExpenseCard = memo(function ExpenseCard({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
       >
-        {/* Soft blush behind amount — matches the ledger accent wash */}
+        {/* 金额侧淡粉洗色，与账本品牌强调色呼应；宽度约 42% 只盖住金额列，避免洗掉左侧标题 */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 right-0 w-[42%] bg-gradient-to-l from-[#f5dde2]/90 to-transparent"
@@ -248,6 +291,7 @@ const ExpenseCard = memo(function ExpenseCard({
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
               <p className="shrink-0 whitespace-nowrap text-[11px] font-light text-[#c4c0ba]">
+                {/* 日期时间为空串时仍回退 date，避免时间行整段空白 */}
                 {when || expense.date}
               </p>
               {creator ? <CreatorBadge creator={creator} /> : null}
@@ -295,6 +339,14 @@ const ExpenseCard = memo(function ExpenseCard({
   prev.selfId === next.selfId,
 )
 
+/**
+ * @description 账单列表：左滑删除、短按编辑、长按 ActionSheet，删除前二次确认。
+ * @param props.expenses 当前筛选后的账单
+ * @param props.resetKey 切换上下文时收起滑开项
+ * @param props.onEdit 进入编辑
+ * @param props.onDelete 确认删除后回调
+ * @returns 卡片列表，以及操作菜单和删除确认弹窗
+ */
 export default function ExpenseList({
   expenses,
   resetKey = 0,
@@ -304,11 +356,13 @@ export default function ExpenseList({
   const [openId, setOpenId] = useState<string | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [sheetId, setSheetId] = useState<string | null>(null)
+  // 只同步读 PocketBase authStore（本地缓存，不发请求，无网络异常分支）；auth 未就绪时 id 为空串，creatorLabel 会按「非自己」处理。
   const selfId = String(pb.authStore.record?.id ?? '')
   const sheetExpense = sheetId
     ? expenses.find((item) => item.id === sheetId)
     : undefined
 
+  // 行程或筛选切换时 resetKey 递增，强制收起已滑开的删除条，避免新列表仍露删除按钮
   useEffect(() => {
     setOpenId(null)
   }, [resetKey])
@@ -340,6 +394,7 @@ export default function ExpenseList({
         ))}
       </div>
 
+      {/* 项目名缺失或账单已不在列表时，标题回落「账单操作」，避免顶栏空白 */}
       <ActionSheet
         open={Boolean(sheetId)}
         title={sheetExpense?.item?.trim() || '账单操作'}
@@ -359,6 +414,7 @@ export default function ExpenseList({
             onClick: () => {
               const id = sheetId
               setSheetId(null)
+              // 走同一套确认弹窗，避免 ActionSheet 直接硬删。
               if (id) setConfirmId(id)
             },
           },

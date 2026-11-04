@@ -1,7 +1,15 @@
 /**
- * Build dist, zip it, upload to 120.77.250.125, refresh latest.json
+ * 用途：按给定 semver 构建 dist、打 zip、上传到更新目录并刷新 latest.json。
  *
- * Usage:
+ * 前置环境变量：
+ *   SHILV_PUBLIC_HOST（默认 120.77.250.125）、SHILV_PUBLIC_PROTOCOL（默认 http）
+ *   USERPROFILE 或 HOME（用来定位 ~/.ssh/id_ed25519）
+ *   参数：node scripts/publish-ota.mjs <semver>，或 npm run ota -- <semver>
+ *
+ * 危险操作：会改写本仓库 package.json 的 version，并用 scp 覆盖服务器
+ * /var/www/shilv-updates/ 下的 zip 与 latest.json。上传目标写死为 root@120.77.250.125。
+ * 客户端会按 latest.json 拉包，传错版本等于发布一次生产热更新。
+ *
  *   node scripts/publish-ota.mjs 1.0.1
  *   npm run ota -- 1.0.1
  */
@@ -20,6 +28,7 @@ const publicProtocol = process.env.SHILV_PUBLIC_PROTOCOL || 'http'
 const sshKey = join(process.env.USERPROFILE || process.env.HOME || '', '.ssh', 'id_ed25519')
 const version = (process.argv[2] || '').trim().replace(/^v/i, '')
 
+// Why: 包名和 latest.json 都依赖严格 semver，脏版本会让客户端无法比较。
 if (!/^\d+\.\d+\.\d+$/.test(version)) {
   console.error('Usage: node scripts/publish-ota.mjs <semver>   e.g. 1.0.1')
   process.exit(1)
@@ -36,6 +45,7 @@ function run(command, args, opts = {}) {
 
 const pkgPath = join(root, 'package.json')
 const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+// Why: 构建产物里的版本必须和本次发布参数一致，否则客户端仍看到旧版本号。
 if (pkg.version !== version) {
   pkg.version = version
   writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`)
@@ -46,6 +56,7 @@ console.log('> npm run build')
 run(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], { shell: true })
 
 const distDir = join(root, 'dist')
+// Why: 构建失败时 dist 可能是空的，继续上传会把线上更新包打坏。
 if (!existsSync(join(distDir, 'index.html'))) {
   console.error('dist/index.html missing after build')
   process.exit(1)
@@ -73,6 +84,7 @@ print('zip_ok', out)
 `
 const pyResult = spawnSync('python', ['-c', py], { stdio: 'inherit' })
 if (pyResult.status !== 0) {
+  // Why: 没装 Python 时改用 tar，避免发布机因为缺解释器而中断。
   // Fallback for machines without python
   run('tar', ['-a', '-c', '-f', zipPath, '-C', distDir, '--exclude=./', '.'])
 }
@@ -90,6 +102,7 @@ const latestPath = join(workDir, 'latest.json')
 writeFileSync(latestPath, JSON.stringify(latest, null, 2))
 
 const ssh = ['-o', 'BatchMode=yes', '-i', sshKey]
+// Why: zip 和 latest.json 必须一起覆盖，客户端会按 latest 去拉对应版本。
 console.log(`> upload ${zipName}`)
 run('scp', [...ssh, zipPath, `root@${host}:/var/www/shilv-updates/${zipName}`])
 run('scp', [...ssh, latestPath, `root@${host}:/var/www/shilv-updates/latest.json`])

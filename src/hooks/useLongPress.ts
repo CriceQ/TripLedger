@@ -1,9 +1,18 @@
+/**
+ * @file 长按手势钩子
+ * @description
+ * 用于账本卡片进多选等场景。默认「按住达标后在抬起时触发」，避免菜单刚出现就被同一次松手指点中。
+ * 模块级 suppressClicksUntil：长按后一段时间内吞掉 click，防误切换账本。
+ */
 import { useCallback, useRef } from 'react'
 import type { MouseEvent, PointerEvent } from 'react'
 
+/** 判定为长按所需按住时长（毫秒） */
 const HOLD_MS = 600
+/** 长按触发后抑制 click 的窗口（毫秒），覆盖抬起后的合成 click */
 const CLICK_SUPPRESS_MS = 900
 
+/** 全局截止时间戳：多实例共享，避免一张卡武装后另一张仍收到 click */
 let suppressClicksUntil = 0
 
 type LongPressHandlers = {
@@ -11,20 +20,24 @@ type LongPressHandlers = {
   onPointerUp: (event: PointerEvent) => void
   onPointerLeave: (event: PointerEvent) => void
   onPointerCancel: (event: PointerEvent) => void
+  /** 在 onClick 开头调用：若应吞掉则返回 true */
   suppressClickAfterLongPress: (event?: MouseEvent) => boolean
 }
 
 type UseLongPressOptions = {
   /**
-   * When true (default), onLongPress runs on finger-up after a successful hold.
-   * Avoids the release click landing on a menu that appeared under the finger.
+   * true（默认）：达标后在 pointer up 再回调，适合弹出菜单。
+   * false：达标瞬间回调（如账本进多选），抬起后的 click 仍需 suppress。
    */
   fireOnRelease?: boolean
 }
 
 /**
- * Long-press helper.
- * Default: arm after HOLD_MS, fire callback on pointer up (safe for menus).
+ * @description 绑定长按：返回 pointer 事件处理器与 click 抑制函数
+ * @param onLongPress 长按成功回调
+ * @param enabled false 时完全不响应（如已在多选态）
+ * @param options.fireOnRelease 见类型说明
+ * @returns LongPressHandlers
  */
 export function useLongPress(
   onLongPress: () => void,
@@ -50,6 +63,7 @@ export function useLongPress(
 
   const onPointerDown = useCallback(
     (event: PointerEvent) => {
+      // 只响应主指针（左手指/左键），忽略右键
       if (!enabled || event.button !== 0) return
       armedRef.current = false
       isLongPressed.current = false
@@ -76,6 +90,7 @@ export function useLongPress(
         return
       }
       armedRef.current = false
+      // 已触发过长按：阻止后续默认行为带来的多余点击
       if (isLongPressed.current || Date.now() < suppressClicksUntil) {
         event?.preventDefault()
       }
@@ -92,10 +107,9 @@ export function useLongPress(
 
   const onPointerLeave = useCallback(
     (event: PointerEvent) => {
-      // Leaving the card cancels an armed-but-not-fired long press.
+      // 手指滑出卡片：取消「抬起才触发」的已武装长按，避免在卡片外松手误开菜单
       clearTimer()
       if (armedRef.current && fireOnRelease) {
-        // Treat leave-after-arm as cancel (finger slid off).
         armedRef.current = false
         return
       }

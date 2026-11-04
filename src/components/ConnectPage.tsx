@@ -1,25 +1,36 @@
+/**
+ * @file 服务器连接页（connect.html 入口）
+ * @description
+ * 在浏览器展示本机/反代 PB 地址的二维码，供 App「扫码配置」读取。
+ * 默认 URL：?url= 优先 → /pb 前缀同源 → location.origin。
+ */
 import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
 import { normalizePocketBaseUrl } from '../api/pocketbase'
 
+/**
+ * @description 解析页面初始服务器地址（query 或根据挂载路径推断）
+ * @returns 规范化 URL；query 非法时忽略并走同源推断
+ */
 function resolveInitialUrl(): string {
   try {
     const fromQuery = new URLSearchParams(window.location.search).get('url')?.trim()
     if (fromQuery) return normalizePocketBaseUrl(fromQuery)
   } catch {
-    // ignore
+    // search 异常时忽略，改用 location
   }
   const { protocol, host, pathname } = window.location
   const origin = `${protocol}//${host}`.replace(/\/+$/, '')
+  // nginx 把 SPA 挂在 /pb/ 时，扫码也应指向 /pb API 根
   if (pathname === '/pb' || pathname.startsWith('/pb/')) {
     return `${origin}/pb`
-  }
-  if (pathname === '/tl' || pathname.startsWith('/tl/')) {
-    return `${origin}/tl`
   }
   return origin
 }
 
+/**
+ * @description 生成可扫码绑定的服务器二维码页
+ */
 export default function ConnectPage() {
   const [urlInput, setUrlInput] = useState(() => resolveInitialUrl())
   const [qrDataUrl, setQrDataUrl] = useState('')
@@ -33,6 +44,7 @@ export default function ConnectPage() {
     }
   }, [urlInput])
 
+  // normalized 变化时重绘 QR；cancelled 防止快速输入导致乱序写回旧图
   useEffect(() => {
     let cancelled = false
     async function renderQr() {
@@ -43,6 +55,7 @@ export default function ConnectPage() {
       }
       try {
         const dataUrl = await QRCode.toDataURL(normalized, {
+          // 240：与外框 h-60 留白匹配；margin 2 模块边距利于手机对焦
           width: 240,
           margin: 2,
           color: { dark: '#4a5568', light: '#ffffff' },

@@ -1,3 +1,10 @@
+/**
+ * @file 当前账本 Context
+ * @description
+ * 状态真正存在 App；本模块只做 Provider 聚合与派生字段，
+ * 避免 LedgerPage / 记账页层层透传 switchSpace、refreshSpaces 等回调。
+ * currentSpaceLabel 只读 `spaces.name`，禁止按用户名动态改写。
+ */
 import {
   createContext,
   useContext,
@@ -5,13 +12,13 @@ import {
   type ReactNode,
 } from 'react'
 import type { SpaceInfo } from '../api/spaces'
-import { displaySpaceLabel } from '../api/spaces'
-import { pb } from '../api/pocketbase'
 
+/** Context 对外形状：列表 + 当前项 + App 注入的切换/加入/离开/解散/刷新 */
 export type CurrentSpaceValue = {
   spaces: SpaceInfo[]
   currentSpaceId: string | null
   currentSpace: SpaceInfo | null
+  /** 展示用标题：库内 name，空则「未命名账本」/「暂无账本」 */
   currentSpaceLabel: string
   chooseSpace: (id: string) => void
   switchSpace: (id: string) => void
@@ -35,6 +42,11 @@ type ProviderProps = {
   children: ReactNode
 }
 
+/**
+ * @description 注入当前账本上下文；用 useMemo 避免无关渲染时重建 value 引用
+ * @param props.spaces App 持有的账本列表
+ * @param props.currentSpaceId 选中 id；若不在列表中则回落 spaces[0]
+ */
 export function CurrentSpaceProvider({
   spaces,
   currentSpaceId,
@@ -47,11 +59,11 @@ export function CurrentSpaceProvider({
   children,
 }: ProviderProps) {
   const value = useMemo<CurrentSpaceValue>(() => {
+    // id 失效（解散后）时回落第一本，保证记账页总有可用 space
     const currentSpace =
       spaces.find((item) => item.id === currentSpaceId) ?? spaces[0] ?? null
-    const userName = String(pb.authStore.record?.name ?? '').trim() || '我'
     const currentSpaceLabel = currentSpace
-      ? displaySpaceLabel(currentSpace.name, userName)
+      ? String(currentSpace.name ?? '').trim() || '未命名账本'
       : '暂无账本'
     return {
       spaces,
@@ -81,6 +93,10 @@ export function CurrentSpaceProvider({
   )
 }
 
+/**
+ * @description 读取当前账本上下文；在 Provider 外使用会抛错，便于尽早发现挂载错误
+ * @returns CurrentSpaceValue
+ */
 export function useCurrentSpace(): CurrentSpaceValue {
   const ctx = useContext(CurrentSpaceContext)
   if (!ctx) {

@@ -1,4 +1,10 @@
-﻿import CenterModal from './CenterModal'
+﻿/**
+ * @file 选择行程弹层
+ * @description
+ * 行程名常见格式「城市名YYYY年M月」；展示时拆成城市 + 周期，便于扫读。
+ * 正则只剥末尾年月，避免误伤城市名中的数字。
+ */
+import CenterModal from './CenterModal'
 
 type TripPickerSheetProps = {
   open: boolean
@@ -6,9 +12,13 @@ type TripPickerSheetProps = {
   value?: string
   onClose: () => void
   onSelect: (name: string) => void
+  /** 有则在列表顶显示「新建行程」入口 */
   onCreate?: () => void
 }
 
+/**
+ * @description 从完整行程名提取城市侧展示（去掉末尾「YYYY年M月」与多余分隔）
+ */
 function tripCity(name: string) {
   return (
     name
@@ -19,11 +29,21 @@ function tripCity(name: string) {
   )
 }
 
+/**
+ * @description 提取末尾「YYYY年M月」周期文案；无匹配则空
+ */
 function tripPeriod(name: string) {
   const match = /(\d{4}年\d{1,2}月)$/.exec(name.trim())
   return match?.[1] ?? ''
 }
 
+/**
+ * @description 行程选择列表（居中 Modal）
+ * @param props.trips 当前账本行程名
+ * @param props.value 当前选中（高亮）
+ * @param props.onSelect 点选回调
+ * @param props.onCreate 可选新建入口
+ */
 export default function TripPickerSheet({
   open,
   trips,

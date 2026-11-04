@@ -1,12 +1,17 @@
 /**
- * PocketBase 群组（Space）结构初始化
+ * 用途：初始化 PocketBase 群组结构（spaces、space_members），并把 trips / expenses / users 的规则改成按成员可见。
  *
- * 用法：
+ * 前置环境变量：
+ *   PB_URL，或 VITE_POCKETBASE_URL（都没有则用 http://127.0.0.1:8090）
+ *   ADMIN_EMAIL、ADMIN_PASSWORD（缺失时会在终端询问；密码输入不回显）
+ *
+ * 危险操作：已存在的 spaces / space_members 会跳过创建，但 trips、expenses 的 API 规则会被覆盖为成员规则，
+ * expenses.space / trips.space 会打开 cascadeDelete，users 的 list/view 会放宽到同账本成员。
+ * 不要对已经手工收紧过规则的生产库盲目重跑。
+ *
  *   set ADMIN_EMAIL=你的管理员邮箱
  *   set ADMIN_PASSWORD=你的管理员密码
  *   node scripts/setup-pb.cjs
- *
- * 也可设置 PB_URL（默认读 VITE_POCKETBASE_URL，再退回 http://127.0.0.1:8090）
  */
 
 const readline = require('node:readline/promises')
@@ -69,6 +74,7 @@ async function findCollection(pb, name) {
 async function ensureSpaces(pb) {
   const existing = await findCollection(pb, 'spaces')
   if (existing) {
+    // Why: 集合已在线上就不再创建，避免丢掉已有字段和数据。
     console.log('[ok] spaces 已存在，跳过创建')
     return existing
   }
@@ -89,6 +95,7 @@ async function ensureSpaces(pb) {
 async function ensureSpaceMembers(pb, spacesId, usersId) {
   const existing = await findCollection(pb, 'space_members')
   if (existing) {
+    // Why: 成员表已存在则保留现有规则和字段，只由后续脚本去收紧。
     console.log('[ok] space_members 已存在，跳过创建')
     return existing
   }
@@ -142,9 +149,52 @@ async function ensureSpaceMembers(pb, spacesId, usersId) {
   return created
 }
 
+async function patchTrips(pb, spacesId) {
+  const trips = await findCollection(pb, 'trips')
+  if (!trips) {
+    // Why: 行程集合可能还没建，缺了它不应阻断账本和账单初始化。
+    console.log('[skip] 找不到 trips 集合')
+    return null
+  }
+
+  const fields = Array.isArray(trips.fields) ? [...trips.fields] : []
+  const idx = fields.findIndex((field) => field.name === 'space' && field.type === 'relation')
+  if (idx < 0) {
+    fields.push({
+      name: 'space',
+      type: 'relation',
+      required: false,
+      collectionId: spacesId,
+      cascadeDelete: true,
+      maxSelect: 1,
+      minSelect: 0,
+    })
+    console.log('[ok] 将为 trips 新增 space 字段 (cascadeDelete)')
+  } else if (fields[idx].cascadeDelete !== true) {
+    // Why: 字段已在但没开级联时，删账本不会带走行程。
+    fields[idx] = { ...fields[idx], cascadeDelete: true }
+    console.log('[ok] 将开启 trips.space.cascadeDelete')
+  } else {
+    console.log('[ok] trips.space 已存在且 cascadeDelete 已开启')
+  }
+
+  // Why: 字段即使没变，也要把 API 规则收成仅成员可见，旧的「任意登录用户」规则不能留着。
+  const updated = await pb.collections.update(trips.id, {
+    fields,
+    listRule: MEMBER_RULE,
+    viewRule: MEMBER_RULE,
+    createRule: MEMBER_RULE,
+    updateRule: MEMBER_RULE,
+    deleteRule: MEMBER_RULE,
+  })
+  console.log('[ok] 已更新 trips API Rules 为群组成员可见')
+  return updated
+}
+
 async function patchExpenses(pb, spacesId) {
   const expenses = await findCollection(pb, 'expenses')
   if (!expenses) {
+    // Why: 账单是核心集合，没有它说明基础库还没初始化，继续补字段没有意义。
     throw new Error('找不到 expenses 集合，请先完成原先的 PocketBase 初始化')
   }
 
@@ -164,6 +214,7 @@ async function patchExpenses(pb, spacesId) {
   } else {
     // Ensure cascade on existing field
     const idx = fields.findIndex((field) => field.name === 'space' && field.type === 'relation')
+    // Why: 已有 space 字段但未级联时，解散账本会留下孤儿账单。
     if (idx >= 0 && fields[idx].cascadeDelete !== true) {
       fields[idx] = { ...fields[idx], cascadeDelete: true }
       console.log('[ok] 将开启 expenses.space.cascadeDelete')
@@ -172,6 +223,7 @@ async function patchExpenses(pb, spacesId) {
     }
   }
 
+  // Why: 账单规则和字段一起写回，避免只补了 space 却仍对全部登录用户开放。
   const updated = await pb.collections.update(expenses.id, {
     fields,
     listRule: MEMBER_RULE,
@@ -222,7 +274,9 @@ async function main() {
   const spaces = await ensureSpaces(pb)
   await ensureSpaceMembers(pb, spaces.id, users.id)
   await patchExpenses(pb, spaces.id)
+  await patchTrips(pb, spaces.id)
 
+  // Why: 成员列表要 expand user，同账本的人默认互相不可见。
   await pb.collections.update(users.id, {
     listRule: CO_MEMBER_USER_VIEW,
     viewRule: CO_MEMBER_USER_VIEW,

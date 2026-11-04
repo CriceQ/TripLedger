@@ -13,22 +13,29 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 /**
- * Full-bleed WebView so page background paints under the status bar.
- * Inject --sat/--sab (CSS px) for content padding — never use WebView topMargin.
+ * 主 Activity：全出血 WebView + 向页面注入安全区 CSS 变量。
+ * <p>
+ * 背景：Android 15 / 部分 HyperOS 上 {@code env(safe-area-inset-*)} 为 0，
+ * 若用 WebView topMargin 顶开状态栏，页面底色无法延伸到刘海，会出现色差缝。
+ * 做法：{@code decorFitsSystemWindows=false}，状态栏透明，把 inset 像素换算成 CSS px
+ * 写入 {@code --sat/--sab}，由前端 padding 自己留白。
  */
 public class MainActivity extends BridgeActivity {
+  /** 与前端纸色 #f5f5f4 一致 */
   private static final int PAPER = Color.parseColor("#F5F5F4");
   private int lastTopPx = -1;
   private int lastBottomPx = -1;
 
   @Override
   public void onCreate(Bundle savedInstanceState) {
+    // 须在 super 之前注册，Capacitor 才能暴露给 JS
+    registerPlugin(ApkInstallerPlugin.class);
     super.onCreate(savedInstanceState);
 
     WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
     getWindow().setStatusBarColor(Color.TRANSPARENT);
     getWindow().setNavigationBarColor(PAPER);
-    // HyperOS / Android 10+ may draw a white scrim over transparent bars — disable it
+    // HyperOS / Android 10+ 可能在透明栏上叠白色对比遮罩，关掉以免发灰
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       getWindow().setStatusBarContrastEnforced(false);
       getWindow().setNavigationBarContrastEnforced(false);
@@ -37,6 +44,7 @@ public class MainActivity extends BridgeActivity {
     WindowInsetsControllerCompat bars =
       WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
     if (bars != null) {
+      // 浅色底 → 深色状态栏图标
       bars.setAppearanceLightStatusBars(true);
       bars.setAppearanceLightNavigationBars(true);
     }
@@ -48,6 +56,7 @@ public class MainActivity extends BridgeActivity {
 
     final WebView webView = this.bridge.getWebView();
     webView.setBackgroundColor(PAPER);
+    // Capacitor 默认可能给 WebView 顶 margin，清零以免双重留白
     if (webView.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams) {
       android.view.ViewGroup.MarginLayoutParams lp =
         (android.view.ViewGroup.MarginLayoutParams) webView.getLayoutParams();
@@ -70,7 +79,7 @@ public class MainActivity extends BridgeActivity {
     );
     ViewCompat.requestApplyInsets(webView);
 
-    // Capgo / late document: keep re-injecting until HTML is ready
+    // SPA 冷启动 HTML 未就绪时注入会丢：延迟多拍重注，直到 document 可用
     final int[] delays = { 200, 600, 1200, 2500, 5000 };
     for (int delay : delays) {
       webView.postDelayed(
@@ -86,17 +95,21 @@ public class MainActivity extends BridgeActivity {
     }
   }
 
+  /**
+   * 把系统栏物理像素换算成 CSS px，写入 --sat/--sab。
+   * 同时写 style 属性与 {@code <style id="shilv-safe-area">}，后者更抗被框架清掉。
+   */
   private static void injectCssVars(WebView webView, int topPx, int bottomPx) {
     float density = webView.getResources().getDisplayMetrics().density;
     if (density <= 0f) {
+      // 极端机型 density 异常：按常见 xxhdpi 估，避免除零
       density = 3f;
     }
-    // Exact status bar height in CSS px (no extra trim — avoid overlapping icons)
+    // top 为 0 时兜底约 28dp，避免内容顶到状态栏图标；不加额外 trim，防止裁切
     int safeTop = topPx > 0 ? topPx : Math.round(density * 28f);
     int safeBottom = Math.max(bottomPx, 0);
     float topCss = safeTop / density;
     float bottomCss = safeBottom / density;
-    // Prefer a real <style> tag — survives some Capgo document swaps better than only inline props
     String js =
       "(function(){"
         + "var top='"

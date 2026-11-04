@@ -1,3 +1,13 @@
+/**
+ * @file cities.ts — 城市词表与联想搜索
+ * @description
+ * 供地点输入框做联想。词表本身是静态名单；搜索把「前缀命中」排在「中间包含」之前，避免短关键字被无关城市淹没。
+ */
+
+/**
+ * 可联想的城市与地区名。
+ * searchCities 按这份数组的顺序扫描，所以同一类命中（都是前缀，或都是包含）里的先后跟这里的书写顺序一致。
+ */
 export const CITIES = [
   '阿坝藏族羌族自治州',
   '阿尔山',
@@ -757,12 +767,20 @@ export const CITIES = [
   '遵义',
 ] as const
 
+/**
+ * @description 按关键字搜索城市。前缀命中整体排在包含命中之前。
+ * @param query 用户输入。空白（含只有空格）不搜索。
+ * @param limit 返回条数上限，默认 20，避免联想列表把几百个城市一次铺开。
+ * @returns 命中的城市名，长度不超过 limit。无关键字时为空数组。
+ */
 export function searchCities(query: string, limit = 20): string[] {
   const text = query.trim()
+  // 空关键字若继续往下扫，会把整张词表当成「包含空串」全部返回。
   if (!text) return []
   const starts: string[] = []
   const includes: string[] = []
   for (const city of CITIES) {
+    // 前缀优先：输入「北」时「北京」应排在名字中间才出现「北」的城市前面。
     if (city.startsWith(text)) starts.push(city)
     else if (city.includes(text)) includes.push(city)
   }

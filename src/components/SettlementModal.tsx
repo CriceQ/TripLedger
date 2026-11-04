@@ -1,3 +1,9 @@
+/**
+ * @file 行程结算弹窗
+ * @description
+ * 展示各人垫付汇总与最小转账方案；「我」相关文案高亮第一人称，便于分享。
+ * 复制失败时提示长按——部分 WebView 无 clipboard 权限。
+ */
 import { useMemo, useState } from 'react'
 import type { Expense } from '../types'
 import {
@@ -17,6 +23,9 @@ type SettlementModalProps = {
   onClose: () => void
 }
 
+/**
+ * @description 把转账边说成口语：优先「给我 / 我给」
+ */
 function transferHighlight(transfer: SettlementTransfer): string {
   const amount = formatMoney(transfer.amount, transfer.currency)
   if (transfer.toName === '我') {
@@ -28,6 +37,11 @@ function transferHighlight(transfer: SettlementTransfer): string {
   return `${transfer.fromName} 需要给 ${transfer.toName} ${amount}`
 }
 
+/**
+ * @description 结算结果展示与复制
+ * @param props.tripName 写入复制文本标题
+ * @param props.expenses 当前行程账单（调用方已过滤）
+ */
 export default function SettlementModal({
   open,
   tripName,
@@ -49,6 +63,7 @@ export default function SettlementModal({
       await navigator.clipboard.writeText(text)
       showToast('结算文本已复制')
     } catch {
+      // Android WebView / 非安全上下文常无 clipboard API
       showToast('复制失败，请手动长按选择')
     } finally {
       setCopying(false)

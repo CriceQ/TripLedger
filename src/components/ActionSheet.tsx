@@ -1,9 +1,16 @@
-﻿import { createPortal } from 'react-dom'
+﻿/**
+ * @file 居中操作菜单（类 ActionSheet）
+ * @description
+ * 打开瞬间手指仍在屏幕上时，松开可能立刻点到菜单项——用 INTERACT_DELAY_MS
+ * 延迟可交互，吞掉「打开手势」的同一次 click。
+ */
+import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 
 export type ActionSheetItem = {
   label: string
   onClick: () => void
+  /** 危险操作（如删除）用浅红字 */
   danger?: boolean
 }
 
@@ -14,13 +21,24 @@ type ActionSheetProps = {
   onClose: () => void
 }
 
-/** Ignore the release-click that opened this sheet under the finger. */
+/**
+ * 打开后禁止交互的毫秒数。
+ * 约一帧动画 + 手指抬起余量；过短仍会误点，过长感觉卡顿。
+ */
 const INTERACT_DELAY_MS = 280
 
+/**
+ * @description 操作菜单弹层
+ * @param props.open 是否显示
+ * @param props.title 顶栏说明（可选）
+ * @param props.actions 操作项列表（label 兼作 React key，调用方勿重复）
+ * @param props.onClose 关闭（遮罩 / 取消 / Escape）
+ */
 export default function ActionSheet({ open, title, actions, onClose }: ActionSheetProps) {
   const [shown, setShown] = useState(false)
   const interactiveRef = useRef(false)
 
+  // open 时：下一帧播入场动画，INTERACT_DELAY_MS 后才允许点击
   useEffect(() => {
     if (!open) {
       setShown(false)
@@ -49,6 +67,7 @@ export default function ActionSheet({ open, title, actions, onClose }: ActionShe
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [open, onClose])
 
+  /** 冷却期内吞掉所有点击，防止误触 */
   function guard(action: () => void) {
     if (!interactiveRef.current) return
     action()

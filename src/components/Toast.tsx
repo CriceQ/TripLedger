@@ -1,20 +1,33 @@
+/**
+ * @file 全局轻提示
+ * @description
+ * `showToast` 为命令式 API，任意模块可调用；`ToastHost` 挂在 App 根部订阅。
+ * 用 Set 多监听是为了热更新/多 Host 时不丢通知；实际生产通常只有一个 Host。
+ */
 import { useEffect, useRef, useState } from 'react'
 
 type Listener = (message: string) => void
 
 const listeners = new Set<Listener>()
 
-/** Imperative toast used across login / settings / forms. */
+/**
+ * @description 向所有已挂载的 ToastHost 广播一条文案；空串忽略
+ * @param message 提示文案
+ */
 export function showToast(message: string) {
   const text = message.trim()
   if (!text) return
   listeners.forEach((listener) => listener(text))
 }
 
+/**
+ * @description 启发式判断是否为错误类文案，决定图标颜色（无单独 error 参数，保持调用简单）
+ */
 function isErrorToast(message: string) {
   return /失败|错误|无效|无法|不能|过期|请检查|请先|请输入|受限/.test(message)
 }
 
+/** 成功勾 / 错误叹号图标 */
 function ToastIcon({ error }: { error: boolean }) {
   if (error) {
     return (
@@ -49,6 +62,12 @@ function ToastIcon({ error }: { error: boolean }) {
   )
 }
 
+/**
+ * @description
+ * Toast 宿主：双 rAF 先挂 DOM 再设 shown，保证入场动画；
+ * 展示 1800ms 后淡出，再等 300ms（与 duration-300 对齐）卸 DOM，避免闪断。
+ * ref 同步文案是为了短时间内重复同一句时只重置计时、不重播整段入场。
+ */
 export function ToastHost() {
   const [toastMsg, setToastMsg] = useState<string | null>(null)
   const [toastShown, setToastShown] = useState(false)
@@ -63,6 +82,7 @@ export function ToastHost() {
       if (clearTimer.current != null) window.clearTimeout(clearTimer.current)
 
       if (toastMsgRef.current === text && toastShownRef.current) {
+        // 同一文案仍在展示：只续命，不重置 opacity
         setToastShown(true)
       } else if (toastMsgRef.current === text) {
         toastShownRef.current = true
@@ -72,6 +92,7 @@ export function ToastHost() {
         toastShownRef.current = false
         setToastMsg(text)
         setToastShown(false)
+        // 双 rAF：等浏览器先提交「隐藏」帧再切到显示，transition 才生效
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
             toastShownRef.current = true
@@ -80,9 +101,11 @@ export function ToastHost() {
         })
       }
 
+      // 1800ms：可读完短句；过长会挡操作
       hideTimer.current = window.setTimeout(() => {
         toastShownRef.current = false
         setToastShown(false)
+        // 300ms = CSS transition-all duration-300，淡出后再卸节点
         clearTimer.current = window.setTimeout(() => {
           toastMsgRef.current = null
           setToastMsg(null)
@@ -106,6 +129,7 @@ export function ToastHost() {
     <div
       className="pointer-events-none fixed inset-x-0 z-[100] flex justify-center px-6"
       style={{
+        // safe-area + 自定义 --sat，兼容刘海与 Capacitor 注入
         top: 'calc(1rem + max(env(safe-area-inset-top, 0px), var(--sat, 0px)))',
       }}
     >

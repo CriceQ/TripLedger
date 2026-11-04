@@ -1,3 +1,9 @@
+/**
+ * 用途：从 public/icon.svg 生成 Web 用 PNG，以及 Android 各密度的启动图标和自适应前景图。
+ * 前置环境变量：无。需要已安装 sharp，且 public/icon.svg 存在。
+ * 危险操作：覆盖 public/icon-192.png、public/icon-512.png，以及 android mipmap-* 下的启动图标和背景色 XML。
+ * 不回写 icon.svg。
+ */
 import sharp from 'sharp'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -8,13 +14,13 @@ const publicDir = join(root, 'public')
 const resDir = join(root, 'android', 'app', 'src', 'main', 'res')
 const sourcePath = join(publicDir, 'icon.svg')
 
-/** Read the designed icon — never overwrite public/icon.svg from this script. */
+/** Why: 设计稿只读，本脚本只写出 PNG 和 mipmap，避免把导出结果回写成源 SVG。 */
 const webIconSvg = await readFile(sourcePath, 'utf8')
 
-/** Android legacy launcher: full square (system may apply mask) */
+/** Why: 去掉圆角后交给系统蒙版，旧启动器才能铺满图标槽。 */
 const androidFullSvg = webIconSvg.replace(/\s*rx="112"/, '')
 
-/** Adaptive foreground: full mark scaled into safe zone on transparent */
+/** Why: 缩进安全区，避免自适应图标的圆角蒙版裁掉边缘。 */
 const androidForegroundSvg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <g transform="translate(256 256) scale(0.78) translate(-256 -256)">

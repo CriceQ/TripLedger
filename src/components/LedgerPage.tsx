@@ -1,3 +1,17 @@
+/**
+ * @file 账本列表页（创建/加入/邀请/成员/改名/转让/解散）
+ * @description
+ * 标题一律读 `space.name`；共享账本展示「共享 · X人」与「（群主：…）」。
+ * 多弹窗互斥靠 open 条件组合，避免 ActionSheet 与子流程同时露出。
+ * 列表先画骨架再并发 enrich 人数/笔数，缩短首屏空白。
+ */
+/**
+ * @file 账本列表页（创建/加入/邀请/成员/改名/转让/解散）
+ * @description
+ * 标题一律读 `space.name`；共享账本展示「共享 · X人」与「（群主：…）」。
+ * 多弹窗互斥靠 open 条件组合，避免 ActionSheet 与子流程同时露出。
+ * 列表先画骨架再并发 enrich 人数/笔数，缩短首屏空白。
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PullToRefresh from 'react-simple-pull-to-refresh'
 import type { SpaceInfo } from '../api/spaces'
@@ -6,13 +20,13 @@ import {
   countSpaceExpenses,
   countSpaceMembersFast,
   createSpace,
-  displaySpaceLabel,
   INVITE_TTL_SECONDS,
   joinSpaceByInviteCode,
   listSpaceMembers,
   listUserSpaces,
   refreshInviteCode,
   removeSpaceMember,
+  renameSpace,
   transferSpaceOwnership,
   type SpaceMemberInfo,
 } from '../api/spaces'
@@ -24,12 +38,14 @@ import CenterModal from './CenterModal'
 import { PullRefreshHint, PullRefreshRefreshing } from './PullRefreshIndicator'
 import { showToast } from './Toast'
 
+/** 列表行：SpaceInfo + 卡片所需统计与权限 */
 type LedgerRow = SpaceInfo & {
   memberCount: number
   expenseCount: number
   isOwner: boolean
 }
 
+/** 「…」更多按钮图标 */
 function MoreIcon() {
   return (
     <svg
@@ -45,12 +61,16 @@ function MoreIcon() {
   )
 }
 
-/** Same as TripPills iconBtn on 记账页. */
+/** 与记账页 TripPills 加号按钮同款尺寸，保持全局操作控件一致 */
 const ledgerAddBtn =
   'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#d4d4cf]/40 text-[#787774] active:opacity-70'
 
-function MemberBadge({ shared, count }: { shared: boolean; count: number }) {
-  if (!shared) {
+/**
+ * @description 成员数标签：1 人「仅自己」；多人「共享 · X人」
+ * @param props.memberCount 成员数
+ */
+function MemberBadge({ memberCount }: { memberCount: number }) {
+  if (memberCount <= 1) {
     return (
       <span className="inline-flex rounded-full bg-[#f0f0ee] px-2 py-0.5 text-[10px] font-light text-[#b0b8c4]">
         仅自己
@@ -59,15 +79,33 @@ function MemberBadge({ shared, count }: { shared: boolean; count: number }) {
   }
   return (
     <span className="inline-flex rounded-full bg-[#e8f4fc] px-2 py-0.5 text-[10px] font-light text-[#6b9bb8]">
-      共享 · {count}人
+      共享 · {memberCount}人
     </span>
   )
 }
 
+/**
+ * @description 批量删除前判定：多人或不属于自己（非群主）视为共享，禁止批量硬删
+ */
 function isSharedLedger(space: LedgerRow): boolean {
   return space.memberCount > 1 || !space.isOwner
 }
 
+/**
+ * @description 共享账本旁的群主角标文案；单人账本返回 null（不展示）
+ * @param space 列表行
+ * @param selfUserId 当前登录用户，用于显示「群主：我」
+ */
+function ownerBadgeText(space: LedgerRow, selfUserId: string): string | null {
+  if (space.memberCount <= 1) return null
+  const ownerId = String(space.ownerId ?? '').trim()
+  if (ownerId && ownerId === selfUserId) return '（群主：我）'
+  const name = String(space.ownerName ?? '').trim()
+  if (name) return `（群主：${name}）`
+  return '（群主：未知）'
+}
+
+/** 多选模式下的圆形勾选指示（非原生 checkbox，便于统一日系样式） */
 function CheckBox({ checked }: { checked: boolean }) {
   return (
     <span
@@ -85,39 +123,80 @@ function CheckBox({ checked }: { checked: boolean }) {
   )
 }
 
+/**
+ * @description 卡片主标题：强制 `space.name` + 可选群主淡灰角标（同行排列）
+ * @param props.space 列表行数据
+ * @param props.selfUserId 当前用户，用于「群主：我」
+ * @param props.emphasize 当前账本时略加深字色
+ */
+function LedgerTitle({
+  space,
+  selfUserId,
+  emphasize,
+}: {
+  space: LedgerRow
+  selfUserId: string
+  emphasize?: boolean
+}) {
+  const title = String(space.name ?? '').trim() || '未命名账本'
+  const ownerText = ownerBadgeText(space, selfUserId)
+  return (
+    <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+      <p
+        className={`min-w-0 truncate text-base font-light ${
+          emphasize ? 'text-[#374151]' : 'text-[#4a5568]'
+        }`}
+      >
+        {title}
+      </p>
+      {ownerText ? (
+        <span className="shrink-0 text-xs font-light text-[#b0b8c4]">{ownerText}</span>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * @description 单本账本卡片：单击切换 / 长按进多选 / 「…」打开操作面板
+ * @param props.space 行数据（含人数、笔数、是否群主）
+ * @param props.selfUserId 当前登录用户
+ * @param props.isCurrent 是否为全局当前账本
+ * @param props.selectMode 是否处于批量选择
+ * @param props.fireOnRelease false：长按阈值即进多选，避免松手再触发一次 click 切换账本
+ */
 function LedgerCard({
   space,
-  label,
+  selfUserId,
   isCurrent,
   selectMode,
   checked,
-  onOpenMembers,
-  onSwitch,
+  onActivate,
   onMore,
   onEnterSelect,
   onToggleSelect,
 }: {
   space: LedgerRow
-  label: string
+  selfUserId: string
   isCurrent: boolean
   selectMode: boolean
   checked: boolean
-  onOpenMembers: () => void
-  onSwitch: () => void
+  onActivate: () => void
   onMore: () => void
   onEnterSelect: () => void
   onToggleSelect: () => void
 }) {
+  // fireOnRelease:false → 阈值触发；随后 click 需 suppress，否则会误 activate
   const longPress = useLongPress(onEnterSelect, !selectMode, { fireOnRelease: false })
+  const title = String(space.name ?? '').trim() || '未命名账本'
 
   return (
     <div
-      className={`flex items-center gap-2 rounded-2xl px-4 py-3.5 transition-colors select-none ${
+      className={`flex items-center gap-2 rounded-2xl px-4 py-3.5 select-none transition-all duration-200 active:scale-[0.98] ${
         isCurrent && !selectMode
-          ? 'border-2 border-[#64b5f6]/50 bg-[#f0f8ff]'
+          ? 'border-2 border-[#64b5f6]/50 bg-[#f0f8ff] active:bg-[#e8f3fc]'
           : checked
             ? 'border-2 border-[#4a5568]/35 bg-[#f7f8fa]'
-            : 'border border-[#d4d4cf]/60 bg-white'
+            : 'border border-[#d4d4cf]/60 bg-white active:bg-[#fafaf8]'
       }`}
       onPointerDown={longPress.onPointerDown}
       onPointerUp={longPress.onPointerUp}
@@ -138,8 +217,8 @@ function LedgerCard({
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <p className="truncate text-sm font-light text-[#4a5568]">{label}</p>
-              <MemberBadge shared={space.memberCount > 1} count={space.memberCount} />
+              <LedgerTitle space={space} selfUserId={selfUserId} />
+              <MemberBadge memberCount={space.memberCount} />
               {isCurrent ? (
                 <span className="rounded-md bg-[#4a5568] px-2 py-0.5 text-[10px] font-light text-white">
                   当前
@@ -155,21 +234,15 @@ function LedgerCard({
         <>
           <button
             type="button"
-            className="min-w-0 flex-1 cursor-pointer text-left transition-opacity active:opacity-70"
+            className="min-w-0 flex-1 cursor-pointer text-left"
             onClick={() => {
               if (longPress.suppressClickAfterLongPress()) return
-              onOpenMembers()
+              onActivate()
             }}
           >
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <p
-                className={`truncate text-sm font-light ${
-                  isCurrent ? 'text-[#374151]' : 'text-[#4a5568]'
-                }`}
-              >
-                {label}
-              </p>
-              <MemberBadge shared={space.memberCount > 1} count={space.memberCount} />
+              <LedgerTitle space={space} selfUserId={selfUserId} emphasize={isCurrent} />
+              <MemberBadge memberCount={space.memberCount} />
               {isCurrent ? (
                 <span className="rounded-md bg-[#4a5568] px-2 py-0.5 text-[10px] font-light text-white">
                   当前
@@ -180,25 +253,14 @@ function LedgerCard({
               {space.expenseCount} 笔账单
             </p>
           </button>
-          {!isCurrent ? (
-            <button
-              type="button"
-              className="shrink-0 px-1.5 text-xs font-light text-[#7a8a9e] transition-opacity active:opacity-60"
-              onClick={(event) => {
-                if (longPress.suppressClickAfterLongPress(event)) return
-                onSwitch()
-              }}
-            >
-              切换
-            </button>
-          ) : null}
           <button
             type="button"
-            aria-label={`${label} 更多操作`}
+            aria-label={`${title} 更多操作`}
             className={`flex h-9 w-9 shrink-0 items-center justify-center transition-opacity active:opacity-60 ${
               isCurrent ? 'text-[#7aa8c9]' : 'text-[#c4c4c0]'
             }`}
             onClick={(event) => {
+              event.stopPropagation()
               if (longPress.suppressClickAfterLongPress(event)) return
               onMore()
             }}
@@ -211,6 +273,9 @@ function LedgerCard({
   )
 }
 
+/**
+ * @description 账本 Tab 主页面：列表、邀请、成员管理、改名、转让、解散与批量删除
+ */
 export default function LedgerPage() {
   const {
     currentSpaceId,
@@ -222,12 +287,13 @@ export default function LedgerPage() {
   } = useCurrentSpace()
 
   const userId = String(pb.authStore.record?.id ?? '')
-  const userName = String(pb.authStore.record?.name ?? '').trim() || '我'
 
   const [rows, setRows] = useState<LedgerRow[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  /** 下拉刷新开始时间：用于「刷新太快不 Toast」，避免闪一下提示 */
   const refreshStartedAt = useRef(0)
+  /** 请求代数：快速连续刷新时丢弃过期响应，防列表回闪旧数据 */
   const loadGenRef = useRef(0)
 
   const [addMenuOpen, setAddMenuOpen] = useState(false)
@@ -237,8 +303,11 @@ export default function LedgerPage() {
   const [joinCode, setJoinCode] = useState('')
 
   const [actionSpace, setActionSpace] = useState<LedgerRow | null>(null)
-  /** Only true when user taps「…」; avoids flashing action sheet while opening members. */
+  /** 仅用户点「…」才为 true，避免 openMembers 等流程误闪操作面板 */
   const [actionMenuOpen, setActionMenuOpen] = useState(false)
+  const [renameOpen, setRenameOpen] = useState(false)
+  const [renameName, setRenameName] = useState('')
+  const renameInputRef = useRef<HTMLInputElement | null>(null)
   const [membersOpen, setMembersOpen] = useState(false)
   const [members, setMembers] = useState<SpaceMemberInfo[]>([])
   const [inviteOpen, setInviteOpen] = useState(false)
@@ -275,6 +344,12 @@ export default function LedgerPage() {
     [rows, selectedIds],
   )
 
+  /**
+   * @description
+   * 拉取账本列表：先用 membership 画出名称骨架，再并发补人数/笔数。
+   * silent 模式供下拉刷新——失败向上抛，由调用方 Toast，避免双重提示。
+   * @param opts.silent true 时不亮整页 loading，且错误不在此 Toast
+   */
   const loadRows = useCallback(
     async (opts?: { silent?: boolean }) => {
       if (!userId) {
@@ -286,8 +361,9 @@ export default function LedgerPage() {
       if (!opts?.silent) setLoading(true)
       try {
         const spaces = await listUserSpaces(userId)
+        // 过期响应：用户已触发更新一轮 load
         if (gen !== loadGenRef.current) return
-        // Paint names first from memberships, then fill counts in parallel (no expand).
+        // 先画名称，再并行补统计（避免等齐所有 count 才首屏）
         const skeleton: LedgerRow[] = spaces.map((space) => ({
           ...space,
           memberCount: 1,
@@ -304,11 +380,25 @@ export default function LedgerPage() {
               countSpaceExpenses(space.id),
             ])
             const ownerUserId = space.ownerId || ''
+            // owner 字段缺失时：单人账本默认自己是群主（历史数据兼容）
             const isOwner =
               (ownerUserId && ownerUserId === userId) ||
               (!ownerUserId && memberCount <= 1)
+            let ownerName = String(space.ownerName ?? '').trim()
+            // expand.owner 偶发空名：共享账本再拉成员列表补群主展示名
+            if (memberCount > 1 && !ownerName) {
+              try {
+                const members = await listSpaceMembers(space.id, ownerUserId || null)
+                const owner = members.find((item) => item.isOwner) ?? members[0]
+                ownerName = String(owner?.name ?? '').trim()
+              } catch {
+                // 补名失败保留空串 → UI 显示「群主：未知」，不阻断列表
+              }
+            }
             return {
               ...space,
+              ownerName,
+              // 至少显示 1，避免 count API 抖动成 0 误显示「共享 · 0人」
               memberCount: Math.max(memberCount, 1),
               expenseCount,
               isOwner,
@@ -321,6 +411,7 @@ export default function LedgerPage() {
         if (gen !== loadGenRef.current) return
         setLoading(false)
         if (opts?.silent) throw error
+        // abort 静默：切页/快速刷新常见，勿误报失败
         if (!isRequestAborted(error)) {
           showToast(error instanceof Error ? error.message : '加载账本失败')
         }
@@ -329,10 +420,14 @@ export default function LedgerPage() {
     [userId],
   )
 
+  // 登录用户变化或回调重建时重新拉列表；catch 空：错误已在 loadRows 处理
   useEffect(() => {
     void loadRows().catch(() => {})
   }, [loadRows])
 
+  /**
+   * @description 下拉刷新：silent 拉列表 + 同步全局 spaces；满 350ms 才 Toast，防极速刷新闪提示
+   */
   async function handlePullRefresh() {
     refreshStartedAt.current = Date.now()
     try {
@@ -340,8 +435,9 @@ export default function LedgerPage() {
       try {
         await refreshSpaces(currentSpaceId)
       } catch {
-        // list already refreshed; ignore global sync failure
+        // 列表已刷新；全局 Provider 同步失败可忽略
       }
+      // 350ms：短于此视为无感刷新，不打扰用户
       if (Date.now() - refreshStartedAt.current >= 350) {
         showToast('数据已更新')
       }
@@ -352,18 +448,23 @@ export default function LedgerPage() {
     }
   }
 
-  function labelOf(space: SpaceInfo) {
-    return displaySpaceLabel(space.name, userName)
+  /** Toast/弹窗标题用：只读库内 name */
+  function labelOf(space: SpaceInfo | LedgerRow) {
+    return String(space.name ?? '').trim() || '未命名账本'
   }
 
-  function handleSelect(space: LedgerRow) {
-    if (space.id === currentSpaceId) return
+  function handleActivate(space: LedgerRow) {
+    if (space.id === currentSpaceId) {
+      showToast('当前正在使用该账本')
+      return
+    }
     switchSpace(space.id)
-    showToast('已切换账本')
+    showToast(`已切换至「${labelOf(space)}」`)
   }
 
   const selectHistoryPushed = useRef(false)
 
+  /** 退出多选并清理关联弹窗；处理 Capacitor 返回键与 history 栈残留 */
   function clearSelectUi() {
     setSelectMode(false)
     setSelectedIds(new Set())
@@ -372,7 +473,7 @@ export default function LedgerPage() {
     const wasPushed = selectHistoryPushed.current
     selectHistoryPushed.current = false
     const state = window.history.state as { shilv?: string } | null
-    // Cap back does not pop history; replace leftover select frame. After popstate, state is already prior.
+    // Capacitor 返回有时不 pop：若仍停在 ledger-select 帧则 replace 掉，避免再按一次才退出 App
     if (wasPushed && state?.shilv === 'ledger-select') {
       window.history.replaceState({ shilv: 'guard' }, '')
     }
@@ -382,6 +483,9 @@ export default function LedgerPage() {
     clearSelectUi()
   }
 
+  /**
+   * @description 长按进入多选：关掉其它面板，并 push 历史帧让系统返回先退出多选
+   */
   function enterSelectMode(space: LedgerRow) {
     setActionMenuOpen(false)
     setAddMenuOpen(false)
@@ -413,6 +517,7 @@ export default function LedgerPage() {
     setSelectedIds(new Set(rows.map((item) => item.id)))
   }
 
+  // 多选时把取消回调注册到全局闸门，供 App 拦截返回键/切 Tab
   useEffect(() => {
     if (!selectMode) {
       registerLedgerSelectCancel(null)
@@ -424,6 +529,9 @@ export default function LedgerPage() {
     return () => registerLedgerSelectCancel(null)
   }, [selectMode])
 
+  /**
+   * @description 批量删除入口：共享账本拒批删；删光唯一自有账本则开保护弹窗
+   */
   function requestBatchDelete() {
     if (selectedRows.length === 0) {
       showToast('请先选择账本')
@@ -505,6 +613,65 @@ export default function LedgerPage() {
     }
   }
 
+  /**
+   * @description 打开改名弹窗；非群主仅 Toast（菜单本身已隐藏入口，双保险）
+   */
+  function openRename(space: LedgerRow) {
+    if (!space.isOwner) {
+      showToast('只有群主才能修改账本名称')
+      return
+    }
+    setActionMenuOpen(false)
+    setRenameName(String(space.name ?? '').trim())
+    setRenameOpen(true)
+  }
+
+  /**
+   * @description 保存新账本名：空名拒绝；与原名相同则静默关窗不打 API
+   */
+  async function handleRename() {
+    const name = renameName.trim()
+    if (!name) {
+      showToast('账本名称不能为空')
+      return
+    }
+    if (!userId || !actionSpace || busy) return
+    if (!actionSpace.isOwner) {
+      showToast('只有群主才能修改账本名称')
+      return
+    }
+    if (name === String(actionSpace.name ?? '').trim()) {
+      setRenameOpen(false)
+      return
+    }
+    setBusy(true)
+    try {
+      await renameSpace(actionSpace.id, userId, name)
+      setRenameOpen(false)
+      setActionSpace(null)
+      await refreshSpaces(actionSpace.id)
+      await loadRows()
+      showToast('名称已修改')
+    } catch (error) {
+      const raw = error instanceof Error ? error.message : String(error ?? '修改失败')
+      showToast(raw.startsWith('修改失败') || raw.includes('群主') ? raw : `修改失败：${raw}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // 打开改名弹窗后延迟 50ms focus+select：等 Modal 入场后再选中，移动端键盘更稳
+  useEffect(() => {
+    if (!renameOpen) return
+    const timer = window.setTimeout(() => {
+      const input = renameInputRef.current
+      if (!input) return
+      input.focus()
+      input.select()
+    }, 50)
+    return () => window.clearTimeout(timer)
+  }, [renameOpen])
+
   async function handleJoin() {
     const code = joinCode.trim()
     if (!code) {
@@ -546,6 +713,9 @@ export default function LedgerPage() {
     setInviteExpired(false)
   }
 
+  /**
+   * @description 打开邀请：每次重新 refreshInviteCode，缩短旧码被转发的窗口
+   */
   async function openInvite(space: LedgerRow) {
     setActionMenuOpen(false)
     setMembersOpen(false)
@@ -570,6 +740,7 @@ export default function LedgerPage() {
     }
   }
 
+  // 邀请码倒计时：有码且未过期时每秒 -1；到 0 标记过期迫使对方重新生成
   useEffect(() => {
     if (!inviteOpen || inviteExpired || inviteLoading || !inviteCode) return
     const timer = window.setInterval(() => {
@@ -587,6 +758,7 @@ export default function LedgerPage() {
     }
   }, [inviteOpen, inviteExpired, inviteLoading, inviteCode])
 
+  /** 打开成员列表；失败则关窗，避免空列表误操作转让/移出 */
   async function openMembers(space: LedgerRow) {
     setActionMenuOpen(false)
     setActionSpace(space)
@@ -662,13 +834,17 @@ export default function LedgerPage() {
     return true
   }
 
+  /**
+   * @description
+   * 危险操作分流：唯一自有 → 保护弹窗；共享群主 → 转让/解散门闸；否则进确认退出/删除。
+   */
   function openDangerOrGate(space: LedgerRow) {
-    // Last owned ledger: block delete / dissolve before other flows
+    // 最后一本自有账本：禁止删/解散，避免用户掉到零账本
     if (space.isOwner && isLastOwnedSpace(space)) {
       openLastOwnedGuard('danger')
       return
     }
-    // Owner of a shared ledger cannot leave directly
+    // 共享账本群主不能「退出」，只能转让或解散
     if (space.isOwner && space.memberCount > 1) {
       showToast('你是群主，无法直接退出。请先转让群主或解散账本。')
       setOwnerGateOpen(true)
@@ -677,6 +853,9 @@ export default function LedgerPage() {
     setDangerOpen(true)
   }
 
+  /**
+   * @description 确认退出（成员）或删除私人账本（群主且单人）；共享群主路径不应落到这里
+   */
   async function confirmDanger() {
     if (!actionSpace || busy) return
     const space = actionSpace
@@ -716,6 +895,9 @@ export default function LedgerPage() {
     }
   }
 
+  /**
+   * @description 确认解散共享账本（级联删依赖 PB schema）；仍受「唯一自有」保护
+   */
   async function confirmDissolveShared() {
     if (!actionSpace || busy) return
     if (blockLastOwned('danger', actionSpace)) return
@@ -738,6 +920,7 @@ export default function LedgerPage() {
     }
   }
 
+  /** 发起转让：先过「唯一自有」闸，再打开确认弹窗 */
   function requestTransfer(member: SpaceMemberInfo) {
     if (!actionSpace) return
     if (blockLastOwned('transfer', actionSpace)) return
@@ -821,6 +1004,56 @@ export default function LedgerPage() {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
+      <header
+        className="z-40 flex w-full shrink-0 items-start justify-between gap-3 bg-[#f5f5f4] px-6 pb-2"
+        style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 0.5rem)' }}
+      >
+        {selectMode ? (
+          <>
+            <div className="flex min-w-0 items-center gap-3 pt-1">
+              <h1 className="font-sans text-xl font-extralight tracking-wide text-[#4a5568]">
+                已选择 {selectedIds.size} 项
+              </h1>
+              <button
+                type="button"
+                className="shrink-0 text-sm font-light text-[#7a8a9e] transition-opacity active:opacity-60"
+                onClick={toggleSelectAll}
+              >
+                {selectedIds.size === rows.length && rows.length > 0 ? '取消全选' : '全选'}
+              </button>
+            </div>
+            <button
+              type="button"
+              className="shrink-0 px-1 pt-1 text-sm font-light text-[#787774] transition-opacity active:opacity-60"
+              onClick={exitSelectMode}
+            >
+              取消
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="min-w-0">
+              <h1 className="font-sans text-2xl font-extralight tracking-wide text-[#4a5568]">
+                我的账本
+              </h1>
+              <p className="mt-1 truncate text-xs font-light text-[#9ca3af]">
+                {rows.length > 0
+                  ? `共 ${rows.length} 本 · 切换与共享`
+                  : '新建或加入账本'}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="新建或加入账本"
+              className={`${ledgerAddBtn} mt-1`}
+              onClick={() => setAddMenuOpen(true)}
+            >
+              +
+            </button>
+          </>
+        )}
+      </header>
+
       <PullToRefresh
         onRefresh={handlePullRefresh}
         isPullable={!selectMode && !batchDeleting}
@@ -832,50 +1065,7 @@ export default function LedgerPage() {
         backgroundColor="transparent"
         className="ledger-ptr min-h-0 flex-1"
       >
-        <div className={`space-y-5 pb-4 ${selectMode ? 'pb-32' : ''}`}>
-          <header
-            className="sticky top-0 z-40 -mx-6 flex items-center justify-between gap-3 bg-[#fafaf8] px-6 pb-2"
-            style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 0.5rem)' }}
-          >
-            {selectMode ? (
-              <>
-                <div className="flex min-w-0 items-center gap-3">
-                  <h1 className="font-sans text-xl font-extralight tracking-wide text-[#4a5568]">
-                    已选择 {selectedIds.size} 项
-                  </h1>
-                  <button
-                    type="button"
-                    className="shrink-0 text-sm font-light text-[#7a8a9e] transition-opacity active:opacity-60"
-                    onClick={toggleSelectAll}
-                  >
-                    {selectedIds.size === rows.length && rows.length > 0 ? '取消全选' : '全选'}
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  className="shrink-0 px-1 text-sm font-light text-[#787774] transition-opacity active:opacity-60"
-                  onClick={exitSelectMode}
-                >
-                  取消
-                </button>
-              </>
-            ) : (
-              <>
-                <h1 className="font-sans text-2xl font-extralight tracking-wide text-[#4a5568]">
-                  我的账本
-                </h1>
-                <button
-                  type="button"
-                  aria-label="新建或加入账本"
-                  className={ledgerAddBtn}
-                  onClick={() => setAddMenuOpen(true)}
-                >
-                  +
-                </button>
-              </>
-            )}
-          </header>
-
+        <div className={`space-y-5 px-6 pb-4 ${selectMode ? 'pb-32' : ''}`}>
           {hasNoOwnedSpace ? (
             <p className="rounded-xl border border-[#e8d9a8]/70 bg-[#f7f1da]/70 px-3 py-2 text-[11px] font-light leading-relaxed text-[#8a7a4a]">
               你目前没有自己创建的账本。建议点右上角「+」新建一个私人账本，退出他人账本时也会自动为你保留一个默认账本。
@@ -892,14 +1082,11 @@ export default function LedgerPage() {
                 <li key={space.id}>
                   <LedgerCard
                     space={space}
-                    label={labelOf(space)}
+                    selfUserId={userId}
                     isCurrent={space.id === currentSpaceId}
                     selectMode={selectMode}
                     checked={selectedIds.has(space.id)}
-                    onOpenMembers={() => {
-                      void openMembers(space)
-                    }}
-                    onSwitch={() => handleSelect(space)}
+                    onActivate={() => handleActivate(space)}
                     onMore={() => {
                       setMemberActionTarget(null)
                       setActionSpace(space)
@@ -1011,11 +1198,12 @@ export default function LedgerPage() {
         </div>
       </CenterModal>
 
-      {/* Action sheet（…）：邀请 / 成员 / 删除解散 */}
+      {/* Action sheet（…）：邀请 / 成员 / 改名 / 删除解散 */}
       <CenterModal
         open={
           actionMenuOpen &&
           Boolean(actionSpace) &&
+          !renameOpen &&
           !inviteOpen &&
           !membersOpen &&
           !dangerOpen &&
@@ -1040,22 +1228,32 @@ export default function LedgerPage() {
               className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-[#4a5568] transition-colors active:bg-[#fafaf8]"
               disabled={busy}
               onClick={() => {
-                setActionMenuOpen(false)
-                void openInvite(actionSpace)
+                void openMembers(actionSpace)
               }}
             >
-              邀请成员
+              查看成员
             </button>
             <button
               type="button"
               className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-[#4a5568] transition-colors active:bg-[#fafaf8]"
               disabled={busy}
               onClick={() => {
-                void openMembers(actionSpace)
+                setActionMenuOpen(false)
+                void openInvite(actionSpace)
               }}
             >
-              查看成员
+              邀请成员
             </button>
+            {actionSpace.isOwner ? (
+              <button
+                type="button"
+                className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-[#4a5568] transition-colors active:bg-[#fafaf8]"
+                disabled={busy}
+                onClick={() => openRename(actionSpace)}
+              >
+                修改名称
+              </button>
+            ) : null}
             <div className="mx-3 border-t border-[#e9e9e7]" />
             <button
               type="button"
@@ -1082,6 +1280,39 @@ export default function LedgerPage() {
             </button>
           </div>
         ) : null}
+      </CenterModal>
+
+      {/* Rename ledger (owner only) */}
+      <CenterModal
+        open={renameOpen && Boolean(actionSpace)}
+        title="修改账本名称"
+        onClose={() => {
+          if (busy) return
+          setRenameOpen(false)
+        }}
+        onConfirm={() => {
+          void handleRename()
+        }}
+        confirmLabel="保存"
+        cancelLabel="取消"
+        confirmDisabled={busy}
+      >
+        <div className="px-5 pb-2 pt-1">
+          <input
+            ref={renameInputRef}
+            className="h-11 w-full rounded-lg border border-[#d4d4cf]/80 bg-white px-3 text-sm font-light text-[#4a5568] outline-none placeholder:text-[#9ca3af] focus:border-gray-400/40"
+            placeholder="账本名称"
+            maxLength={32}
+            value={renameName}
+            disabled={busy}
+            onChange={(event) => setRenameName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return
+              event.preventDefault()
+              void handleRename()
+            }}
+          />
+        </div>
       </CenterModal>
 
       {/* Create */}

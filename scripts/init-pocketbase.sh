@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# 用途：upsert 超管，若还没有 expenses 集合则创建，并把 users 规则改成可注册、仅本人可读写。
+# 前置环境变量：PB_ADMIN_EMAIL、PB_ADMIN_PASS（必填）。PocketBase 需已在本机 127.0.0.1:8090 监听。
+# 危险操作：会修改超管密码；expenses 已存在则跳过，但 users 的 create/list/view/update/delete 每次都会被覆盖。
+# 已收紧过用户规则的库不要重跑。
 set -euo pipefail
 
 EMAIL="${PB_ADMIN_EMAIL:?}"
@@ -13,6 +17,7 @@ AUTH=$(curl -fsS -X POST "$BASE/api/collections/_superusers/auth-with-password" 
   -H 'Content-Type: application/json' \
   -d "{\"identity\":\"$EMAIL\",\"password\":\"$PASS\"}")
 TOKEN=$(printf '%s' "$AUTH" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+# Why: 没有 token 就不能改集合，继续执行只会打出未授权请求。
 if [ -z "$TOKEN" ]; then
   echo "failed to get admin token" >&2
   echo "$AUTH" >&2
@@ -21,6 +26,7 @@ fi
 echo "AUTH_OK"
 
 EXISTING=$(curl -fsS -H "Authorization: $TOKEN" "$BASE/api/collections" || true)
+# Why: 集合已存在则不重建，避免覆盖线上字段和规则。
 if printf '%s' "$EXISTING" | grep -q '"name":"expenses"'; then
   echo "expenses collection already exists"
 else
@@ -52,6 +58,7 @@ else
   echo "EXPENSES_CREATED"
 fi
 
+# Why: 空 createRule 允许自助注册，list/view 收成仅本人，避免新库把用户列表公开。
 # Allow authenticated users to register (email/password) for couple sharing
 USERS=$(curl -fsS -H "Authorization: $TOKEN" "$BASE/api/collections/users")
 curl -fsS -X PATCH "$BASE/api/collections/users" \

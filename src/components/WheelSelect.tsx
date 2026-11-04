@@ -1,4 +1,10 @@
-﻿import { WheelPicker, WheelPickerWrapper } from '@ncdai/react-wheel-picker'
+﻿/**
+ * @file 表单用滚轮选择（触发条 + CenterModal + WheelPicker）
+ * @description
+ * 打开时把 draft 同步为当前合法 value（非法则回落第一项），
+ * 确认才 onChange，取消不污染表单。
+ */
+import { WheelPicker, WheelPickerWrapper } from '@ncdai/react-wheel-picker'
 import '@ncdai/react-wheel-picker/style.css'
 import { useId, useState } from 'react'
 import CenterModal from './CenterModal'
@@ -19,9 +25,18 @@ type WheelSelectProps = {
   options: readonly WheelSelectOption[]
   placeholder?: string
   title?: string
+  /** 是否首尾相接循环滚动 */
   infinite?: boolean
 }
 
+/**
+ * @description 下划线风格触发器 + 居中滚轮弹层
+ * @param props.value 受控当前值
+ * @param props.onChange 确认后回调
+ * @param props.options 选项列表
+ * @param props.title 弹层标题 / aria-label
+ * @param props.infinite 滚轮是否无限循环
+ */
 export default function WheelSelect({
   value,
   onChange,
@@ -37,6 +52,7 @@ export default function WheelSelect({
 
   function openPanel() {
     const fallback = options[0]?.value ?? ''
+    // value 不在 options 时（历史脏数据）回落首项，避免滚轮空白
     const next = options.some((option) => option.value === value) ? value : fallback
     setDraft(next)
     setOpen(true)
