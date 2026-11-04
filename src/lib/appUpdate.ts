@@ -9,7 +9,7 @@ import { App } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
-import { getCurrentPocketBaseUrl } from '../api/pocketbase'
+import { getCurrentPocketBaseUrl } from '@/api/pocketbase'
 
 /** 远端版本清单归一化结构 */
 export type AppReleaseInfo = {

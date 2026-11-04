@@ -5,9 +5,9 @@
  * expand createdBy 用于列表展示记账人；expand 失败时用 authStore 姓名兜底。
  */
 import type { RecordModel } from 'pocketbase'
-import type { Category, Expense } from '../types'
-import { CATEGORIES } from '../types'
-import { pb } from './pocketbase'
+import type { Category, Expense } from '@/types'
+import { CATEGORIES } from '@/types'
+import { pb } from '@/api/pocketbase'
 
 /** 新建/编辑表单提交体：不含服务端生成的 id 与创建人字段 */
 export type ExpenseDraft = Omit<

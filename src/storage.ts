@@ -5,7 +5,7 @@
  * 读路径都对缺失或损坏的 JSON 做空值兜底，避免坏缓存阻断启动。
  * 下面这些 key 已经写进用户设备，不能改名，否则旧数据会读不出来。
  */
-import { CATEGORIES, CURRENCIES, type Expense } from './types'
+import { CATEGORIES, CURRENCIES, type Expense } from '@/types'
 
 const STORAGE_KEY = 'travel-expenses'
 const TRIP_NAMES_KEY = 'travel-trip-names'

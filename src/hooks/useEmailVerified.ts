@@ -6,7 +6,7 @@
  * 离线 refresh 失败时保留缓存标志，避免闪成「未验证」。
  */
 import { useEffect, useState } from 'react'
-import { pb } from '../api/pocketbase'
+import { pb } from '@/api/pocketbase'
 
 /**
  * @description 订阅当前用户邮箱是否已验证

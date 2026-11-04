@@ -4,8 +4,8 @@
  * 网络不可达或创建失败时，把草稿落到本地，列表用 merge 与服务器结果合并展示。
  * 仅当 id 以 `local_` 开头且带 spaceId 才视为合法 pending，避免脏数据污染列表。
  */
-import type { ExpenseDraft } from './expenses'
-import type { Expense } from '../types'
+import type { ExpenseDraft } from '@/api/expenses'
+import type { Expense } from '@/types'
 
 /** localStorage 键：跨账本的 pending 账单数组 */
 const PENDING_KEY = 'pending_expenses'

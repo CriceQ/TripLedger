@@ -6,8 +6,8 @@
  */
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import ConnectPage from './components/ConnectPage'
-import './index.css'
+import ConnectPage from '@/pages/ConnectPage'
+import '@/index.css'
 
 // index.html / connect.html 都保证有 #root，非空断言对应这个约定。
 createRoot(document.getElementById('root')!).render(

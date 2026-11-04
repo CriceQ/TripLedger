@@ -4,8 +4,8 @@
  * 把单条账单收成行程卡片所需的标题、时段和省份。
  * 用户写过行程名时按名字归组；没写时按「地点 + 年月」自动归组，同城不同月不会并成一趟。
  */
-import { resolveLocation } from './data/cities'
-import type { Expense } from './types'
+import { resolveLocation } from '@/data/cities'
+import type { Expense } from '@/types'
 
 /** 行程列表上的一张卡片。named 区分「用户命名」和「按地点月份自动归组」。 */
 export type TripView = {

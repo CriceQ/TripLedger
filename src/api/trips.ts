@@ -4,7 +4,7 @@
  * 历史上曾存在「全局拉 trips」导致删账本后行程串到其他账本的问题。
  * 本模块所有查询/写入必须带 space 条件；ensure / rename / delete 也不允许跨账本回落。
  */
-import { pb } from './pocketbase'
+import { pb } from '@/api/pocketbase'
 
 /**
  * @description 转义 PB filter 字符串中的反斜杠与双引号，防止行程名注入破坏 filter

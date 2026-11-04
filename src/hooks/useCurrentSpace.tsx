@@ -11,7 +11,7 @@ import {
   useMemo,
   type ReactNode,
 } from 'react'
-import type { SpaceInfo } from '../api/spaces'
+import type { SpaceInfo } from '@/api/spaces'
 
 /** Context 对外形状：列表 + 当前项 + App 注入的切换/加入/离开/解散/刷新 */
 export type CurrentSpaceValue = {

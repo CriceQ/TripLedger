@@ -1,0 +1,308 @@
+import { useEffect, useRef, useState } from 'react'
+import { App as CapApp } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
+import type { TabId } from '@/components/layout/BottomNav'
+import { tryCancelLedgerSelect } from '@/hooks/ledgerSelectGate'
+import { tryCancelScanOverlay } from '@/hooks/scanOverlayGate'
+import { showToast } from '@/components/ui/Toast'
+
+/**
+ * history.state 的形状。root 是记一笔首页，tab 是从首页推进去的页，detail 是行程详情，guard 用来接住系统返回。
+ */
+export type NavState = {
+  shilv?: 'root' | 'tab' | 'detail' | 'guard'
+  tab?: TabId
+  trip?: string
+}
+
+/**
+ * Tab、行程详情、足迹编辑态、历史栈与物理返回键拦截。
+ * handleAppBack 优先级：扫码 > 多选 > 弹窗/编辑 > Tab 回退 > 再按退出。
+ */
+export function useAppNavigation() {
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [listComposer, setListComposer] = useState(false)
+  const [selectedTrip, setSelectedTrip] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<TabId>(() => {
+    try {
+      const saved = sessionStorage.getItem('shilv.activeTab')
+      if (
+        saved === 'entry' ||
+        saved === 'list' ||
+        saved === 'ledger' ||
+        saved === 'settings'
+      ) {
+        return saved
+      }
+    } catch {
+      // 隐私模式或存储被禁用时 sessionStorage 会抛错。忽略后用默认「记一笔」，不要让读存储失败挡住启动。
+    }
+    return 'entry'
+  })
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false)
+  const formRef = useRef<HTMLDivElement>(null)
+  const selectedTripRef = useRef(selectedTrip)
+  const activeTabRef = useRef(activeTab)
+  const editingIdRef = useRef(editingId)
+  const listComposerRef = useRef(listComposer)
+  // 首页上一次按返回的时间戳，用来判断 2000ms 内的第二次按压是否退出。
+  const lastBackTimeRef = useRef(0)
+  // 返回键监听只在挂载时注册一次，闭包里的 state 会过期，所以每次渲染把最新值写入 ref。
+  selectedTripRef.current = selectedTrip
+  activeTabRef.current = activeTab
+  editingIdRef.current = editingId
+  listComposerRef.current = listComposer
+
+  /**
+   * 读取当前历史条目。state 为空时返回 null，调用方再决定要不要补一条 guard。
+   */
+  function readNavState(): NavState | null {
+    return (window.history.state as NavState | null) ?? null
+  }
+
+  /**
+   * 压一条 guard。系统返回会先弹出它，从而进入 handleAppBack，而不是直接离开 WebView。
+   */
+  function pushGuard() {
+    window.history.pushState({ shilv: 'guard' } satisfies NavState, '')
+  }
+
+  /**
+   * 回到记一笔时把历史收成 root + guard，避免栈里残留详情页，下一次返回又打开已关掉的行程。
+   */
+  function resetToRootHistory() {
+    window.history.replaceState({ shilv: 'root' } satisfies NavState, '')
+    pushGuard()
+  }
+
+  /**
+   * 统一处理系统返回。优先级固定为：扫码浮层 > 账本多选 > 足迹内编辑或记一笔 > 行程详情 > 非首页 Tab > 两秒内再按退出。
+   * 用 ref 读行程和 Tab，因为监听 effect 依赖是空数组，不能闭包挂载当时的 state。
+   */
+  function handleAppBack() {
+    // 优先级 1 扫码浮层：硬件返回只关扫码。随后 pushGuard，补回被消费的历史，下一次返回仍留在应用内。
+    if (tryCancelScanOverlay()) {
+      pushGuard()
+      return
+    }
+
+    // 优先级 2 账本多选：返回只退出多选，不切 Tab，也不退出应用。
+    if (tryCancelLedgerSelect()) {
+      pushGuard()
+      return
+    }
+
+    // 优先级 3：足迹里正在编辑或记一笔。先回到列表侧，而不是退出应用。
+    if (editingIdRef.current || listComposerRef.current) {
+      setEditingId(null)
+      setListComposer(false)
+      setActiveTab('list')
+      window.scrollTo({ top: 0 })
+      return
+    }
+
+    // 优先级 4：正在看某条行程详情。先关详情回到足迹列表。
+    if (selectedTripRef.current) {
+      setSelectedTrip(null)
+      if (readNavState()?.shilv === 'detail') {
+        window.history.replaceState({ shilv: 'tab', tab: 'list' } satisfies NavState, '')
+      }
+      pushGuard()
+      window.scrollTo({ top: 0 })
+      return
+    }
+
+    // 优先级 5：当前不是记一笔首页。先回首页，而不是直接退出。
+    if (activeTabRef.current !== 'entry') {
+      setActiveTab('entry')
+      setEditingId(null)
+      resetToRootHistory()
+      window.scrollTo({ top: 0 })
+      return
+    }
+
+    const now = Date.now()
+    // 2000ms：两次返回的确认窗口。窗口内再按才退出，超时只提示并重新压一条 guard，防止误触直接退出。
+    if (now - lastBackTimeRef.current < 2000) {
+      if (Capacitor.isNativePlatform()) {
+        void CapApp.exitApp()
+      } else {
+        window.history.back()
+      }
+      return
+    }
+
+    lastBackTimeRef.current = now
+    showToast('再按一次退出拾旅')
+    pushGuard()
+  }
+
+  // 依赖 []：只在进入主界面时补一次历史。没有 shilv 标记就写成 root；栈顶不是 guard 再压一条，让第一次返回落到我们的处理函数。
+  useEffect(() => {
+    if (!readNavState()?.shilv) {
+      window.history.replaceState({ shilv: 'root' } satisfies NavState, '')
+    }
+    if (readNavState()?.shilv !== 'guard') {
+      pushGuard()
+    }
+  }, [])
+
+  // 依赖 [activeTab]：只在页签变化时记住，刷新或从登录页回来能恢复上次的 Tab。
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('shilv.activeTab', activeTab)
+    } catch {
+      // 写入失败（配额、隐私模式）不影响切页，下次进入再回退默认 Tab。
+    }
+  }, [activeTab])
+
+  // 依赖 []：监听器只绑一次，最新状态靠上面的 ref。浏览器没有 Capacitor 返回键，改听 popstate。
+  useEffect(() => {
+    // 原生壳会在 WebView 退出前拦截返回键/手势，所以这里走 Capacitor，而不是 popstate。
+    if (Capacitor.isNativePlatform()) {
+      let removed = false
+      let handle: { remove: () => Promise<void> } | undefined
+      void CapApp.addListener('backButton', () => {
+        handleAppBack()
+      }).then((listener) => {
+        // removed 为真说明卸载已经发生、listener 才注册完，必须立刻 remove，否则离开页面后仍会收到返回键。
+        if (removed) {
+          void listener.remove()
+          return
+        }
+        handle = listener
+      })
+      return () => {
+        removed = true
+        void handle?.remove()
+      }
+    }
+
+    function handlePopState() {
+      handleAppBack()
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  useEffect(() => {
+    // 依赖 []：键盘只跟视口和焦点有关，不随账本或账单重绑。
+    const viewport = window.visualViewport
+
+    function syncKeyboard() {
+      // 没有 visualViewport（部分桌面浏览器）时退回 innerHeight，避免高度是 undefined。
+      const height = window.visualViewport?.height ?? window.innerHeight
+      // 0.85：视口高度降到屏高 85% 以下，视为键盘把页面顶起来了。
+      const shrunk = height < window.innerHeight * 0.85
+      const active = document.activeElement
+      const typing =
+        active instanceof HTMLElement &&
+        (active.tagName === 'INPUT' ||
+          active.tagName === 'TEXTAREA' ||
+          active.isContentEditable)
+      // 0.95：正在输入且视口只略收缩也算键盘打开。部分 WebView 缩不到 85%，单靠上一行会漏。
+      setIsKeyboardOpen(shrunk || (typing && height < window.innerHeight * 0.95))
+    }
+
+    function onFocusIn() {
+      // 50ms：等焦点引起的视口动画落稳再量高度，避免读到过渡中的中间值。
+      window.setTimeout(syncKeyboard, 50)
+    }
+
+    syncKeyboard()
+    viewport?.addEventListener('resize', syncKeyboard)
+    window.addEventListener('focusin', onFocusIn)
+    window.addEventListener('focusout', onFocusIn)
+    return () => {
+      viewport?.removeEventListener('resize', syncKeyboard)
+      window.removeEventListener('focusin', onFocusIn)
+      window.removeEventListener('focusout', onFocusIn)
+    }
+  }, [])
+
+  /**
+   * 底栏切 Tab。离开足迹时收起编辑和行程详情，并按 root / tab / detail 改写历史，让返回键和底栏一致。
+   */
+  function handleTabChange(tab: TabId) {
+    if (tab !== 'list') {
+      setEditingId(null)
+      setListComposer(false)
+    }
+
+    if (selectedTrip && tab !== 'list') {
+      setSelectedTrip(null)
+      if (readNavState()?.shilv === 'detail') {
+        window.history.replaceState(
+          tab === 'entry' ? { shilv: 'root' } : { shilv: 'tab', tab },
+          '',
+        )
+      }
+    }
+
+    const prev = activeTab
+    setActiveTab(tab)
+
+    if (tab === 'entry') {
+      if (readNavState()?.shilv === 'tab' || readNavState()?.shilv === 'guard') {
+        window.history.replaceState({ shilv: 'root' } satisfies NavState, '')
+      }
+      pushGuard()
+    } else if (prev === 'entry') {
+      window.history.pushState({ shilv: 'tab', tab } satisfies NavState, '')
+    } else if (readNavState()?.shilv !== 'detail') {
+      window.history.replaceState({ shilv: 'tab', tab } satisfies NavState, '')
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  /** 打开行程详情，并压一条 detail 历史，使系统返回能先关掉详情。 */
+  function openTrip(tripName: string) {
+    setEditingId(null)
+    setListComposer(false)
+    setSelectedTrip(tripName)
+    window.history.pushState({ shilv: 'detail', trip: tripName } satisfies NavState, '')
+    window.scrollTo({ top: 0 })
+  }
+
+  /** 关闭行程详情。若历史停在 detail，收成足迹 Tab 再压 guard，避免返回键把详情又弹回来。 */
+  function closeTrip() {
+    setEditingId(null)
+    setListComposer(false)
+    setSelectedTrip(null)
+    if (readNavState()?.shilv === 'detail') {
+      window.history.replaceState({ shilv: 'tab', tab: 'list' } satisfies NavState, '')
+      pushGuard()
+    }
+    window.scrollTo({ top: 0 })
+  }
+
+  /** 取消足迹里的编辑或记一笔，回到列表，不改账单。 */
+  function handleCancelListForm() {
+    setEditingId(null)
+    setListComposer(false)
+    setActiveTab('list')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  return {
+    activeTab,
+    setActiveTab,
+    selectedTrip,
+    setSelectedTrip,
+    editingId,
+    setEditingId,
+    listComposer,
+    setListComposer,
+    isKeyboardOpen,
+    formRef,
+    readNavState,
+    pushGuard,
+    resetToRootHistory,
+    handleAppBack,
+    handleTabChange,
+    openTrip,
+    closeTrip,
+    handleCancelListForm,
+  }
+}

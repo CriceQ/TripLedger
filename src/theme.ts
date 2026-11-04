@@ -4,7 +4,7 @@
  * Notion / 日系清新的共用色板：墨色正文、暖纸背景、莫兰迪淡彩。
  * 类别色在柱状图上大约以 30% 不透明度使用；行程卡的氛围色必须保持近白，才能压住墨色文字。
  */
-import type { Category } from './types'
+import type { Category } from '@/types'
 
 /** Notion / 日系清新共用色板：正文、弱化字、纸底、分割线与主操作色。 */
 export const ink = '#37352f'

@@ -1,114 +1,73 @@
 # 拾旅 · TripLedger
 
-轻量旅行记账 App（PWA + Android Capacitor）。支持多人共享账本、行程足迹、邀请码协作，以及 App 内全量 APK 更新。
+> 一款支持自托管（Self-hosted）、日系极简风的旅行记账应用。  
+> A self-hosted, Japanese-minimal travel ledger for couples, friends, and families.
 
-> Repository: [CriceQ/TripLedger](https://github.com/CriceQ/TripLedger)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![PocketBase](https://img.shields.io/badge/Backend-PocketBase-000?logo=pocketbase)](https://pocketbase.io/)
+[![Capacitor](https://img.shields.io/badge/App-Capacitor-119EFF?logo=capacitor&logoColor=white)](https://capacitorjs.com/)
 
-## Features
+**拾旅不绑定任何公共后端。** 数据完全落在你自己的服务器上——隐私、可控、可长期陪伴每一次出行。
 
-- **记账**：金额 / 分类 / 日期时间 / 支付方式 / 行程绑定
-- **足迹**：按行程浏览账单，支持导出 Excel
-- **账本**：多账本切换、邀请码加入（60 秒有效）、成员管理、群主转让 / 移出
-- **安全**：至少保留一个自建账本；共享账本禁止批量删除；长按多选仅可删私人账本
-- **客户端**：React 19 + Vite + Tailwind；Android 经 Capacitor；全量 APK 更新（非 OTA 热更新）
+**TripLedger never ships a shared public cloud.** Your data stays on your own PocketBase instance.
 
-## Tech stack
+---
 
-| Layer | Choice |
-|-------|--------|
-| UI | React 19, TypeScript, Tailwind CSS 4 |
-| App shell | Capacitor 8 (Android) |
-| Backend | [PocketBase](https://pocketbase.io/) |
-| App update | `@capacitor/app` + `@capacitor/filesystem` + 系统安装器 |
-| Spreadsheet | `xlsx` |
+## Features · 核心特性
 
-## Quick start
+- 📒 **多账本** — 私人账本与共享账本并存，一键切换；邀请码加入，群主可转让 / 移出成员
+- 💑 **实时同步** — 情侣 / 家庭共享同一本账，账单与行程实时推送
+- 🎴 **实景明信片足迹** — 行程封面按城市生成明信片式卡片，浏览轨迹更有氛围
+- ✍️ **极简记账** — 金额、分类、币种、时间、地点、支付方式、行程绑定，日系留白界面
+- 📊 **行程结算** — 自动汇总各人垫付，给出最小转账方案，一键复制分享
+- 📤 **导入导出** — 支持 Excel / CSV 模板导入与导出，搬家或备份更轻松
+- 📱 **原生体验** — Capacitor Android 壳 + 物理返回键拦截 + 全量 APK 更新
+- ☁️ **真正的私有云** — Docker 一键部署 PocketBase；App 内可扫码 / 手动配置服务器地址
 
-### 1. Install
+---
 
-```bash
-npm install
-cp .env.example .env
-```
+## Screenshots · 界面预览
 
-Edit `.env` (build-time fallback only — open-source APK users must configure their own URL in the app):
+| 记一笔 | 足迹 | 账本 | 设置 |
+|:---:|:---:|:---:|:---:|
+| ![记账页](screenshots/entry.jpg) | ![足迹页](screenshots/footprint.jpg) | ![账本页](screenshots/ledger.jpg) | ![设置页](screenshots/settings.jpg) |
 
-```bash
-VITE_POCKETBASE_URL=http://127.0.0.1:8090
-```
+---
 
-### 2. Run web
+## Quick Start · 快速开始
 
-```bash
-npm run dev
-```
-
-### 3. Build
-
-```bash
-npm run build
-npm run preview
-```
-
-### 4. Android (optional)
-
-```bash
-npx cap sync android
-npx cap open android
-```
-
-## 两种产物
+拾旅提供两种产物：
 
 | 产物 | 给谁用 | 怎么拿 |
 |------|--------|--------|
-| **独立客户端 (APK)** | 手机用户 | GitHub [Releases](https://github.com/CriceQ/TripLedger/releases) 下载 `TripLedger-*-android.apk` |
-| **一键私有云服务端 (Docker)** | 有一台服务器的人 | 拉取本仓库后 `docker compose up -d --build`，或使用 Release 中的 server 包 |
+| **独立客户端 (APK)** | 手机用户 | [GitHub Releases](https://github.com/CriceQ/TripLedger/releases) 下载 `TripLedger-*-android.apk` |
+| **一键私有云 (Docker)** | 有一台服务器的人 | 克隆本仓库后 `docker compose up -d --build` |
 
-拾旅**不绑定**任何公共后端。APK 首次启动会强制配置你自己的服务器地址（可手动输入或扫码）。
+### 1. 服务端 · Deploy PocketBase（推荐 Docker）
 
-## App 全量更新
-
-原生插件 / 权限变更无法用 Web OTA 覆盖，因此客户端采用 **全量 APK 更新**：
-
-1. 设置页点击「检查更新」
-2. 依次请求 `{PocketBase}/version.json`（可由 `VITE_UPDATE_MANIFEST_URL` 覆盖），失败则回退 GitHub Releases API
-3. 若远端 `version` > 当前 App 版本，弹出确认 Modal
-4. Android：应用内下载 APK（进度条）→ FileProvider + 系统安装确认界面
-5. iOS：跳转 App Store 链接（`version.json` 的 `iosUrl`）
-
-`public/version.json` 会随前端构建进入 `dist` / PocketBase `pb_public`，发布新 APK 后请同步更新其中的 `version` 与 `apkUrl`。
-
-## Deploy PocketBase with Docker
-
-<a id="deploy-pocketbase-with-docker"></a>
-
-**拉取最新代码（或最新镜像）后执行 `docker compose up -d --build`，即可完成服务端与网页端全量更新；`pb_data` 数据卷保留，原有数据库不会丢失。**
-
-`Dockerfile` 为双阶段构建：Node 构建前端 `dist` → Alpine 下载 PocketBase 二进制 → 将 `dist` 复制到 `pb_public`，暴露 **8090**。
-
-### 一键启动
+仓库根目录已提供 `Dockerfile` + `docker-compose.yml`：双阶段构建前端，并与 PocketBase 一同暴露在 **8090**。
 
 ```bash
-git pull
+git clone https://github.com/CriceQ/TripLedger.git
+cd TripLedger
 docker compose up -d --build
 ```
 
 然后：
 
-1. 浏览器打开 `http://服务器IP:8090/_/` 创建 PocketBase 管理员
-2. 按仓库 [scripts/README.md](./scripts/README.md) 导入集合 / 规则（首次必要）
+1. 打开 `http://服务器IP:8090/_/`，创建 PocketBase 管理员
+2. 按 [scripts/README.md](./scripts/README.md) 导入集合与访问规则（**首次部署必要**）
 3. 网页版：`http://服务器IP:8090/`（与 API 同源，无需再配地址）
 4. 手机 App：打开 `http://服务器IP:8090/connect.html`，用 App 内「扫码配置」扫描二维码
 
-数据目录挂载在 `./pb_data`（见 `docker-compose.yml`）。云厂商安全组请放行 **8090**（或你反代的 80/443）。
-
-升级示意：
+数据目录挂载在 `./pb_data`，升级不会丢库：
 
 ```bash
-git pull                    # 或 docker pull 你的镜像
+git pull
 docker compose up -d --build
-# ./pb_data 原样保留 → 用户 / 账单 / 文件不丢
-# 镜像内新的 pb_public → 网页端一并更新
+# ./pb_data 保留 → 用户 / 账单 / 文件不丢
 ```
 
 常用命令：
@@ -116,57 +75,125 @@ docker compose up -d --build
 ```bash
 docker compose logs -f
 docker compose down
-docker compose up -d --build
 ```
 
-> 国内服务器若拉取 GitHub 上的 PocketBase 二进制失败，可改用本地 `pocketbase_linux_amd64.zip` 离线构建（自行调整 Dockerfile `COPY`），或预先缓存该 zip。
+> 云厂商安全组请放行 **8090**（或你反代的 80/443）。  
+> 国内服务器若拉取 PocketBase 二进制失败，可改用本地 `pocketbase_linux_amd64.zip` 离线构建。
 
-## Environment
+### 2. 客户端 · Download the App
 
-| Variable | Description |
-|----------|-------------|
-| `VITE_POCKETBASE_URL` | Build-time fallback only. Release APKs should keep `127.0.0.1:8090`; real URL is set in-app via `localStorage.custom_pb_url`. |
-| `VITE_UPDATE_MANIFEST_URL` | Optional. Full-update manifest URL; default is `{PocketBase}/version.json`, then GitHub Releases. |
+1. 前往 [Releases](https://github.com/CriceQ/TripLedger/releases) 下载最新 `TripLedger-*-android.apk`
+2. 安装后首次启动会要求配置服务器地址（手动输入或扫码）
+3. 注册账号并完成邮箱验证后即可使用
 
-**Do not commit `.env`.** Only `.env.example` is tracked.
+---
 
-**Release note:** Before packaging a public APK, ensure `.env` does **not** point at a private developer host. The app forces first-run server setup when no custom URL is saved.
+## Development · 本地开发
 
-Admin / schema scripts under `scripts/` need:
+### 环境要求
+
+- Node.js 20+（推荐 22）
+- 可选：本机或 Docker 中的 PocketBase（默认 `http://127.0.0.1:8090`）
+
+### 安装与启动
 
 ```bash
-export PB_URL=http://127.0.0.1:8090
-export ADMIN_EMAIL=admin@example.com
-export ADMIN_PASSWORD=***
+npm install
+cp .env.example .env
+npm run dev
 ```
 
-See [scripts/README.md](./scripts/README.md).
+### 环境变量
 
-## Scripts
+编辑 `.env`（**仅构建期回退地址**；开源 Release APK 请勿写死私人服务器）：
 
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Vite dev server |
-| `npm run build` | Typecheck + production build |
-| `npm run preview` | Preview `dist/` |
+```bash
+# 本地开发默认指向本机 PocketBase
+VITE_POCKETBASE_URL=http://127.0.0.1:8090
+
+# 可选：覆盖全量更新清单地址（默认读 {PocketBase}/version.json，再回退 GitHub Releases）
+# VITE_UPDATE_MANIFEST_URL=https://example.com/version.json
+```
+
+| 变量 | 说明 |
+|------|------|
+| `VITE_POCKETBASE_URL` | 构建期 fallback。正式 APK 应保持本机占位；真实地址由 App 内 `localStorage.custom_pb_url` 决定 |
+| `VITE_UPDATE_MANIFEST_URL` | 可选。全量更新清单 URL |
+
+**请勿提交 `.env`。** 仓库只跟踪 `.env.example`。
+
+### 常用脚本
+
+| 命令 | 说明 |
+|------|------|
+| `npm run dev` | Vite 开发服务器 |
+| `npm run build` | 类型检查 + 生产构建 |
+| `npm run preview` | 预览 `dist/` |
 | `npm run lint` | Oxlint |
-| `npm run icons` | Regenerate icons from `public/icon.svg` |
+| `npx cap sync android` | 同步 Web 资源到 Android 工程 |
 
-## Project layout
+### 项目结构（重构后）
 
 ```
 src/
-  api/          PocketBase clients (spaces, expenses, trips)
-  components/   UI (Ledger, forms, toasts, …)
-  hooks/        Current space, long-press, select gate
-  lib/          App update helpers, …
-android/        Capacitor Android project
-scripts/        Icons, PocketBase maintenance
-public/         Static assets / PWA icons / version.json
+├── api/                 # PocketBase 请求（spaces / expenses / trips …）
+├── pages/               # 页面：Login · Ledger · Settings · TripDetail …
+├── components/
+│   ├── layout/          # BottomNav · MainShell · 顶栏提示 …
+│   ├── ui/              # CenterModal · Toast · DatePicker · LineSelect …
+│   └── business/        # 记账 / 足迹 / 账本 / 设置 / 登录面板
+├── hooks/               # 导航、账单、行程、账本、更新流 …
+├── utils/               # 纯函数（authErrors · tripCover · tripOverview）
+├── lib/                 # App 全量更新等
+└── App.tsx              # 登录门闸 + Context + 组装壳
 ```
 
-## Security notes for contributors
+---
 
-- Never commit `.env`, keystores, `local.properties`, or APKs
-- Prefer least-privilege PocketBase collection rules; review invite / member flows before production
-- Keep `pb_data` backups outside the git tree
+## App Updates & Private Cloud · 更新机制与私有云
+
+### 全量 APK 更新（非 Web OTA）
+
+原生插件 / 权限变更无法靠热更新覆盖，因此客户端采用 **全量 APK 更新**：
+
+1. 设置页点击「检查更新」
+2. 依次请求 `{PocketBase}/version.json`（可由 `VITE_UPDATE_MANIFEST_URL` 覆盖），失败则回退 [GitHub Releases API](https://github.com/CriceQ/TripLedger/releases)
+3. 若远端 `version` > 当前 App 版本，弹出确认
+4. Android：应用内下载 APK（进度条）→ FileProvider + 系统安装界面
+5. iOS：跳转 `version.json` 中的 `iosUrl`（如有）
+
+发布新 APK 后，请同步更新 `public/version.json` 中的 `version` 与 `apkUrl`（构建后会进入 `dist` / PocketBase `pb_public`）。
+
+### 在 App 内配置自己的服务器
+
+拾旅**不绑定**任何公共后端：
+
+- 首次启动若未保存自定义地址，会强制进入服务器配置
+- 支持手动输入，例如：`http://192.168.1.8:8090` 或你的域名
+- 也可打开服务端 `connect.html`，用 App 内扫码一键写入
+- 地址保存在本地，随时可在设置中修改
+
+---
+
+## Tech Stack · 技术栈
+
+| Layer | Choice |
+|-------|--------|
+| UI | React 19 · TypeScript · Tailwind CSS 4 · Vite |
+| App | Capacitor 8（Android） |
+| Backend | [PocketBase](https://pocketbase.io/) |
+| Update | `@capacitor/app` + `@capacitor/filesystem` + 系统安装器 |
+| Spreadsheet | `xlsx` |
+
+---
+
+## License
+
+本项目采用 [MIT License](./LICENSE) 开源。
+
+```
+MIT © 2026 CriceQ
+```
+
+欢迎 Star、Issue 与 PR。祝每一次旅途账目清晰、回忆完整。  
+If TripLedger helps your travels, a star means a lot — thank you.

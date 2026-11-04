@@ -4,7 +4,7 @@
  * 按币种汇总「记过账的人」各自实付，再在有用户 id 的成员之间均摊，
  * 生成笔数较少的转账建议，并拼出可复制的结算文案。
  */
-import type { Expense } from './types'
+import type { Expense } from '@/types'
 
 /** 某个付款人在各币种下的实付合计 */
 export type PayerTotal = {

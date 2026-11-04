@@ -9,9 +9,9 @@ import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import * as XLSX from 'xlsx'
-import { tripNameFor } from './storage'
-import { CATEGORIES } from './types'
-import type { Category, Expense } from './types'
+import { tripNameFor } from '@/storage'
+import { CATEGORIES } from '@/types'
+import type { Category, Expense } from '@/types'
 
 /** 导出与导入模板的列顺序。改顺序会同时影响模板和写出的表。 */
 export const EXPORT_HEADERS = [
