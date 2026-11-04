@@ -39,6 +39,7 @@ import { ensureTrips } from '@/api/trips'
 import CenterModal from '@/components/ui/CenterModal'
 import Login from '@/pages/Login'
 import { MainShell } from '@/components/layout/MainShell'
+import { SelectionCopyMenu } from '@/components/ui/SelectionCopyMenu'
 import { ToastHost } from '@/components/ui/Toast'
 import { CurrentSpaceProvider } from '@/hooks/useCurrentSpace'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
@@ -421,9 +422,7 @@ function MainApp({
         onCreateTrip={(name) => {
           void tripsCtrl.handleCreateTrip(name)
         }}
-        onAddExpense={(draft) => {
-          void expensesCtrl.addExpense(draft)
-        }}
+        onAddExpense={(draft) => expensesCtrl.addExpense(draft)}
         onCancelListForm={nav.handleCancelListForm}
         onUpdateExpense={(draft) => {
           if (!nav.editingId) return
@@ -446,9 +445,13 @@ function MainApp({
         }}
         onImportFile={expensesCtrl.handleImportFile}
         onOpenTrip={nav.openTrip}
+        onNavigateToTripDetail={(tripName) => {
+          nav.openTripFromEntry(tripName)
+        }}
         onTabChange={nav.handleTabChange}
         onRenameTrip={tripsCtrl.handleRenameTrip}
         onDeleteTrip={tripsCtrl.handleDeleteTrip}
+        onRefreshTrips={tripsCtrl.refreshTrips}
       />
     </CurrentSpaceProvider>
   )
@@ -550,6 +553,7 @@ function App() {
   return (
     <>
       <ToastHost />
+      <SelectionCopyMenu />
       {!authReady ? (
         <div className="mx-auto flex h-[100dvh] max-w-lg items-center justify-center bg-[#f5f5f4] text-sm font-light text-[#9b9a97]">
           加载中…

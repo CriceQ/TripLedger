@@ -3,6 +3,8 @@
     <color name="colorPrimary">#4a5568</color>
     <color name="colorPrimaryDark">#f5f5f4</color>
     <color name="colorAccent">#4a5568</color>
+    <!-- 选区高亮（深灰蓝半透明） -->
+    <color name="textHighlight">#554a5568</color>
     <!-- App paper background — status / navigation bar -->
     <color name="paper">#f5f5f4</color>
 </resources>

@@ -26,8 +26,9 @@ export function FootprintHeader({
   return (
     <>
       <header
+        // 顶栏在足迹列表外层固定；不再 sticky，避免与下拉刷新抢滚动容器。
         // 1.75rem：无刘海安全区时的顶栏兜底；0.5rem：足迹标题比详情页更需要一点呼吸间距
-        className="sticky top-0 z-40 -mx-6 space-y-2 bg-[#f5f5f4] px-6 pb-2"
+        className="z-40 -mx-6 space-y-2 bg-[#f5f5f4] px-6 pb-2"
         style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 0.5rem)' }}
       >
         <h1 className="font-sans text-2xl font-extralight tracking-wide text-[#37352f]">足迹</h1>
@@ -98,13 +99,6 @@ export function FootprintHeader({
             onClick={() => fileInputRef.current?.click()}
           >
             选择文件并导入
-          </button>
-          <button
-            type="button"
-            className="w-full py-2 text-center text-sm font-light text-[#787774]"
-            onClick={() => setImportOpen(false)}
-          >
-            取消
           </button>
         </div>
       </CenterModal>

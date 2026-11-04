@@ -5,6 +5,7 @@ import { memo, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { Expense } from '@/types'
 import { formatRecordTime } from '@/utils/formatRecordTime'
+import { getAmountColor, getAmountWashBackground } from '@/utils/getAmountColor'
 import { categoryDotColor } from '@/components/business/Summary'
 import CreatorBadge from '@/components/business/expense/CreatorBadge'
 import { creatorLabel } from '@/components/business/expense/creatorLabel'
@@ -14,6 +15,7 @@ import {
   MOVE_THRESHOLD,
   OPEN_THRESHOLD,
 } from './expenseListConstants'
+import { suppressGhostClick } from '@/utils/suppressGhostClick'
 
 /**
  * @description
@@ -51,6 +53,9 @@ const ExpenseCard = memo(function ExpenseCard({
   const when = [expense.date, expense.time].filter(Boolean).join(' ')
   const creator = creatorLabel(expense, selfId)
   const recordedAt = formatRecordTime(expense.created)
+  // 金额色阶主色：晕染 / 类别小圆点共用，保持左右同色系
+  const amountColor = getAmountColor(expense.amount)
+  const categoryDot = amountColor ?? categoryDotColor(expense.category)
 
   function clearHoldTimer() {
     if (holdTimerRef.current != null) {
@@ -147,6 +152,7 @@ const ExpenseCard = memo(function ExpenseCard({
     if (longPressedRef.current) {
       longPressedRef.current = false
       event.preventDefault()
+      event.stopPropagation()
       onOpenChange(false)
       setOffset(0)
       onLongPressMenu()
@@ -160,6 +166,10 @@ const ExpenseCard = memo(function ExpenseCard({
       return
     }
 
+    // 切断冒泡与默认行为，并吞掉随后幽灵 click，避免编辑页同坐标穿透聚焦。
+    event.preventDefault()
+    event.stopPropagation()
+    suppressGhostClick()
     onEdit()
   }
 
@@ -200,7 +210,7 @@ const ExpenseCard = memo(function ExpenseCard({
       </div>
 
       <div
-        className={`touch-callout-none relative z-[1] overflow-hidden rounded-xl border border-[#d4d4cf]/40 bg-white py-4 pr-4 pl-5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] ${
+        className={`touch-callout-none relative z-[1] overflow-hidden rounded-xl border border-black/[0.03] bg-[#fafaf8] py-4 pr-4 pl-5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] ${
           dragging ? '' : 'transition-transform duration-200 ease-out'
         }`}
         style={{
@@ -213,10 +223,11 @@ const ExpenseCard = memo(function ExpenseCard({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
       >
-        {/* 金额侧淡粉洗色，与账本品牌强调色呼应；宽度约 42% 只盖住金额列，避免洗掉左侧标题 */}
+        {/* 左右双向水彩晕染（左弱右强）；暖白纸底上自然消散 */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 w-[42%] bg-gradient-to-l from-[#f5dde2]/90 to-transparent"
+          className="pointer-events-none absolute inset-0"
+          style={{ background: getAmountWashBackground(amountColor) }}
         />
         <div className="relative flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-1.5">
@@ -232,8 +243,8 @@ const ExpenseCard = memo(function ExpenseCard({
             </p>
             <p className="flex items-center gap-1.5 text-xs font-light text-[#787774]">
               <span
-                className="h-1.5 w-1.5 shrink-0 rounded-full opacity-45"
-                style={{ backgroundColor: categoryDotColor(expense.category) }}
+                className="h-1.5 w-1.5 shrink-0 rounded-full opacity-70"
+                style={{ backgroundColor: categoryDot }}
               />
               {expense.category}
             </p>

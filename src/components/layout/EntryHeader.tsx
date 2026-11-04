@@ -20,14 +20,14 @@ export function EntryHeader({
   onCreateTrip: (name: string) => void
 }) {
   return (
-    <header className="space-y-2">
+    <header className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         <CurrentSpaceHint />
         {syncing ? (
           <p className="shrink-0 text-[10px] font-light text-[#c4c4c0]">账单同步中</p>
         ) : null}
       </div>
-      <h1 className="font-sans text-3xl font-extralight tracking-wide text-[#37352f]">
+      <h1 className="font-sans text-3xl font-light tracking-wide text-[#4a5568]">
         拾旅
       </h1>
       {editingLabel ? (

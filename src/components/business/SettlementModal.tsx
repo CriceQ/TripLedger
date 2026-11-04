@@ -113,7 +113,7 @@ export default function SettlementModal({
           </>
         )}
 
-        <div className="space-y-2 pt-1">
+        <div className="pt-1">
           <button
             type="button"
             disabled={copying || result.payers.length === 0}
@@ -121,13 +121,6 @@ export default function SettlementModal({
             onClick={() => void handleCopy()}
           >
             复制结算文本
-          </button>
-          <button
-            type="button"
-            className="w-full py-2 text-center text-sm font-light text-[#787774]"
-            onClick={onClose}
-          >
-            关闭
           </button>
         </div>
       </div>

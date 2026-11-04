@@ -102,15 +102,6 @@ export default function TripPickerSheet({
           )}
         </div>
 
-        <div className="border-t border-[#d4d4cf]/60">
-          <button
-            type="button"
-            className="min-h-11 w-full text-base font-light text-[#787774]"
-            onClick={onClose}
-          >
-            取消
-          </button>
-        </div>
       </div>
     </CenterModal>
   )

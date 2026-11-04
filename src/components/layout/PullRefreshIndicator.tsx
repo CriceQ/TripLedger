@@ -27,8 +27,9 @@ export function PullRefreshSpinner({ className = 'h-5 w-5' }: { className?: stri
 /** 下拉未松手：静止小环，提示「可刷新」 */
 export function PullRefreshHint() {
   return (
-    <div className="flex items-center justify-center py-3 opacity-70">
-      <PullRefreshSpinner className="h-4 w-4 animate-none" />
+    <div className="flex flex-col items-center justify-center gap-1 py-3">
+      <PullRefreshSpinner className="h-5 w-5 animate-none" />
+      <span className="text-[10px] font-light text-[#9ca3af]">下拉刷新</span>
     </div>
   )
 }
@@ -36,8 +37,9 @@ export function PullRefreshHint() {
 /** 正在刷新：旋转环 */
 export function PullRefreshRefreshing() {
   return (
-    <div className="flex items-center justify-center py-3">
-      <PullRefreshSpinner />
+    <div className="flex flex-col items-center justify-center gap-1 py-3">
+      <PullRefreshSpinner className="h-5 w-5" />
+      <span className="text-[10px] font-light text-[#9ca3af]">刷新中</span>
     </div>
   )
 }

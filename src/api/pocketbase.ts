@@ -95,6 +95,35 @@ export function isUsingDefaultPocketBaseUrl(): boolean {
 }
 
 /**
+ * @description
+ * 对比用规范化：去首尾空格、去末尾 `/`、协议与 host 小写。
+ * 不做缺省补 `http://`，避免把「缺协议」误判成合法同址。
+ * @param raw 原始地址
+ * @returns 可比较的规范串
+ * @throws 空串或无法解析时抛出中文错误
+ */
+export function canonicalizeServerUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '')
+  if (!trimmed) throw new Error('请输入服务器地址')
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed)
+  } catch {
+    throw new Error('服务器地址格式不正确')
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('请使用 http:// 或 https:// 开头的地址')
+  }
+  if (!parsed.hostname) {
+    throw new Error('服务器地址格式不正确')
+  }
+  const protocol = parsed.protocol.toLowerCase()
+  const host = parsed.host.toLowerCase()
+  const path = parsed.pathname.replace(/\/+$/, '')
+  return `${protocol}//${host}${path === '/' ? '' : path}`
+}
+
+/**
  * @description 规范化用户输入的服务器地址（补协议、校验 URL、去掉尾斜杠）
  * @param raw 用户粘贴或扫码得到的原始字符串
  * @returns 规范化后的 http(s) 根地址
@@ -107,19 +136,7 @@ export function normalizePocketBaseUrl(raw: string): string {
   if (!/^https?:\/\//i.test(value)) {
     value = `http://${value}`
   }
-  let parsed: URL
-  try {
-    parsed = new URL(value)
-  } catch {
-    throw new Error('服务器地址格式不正确')
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error('请使用 http:// 或 https:// 开头的地址')
-  }
-  if (!parsed.hostname) {
-    throw new Error('服务器地址格式不正确')
-  }
-  return `${parsed.protocol}//${parsed.host}${parsed.pathname}`.replace(/\/+$/, '')
+  return canonicalizeServerUrl(value)
 }
 
 /**

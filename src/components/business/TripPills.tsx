@@ -182,9 +182,9 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
   }))
 
   const pillBase =
-    'shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-light whitespace-nowrap transition-colors duration-300'
+    'shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition-colors duration-200'
   const iconBtn =
-    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#d4d4cf]/40 text-[#787774] active:opacity-70'
+    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#9b9a97] transition-colors active:bg-[#f1f5f9] active:opacity-80'
 
   return (
     <>
@@ -239,18 +239,10 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
             ) : null}
           </>
         ) : (
-          <div className="flex items-center gap-3">
-            <div
-              className="scrollbar-hide min-w-0 flex-1 overflow-x-auto"
-              style={{
-                // 右侧 28px 渐隐，提示还能横滑，同时不挡旁边的搜索/新建
-                maskImage:
-                  'linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent)',
-                WebkitMaskImage:
-                  'linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent)',
-              }}
-            >
-              <div className="flex w-max gap-2 pr-6">
+          <div className="relative flex items-center">
+            {/* 未选浅灰字；选中白底深字 + 轻阴影悬浮，不与主按钮撞色 */}
+            <div className="scrollbar-hide min-w-0 flex-1 overflow-x-auto py-0.5 pr-[4.5rem]">
+              <div className="flex w-max items-center gap-1">
                 {trips.map((name) => {
                   const selected = name === value
                   return (
@@ -260,8 +252,8 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
                       type="button"
                       className={`${pillBase} ${
                         selected
-                          ? 'border-transparent bg-[#4a5568]/10 text-[#4a5568]'
-                          : 'border-[#d4d4cf]/40 bg-transparent text-[#787774]'
+                          ? 'bg-white font-semibold text-[#1e293b] shadow-[0_2px_8px_rgba(0,0,0,0.05)]'
+                          : 'bg-transparent font-light text-[#94a3b8] shadow-none'
                       }`}
                       onClick={() => onChange(name)}
                     >
@@ -271,23 +263,25 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
                 })}
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                aria-label="搜索行程"
-                className={iconBtn}
-                onClick={() => setSearchOpen(true)}
-              >
-                <SearchIcon />
-              </button>
-              <button
-                type="button"
-                aria-label="新建行程"
-                className={iconBtn}
-                onClick={openCreate}
-              >
-                +
-              </button>
+            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center bg-gradient-to-l from-[#f5f5f4] via-[#f5f5f4] to-transparent pl-5">
+              <div className="pointer-events-auto flex shrink-0 items-center gap-0.5">
+                <button
+                  type="button"
+                  aria-label="搜索行程"
+                  className={iconBtn}
+                  onClick={() => setSearchOpen(true)}
+                >
+                  <SearchIcon />
+                </button>
+                <button
+                  type="button"
+                  aria-label="新建行程"
+                  className={iconBtn}
+                  onClick={openCreate}
+                >
+                  +
+                </button>
+              </div>
             </div>
           </div>
         )}

@@ -16,24 +16,24 @@ export const line = '#e9e9e7'
 export const lineFocus = '#a8a29e'
 export const action = '#4a5568'
 
-/** 莫兰迪淡彩，作类别的水彩强调色。柱状图上请大约以 30% 不透明度使用。 */
+/** 莫兰迪马卡龙（*-200）：水彩淡彩，作类别点/氛围色。 */
 export const CATEGORY_COLORS: Record<Category, string> = {
-  交通: '#a8c5d4',
-  住宿: '#a8c9b8',
-  餐饮: '#d4b4c0',
-  门票: '#c4b4d4',
-  购物: '#d4c4a0',
-  其他: '#c4c0bc',
+  交通: '#bae6fd', // Sky 200
+  住宿: '#bbf7d0', // Green 200
+  餐饮: '#fecdd3', // Rose 200
+  门票: '#e9d5ff', // Purple 200
+  购物: '#fef08a', // Yellow 200
+  其他: '#e2e8f0', // Slate 200
 }
 
-/** 与 CATEGORY_COLORS 同一色系、略深一点，给汇总条用。具体透明度由界面叠加。 */
+/** 图表切片/节点：与 CATEGORY_COLORS 同系，降饱和避免糖果感。 */
 export const CATEGORY_BAR_COLORS: Record<Category, string> = {
-  交通: '#9bb8c8',
-  住宿: '#9bbbaa',
-  餐饮: '#c8a8b4',
-  门票: '#b8a8c8',
-  购物: '#c8b894',
-  其他: '#b8b4b0',
+  交通: '#bae6fd',
+  住宿: '#bbf7d0',
+  餐饮: '#fecdd3',
+  门票: '#e9d5ff',
+  购物: '#fef08a',
+  其他: '#e2e8f0',
 }
 
 /**
@@ -70,27 +70,13 @@ export function tripAmbientStyle(tripName: string): {
   }
 }
 
-/** 实底账本卡片：灰底上的干净白纸。阴影压得很轻，只让卡片微微浮起。 */
+/** 实底账本卡片：暖白信纸底 + 极细描边，与明细卡同一套纸感。 */
 export const LEDGER_CARD =
-  'rounded-2xl border border-[#d4d4cf]/40 bg-white shadow-[0_2px_8px_rgba(0,0,0,0.03)]'
+  'rounded-2xl border border-black/[0.03] bg-[#fafaf8] shadow-[0_2px_8px_rgba(0,0,0,0.03)]'
 
-/** 选中的类别胶囊：淡彩填充加同色相描边。 */
-export const CATEGORY_PILL_SELECTED: Record<Category, string> = {
-  交通: 'border border-sky-200 bg-sky-100 text-sky-700',
-  住宿: 'border border-emerald-200 bg-emerald-100 text-emerald-700',
-  餐饮: 'border border-pink-200 bg-pink-100 text-pink-700',
-  门票: 'border border-purple-200 bg-purple-100 text-purple-700',
-  购物: 'border border-amber-200 bg-amber-100 text-amber-700',
-  其他: 'border border-gray-300 bg-gray-200 text-gray-700',
-}
-
-/** 未选中的类别胶囊：透明边框，避免选中/未选中切换时布局抖动。 */
-export const CATEGORY_PILL_IDLE =
-  'border border-transparent bg-gray-50 text-[#787774]'
-
-/** 浮动白卡片外壳：从暖纸背景上抬起来。阴影同样很轻。 */
+/** 浮动白卡片外壳：柔和弥散阴影，从纸底抬起。 */
 export const CARD_SURFACE =
-  'bg-white border border-gray-200/50 shadow-[0_2px_12px_rgba(0,0,0,0.03)]'
+  'bg-white border border-[#d4d4cf]/30 shadow-[0_8px_30px_rgba(0,0,0,0.04)]'
 
 /**
  * @description 取某个类别的强调色。
@@ -100,4 +86,13 @@ export const CARD_SURFACE =
 export function categoryAccent(category: string): string {
   // 旧数据或手改过的类别不在表内时，不能返回 undefined，否则图表会缺色。
   return CATEGORY_COLORS[category as Category] ?? '#d1d5db'
+}
+
+/**
+ * @description 图表用莫兰迪马卡龙色（与 CATEGORY_BAR_COLORS 同系）
+ * @param category 类别文案
+ * @returns 如 `#bae6fd`
+ */
+export function getCategoryColor(category: string): string {
+  return CATEGORY_BAR_COLORS[category as Category] ?? '#e2e8f0'
 }

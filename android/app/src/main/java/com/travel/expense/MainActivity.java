@@ -3,6 +3,9 @@ package com.travel.expense;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.ActionMode;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.webkit.WebView;
 import androidx.core.graphics.Insets;
@@ -67,6 +70,10 @@ public class MainActivity extends BridgeActivity {
     }
     webView.setPadding(0, 0, 0, 0);
 
+    // 关掉系统选区 ActionMode（复制/分享/全选），改由前端 SelectionCopyMenu 承接。
+    // 反射调用：当前编译 classpath 上 View 可能无对应符号，运行时 API 24+ 仍可用。
+    suppressNativeTextSelectionMenu(webView);
+
     ViewCompat.setOnApplyWindowInsetsListener(
       webView,
       (v, windowInsets) -> {
@@ -92,6 +99,49 @@ public class MainActivity extends BridgeActivity {
         },
         delay
       );
+    }
+  }
+
+  /**
+   * 抑制 WebView 文本选区的系统 ActionMode 菜单。
+   * onCreate 返回 false = 不进入系统菜单；选区本身仍由 WebView 处理。
+   */
+  private static void suppressNativeTextSelectionMenu(View host) {
+    ActionMode.Callback callback =
+      new ActionMode.Callback() {
+        @Override
+        public boolean onCreateActionMode(ActionMode mode, Menu menu) {
+          return false;
+        }
+
+        @Override
+        public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
+          return false;
+        }
+
+        @Override
+        public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
+          return false;
+        }
+
+        @Override
+        public void onDestroyActionMode(ActionMode mode) {}
+      };
+    try {
+      View.class
+        .getMethod("setCustomSelectionActionModeCallback", ActionMode.Callback.class)
+        .invoke(host, callback);
+    } catch (ReflectiveOperationException ignored) {
+      // 编译/运行环境无此 API 时忽略，前端气泡仍可用
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      try {
+        View.class
+          .getMethod("setCustomInsertionActionModeCallback", ActionMode.Callback.class)
+          .invoke(host, callback);
+      } catch (ReflectiveOperationException ignored) {
+        // 同上
+      }
     }
   }
 

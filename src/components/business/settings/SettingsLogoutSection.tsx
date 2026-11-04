@@ -27,7 +27,7 @@ export default function SettingsLogoutSection({
         <div className="flex justify-center">
           <button
             type="button"
-            className="w-2/3 rounded-lg border border-[#d4a0a0]/30 bg-transparent py-3 text-center text-sm font-light text-[#d4a0a0] transition-opacity active:opacity-70"
+            className="rounded-full px-5 py-2.5 text-center text-sm font-light text-[#d4a0a0] transition-colors active:bg-black/[0.03]"
             onClick={() => setLogoutOpen(true)}
           >
             退出登录
@@ -44,8 +44,6 @@ export default function SettingsLogoutSection({
         onClose={() => setLogoutOpen(false)}
         onConfirm={() => {
           setLogoutOpen(false)
-          // 立刻清会话，避免界面停在半退出状态（按钮已关、会话还在）
-          // Clear immediately so the UI cannot linger in a half-logged-out state.
           onLogout()
           showToast('已退出登录')
         }}

@@ -1,27 +1,28 @@
 /**
  * @file 居中确认弹窗（Portal）
  * @description
- * 全站通用居中 Dialog：遮罩 + 白底卡片 + 可选底栏。
- * 用 createPortal 挂到 body，避免被父级 overflow/transform 裁切。
- * `shown` 延迟一帧再淡入，是为了让 CSS transition 能播起来（直接 open 时部分机型无动画）。
+ * 全站通用居中 Dialog：遮罩 + 白底卡片 + 可选确认底栏（无「取消」按钮）。
+ * 关闭：点遮罩 / Escape / 系统返回键（modalDismissGate）。
  */
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { registerModalDismiss } from '@/hooks/modalDismissGate'
 
 type CenterModalProps = {
   /** 是否打开；false 时整棵 Portal 不渲染 */
   open: boolean
   title?: string
   onClose: () => void
-  /** 底栏取消；默认等同 onClose。点遮罩始终走 onClose */
+  /** @deprecated 已废弃底部取消；保留字段以免旧调用报错 */
   onCancel?: () => void
   onConfirm?: () => void
   confirmLabel?: string
+  /** @deprecated 已无取消按钮 */
   cancelLabel?: string
   confirmDisabled?: boolean
   showFooter?: boolean
-  /** false 时隐藏取消/遮罩关闭/Escape（如强制配置服务器） */
+  /** false 时隐藏遮罩关闭/Escape/返回键关闭（如强制配置服务器） */
   dismissible?: boolean
   /** 遮罩毛玻璃；默认关——Android WebView 上 backdrop-filter 很贵 */
   maskBlur?: boolean
@@ -34,22 +35,13 @@ type CenterModalProps = {
 
 /**
  * @description 居中 Modal 容器
- * @param props.open 开关
- * @param props.title 顶栏标题（浅灰居中）
- * @param props.onClose 关闭（遮罩 / Escape / 默认取消）
- * @param props.onConfirm 确认回调；未传则确认按钮禁用
- * @param props.dismissible 是否允许点遮罩与 Escape 关闭
- * @param props.maskBlur 是否启用遮罩模糊（性能敏感）
- * @param props.size 卡片宽度档位
  */
 export default function CenterModal({
   open,
   title,
   onClose,
-  onCancel,
   onConfirm,
   confirmLabel = '确定',
-  cancelLabel = '取消',
   confirmDisabled = false,
   showFooter = true,
   dismissible = true,
@@ -60,7 +52,6 @@ export default function CenterModal({
 }: CenterModalProps) {
   const [shown, setShown] = useState(false)
 
-  // open→true 后下一帧再 setShown，触发 opacity transition；关闭立即复位
   useEffect(() => {
     if (!open) {
       setShown(false)
@@ -70,7 +61,6 @@ export default function CenterModal({
     return () => window.cancelAnimationFrame(frame)
   }, [open])
 
-  // 可关闭时监听 Escape；依赖 onClose 以便父组件换回调后仍正确
   useEffect(() => {
     if (!open || !dismissible) return
     function onKeyDown(event: KeyboardEvent) {
@@ -82,12 +72,16 @@ export default function CenterModal({
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [open, onClose, dismissible])
 
+  useEffect(() => {
+    if (!open || !dismissible) return
+    return registerModalDismiss(onClose)
+  }, [open, dismissible, onClose])
+
   if (!open) return null
 
   return createPortal(
     <div
       className={`fixed inset-0 z-50 flex items-center justify-center ${
-        // lg 略收左右边距；default 用 7.5% 保持日系留白
         size === 'lg' ? 'px-4' : 'px-[7.5%]'
       }`}
     >
@@ -101,7 +95,6 @@ export default function CenterModal({
           onClick={onClose}
         />
       ) : (
-        // 不可关闭：遮罩不可点，仍保留视觉变暗
         <div
           className={`absolute inset-0 bg-[#4a5568]/40 transition-opacity duration-300 ${
             maskBlur ? 'backdrop-blur-sm' : ''
@@ -117,7 +110,6 @@ export default function CenterModal({
         } ${overflowVisible ? 'overflow-visible' : 'overflow-hidden'} ${
           shown ? 'opacity-100' : 'opacity-0'
         }`}
-        // 阻止冒泡到遮罩，避免点内容误关
         onClick={(event) => event.stopPropagation()}
       >
         {title ? (
@@ -127,19 +119,10 @@ export default function CenterModal({
         ) : null}
         <div className={overflowVisible ? 'overflow-visible' : undefined}>{children}</div>
         {showFooter ? (
-          <div className="flex border-t border-[#d4d4cf]/60">
-            {dismissible ? (
-              <button
-                type="button"
-                className="min-h-11 flex-1 text-base font-light text-[#787774]"
-                onClick={() => (onCancel ?? onClose)()}
-              >
-                {cancelLabel}
-              </button>
-            ) : null}
+          <div className="border-t border-[#d4d4cf]/60">
             <button
               type="button"
-              className="min-h-11 flex-1 text-base font-light text-[#4a5568] disabled:text-[#9ca3af]"
+              className="min-h-11 w-full text-base font-light text-[#4a5568] disabled:text-[#9ca3af]"
               disabled={confirmDisabled || !onConfirm}
               onClick={() => onConfirm?.()}
             >

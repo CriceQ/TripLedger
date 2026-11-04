@@ -7,16 +7,16 @@ import { pb } from '@/api/pocketbase'
 import CenterModal from '@/components/ui/CenterModal'
 import { showToast } from '@/components/ui/Toast'
 
-/** 设置卡片：浅边框和极轻阴影，和账本页卡片同一套表面。 */
+/** 设置卡片：柔阴影与暖白表面 */
 const cardClass =
-  'rounded-2xl border border-gray-200/50 bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]'
+  'rounded-2xl border border-gray-200/40 bg-white p-5 shadow-[0_4px_24px_rgba(0,0,0,0.02)]'
 
 type SettingsProfileSectionProps = {
   busy: boolean
   setBusy: Dispatch<SetStateAction<boolean>>
 }
 
-/** 昵称旁的编辑图标，仅装饰。 */
+/** 昵称旁的编辑图标 */
 function EditIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
   return (
     <svg
@@ -64,7 +64,6 @@ export default function SettingsProfileSection({ busy, setBusy }: SettingsProfil
    */
   async function saveDisplayName() {
     const next = nameDraft.trim()
-    // 空白昵称不提交，避免把 name 更新成空串
     if (!next) {
       showToast('请输入昵称')
       return
@@ -78,12 +77,10 @@ export default function SettingsProfileSection({ busy, setBusy }: SettingsProfil
     try {
       const updated = await pb.collection('users').update(userId, { name: next })
       pb.authStore.save(pb.authStore.token, updated)
-      // 服务端没回 name 时用刚提交的昵称，再空则仍用 next，避免标题变空白
       setUserName(String(updated.name ?? next).trim() || next)
       setNameEditOpen(false)
       showToast('昵称已更新')
     } catch (error) {
-      // update 失败（校验或网络）：展示 Error.message，否则用固定兜底，编辑框保持打开
       showToast(error instanceof Error ? error.message : '昵称更新失败')
     } finally {
       setBusy(false)
@@ -94,23 +91,22 @@ export default function SettingsProfileSection({ busy, setBusy }: SettingsProfil
     <>
       <section className={cardClass}>
         <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#fafaf8] text-base font-light text-[#787774]">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#eef2f7] text-lg font-medium text-[#4a5568]">
             {avatarLetter}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <p className="truncate text-base font-light text-[#4a5568]">{userName}</p>
+            <div className="flex min-w-0 items-center gap-2">
+              <p className="truncate text-lg font-medium text-[#1e293b]">{userName}</p>
               <button
                 type="button"
                 aria-label="编辑昵称"
-                className="inline-flex shrink-0 items-center justify-center p-0.5 text-[#c4c4c0] transition-opacity active:opacity-60"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f1f5f9] text-[#94a3b8] transition-colors active:bg-[#e2e8f0]"
                 onClick={openNameEdit}
               >
                 <EditIcon />
               </button>
             </div>
-            <p className="mt-0.5 truncate text-xs font-light text-[#9ca3af]">
-              {/* 未登录或 record 无邮箱时显示占位，避免空白行 */}
+            <p className="mt-1 truncate text-xs font-light text-[#94a3b8]">
               {email || '未登录'}
             </p>
           </div>
@@ -121,7 +117,6 @@ export default function SettingsProfileSection({ busy, setBusy }: SettingsProfil
         open={nameEditOpen}
         title="修改昵称"
         onClose={() => {
-          // 保存请求未结束时不准关，避免用户以为取消了但 update 仍会写回
           if (busy) return
           setNameEditOpen(false)
         }}
@@ -136,7 +131,7 @@ export default function SettingsProfileSection({ busy, setBusy }: SettingsProfil
           <input
             className="h-11 w-full rounded-lg border border-[#d4d4cf]/80 bg-[#fafaf8] px-3 text-sm font-light text-[#4a5568] outline-none placeholder:text-[#9ca3af] focus:border-gray-400/40"
             placeholder="输入昵称"
-            maxLength={32} // 32：昵称输入上限，避免超长 name 打到 users.update
+            maxLength={32}
             value={nameDraft}
             autoFocus
             onChange={(event) => setNameDraft(event.target.value)}

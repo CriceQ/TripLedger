@@ -242,7 +242,7 @@ export default function LedgerPage() {
         backgroundColor="transparent"
         className="ledger-ptr min-h-0 flex-1"
       >
-        <div className={`space-y-5 px-6 pb-4 ${select.selectMode ? 'pb-32' : ''}`}>
+        <div className={`space-y-5 px-6 pb-2 ${select.selectMode ? 'pb-28' : ''}`}>
           {hasNoOwnedSpace ? (
             <p className="rounded-xl border border-[#e8d9a8]/70 bg-[#f7f1da]/70 px-3 py-2 text-[11px] font-light leading-relaxed text-[#8a7a4a]">
               你目前没有自己创建的账本。建议点右上角「+」新建一个私人账本，退出他人账本时也会自动为你保留一个默认账本。
@@ -254,33 +254,41 @@ export default function LedgerPage() {
           ) : !loading && rows.length === 0 ? (
             <p className="py-10 text-center text-sm font-light text-[#b0b8c4]">暂无账本</p>
           ) : (
-            <ul className="space-y-2.5">
-              {rows.map((space) => (
-                <li key={space.id}>
-                  <LedgerCard
-                    space={space}
-                    selfUserId={userId}
-                    isCurrent={space.id === currentSpaceId}
-                    selectMode={select.selectMode}
-                    checked={select.selectedIds.has(space.id)}
-                    onActivate={() => handleActivate(space)}
-                    onMore={() => {
-                      members.setMemberActionTarget(null)
-                      setActionSpace(space)
-                      setActionMenuOpen(true)
-                    }}
-                    onEnterSelect={() => select.enterSelectMode(space)}
-                    onToggleSelect={() => select.toggleSelect(space.id)}
-                  />
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="space-y-3">
+                {rows.map((space) => (
+                  <li key={space.id}>
+                    <LedgerCard
+                      space={space}
+                      selfUserId={userId}
+                      isCurrent={space.id === currentSpaceId}
+                      selectMode={select.selectMode}
+                      checked={select.selectedIds.has(space.id)}
+                      onActivate={() => handleActivate(space)}
+                      onMore={() => {
+                        members.setMemberActionTarget(null)
+                        setActionSpace(space)
+                        setActionMenuOpen(true)
+                      }}
+                      onEnterSelect={() => select.enterSelectMode(space)}
+                      onToggleSelect={() => select.toggleSelect(space.id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+              <p className="pt-4 text-center text-[11px] font-light text-[#d1d5db]">
+                没有更多账本了
+              </p>
+            </>
           )}
         </div>
       </PullToRefresh>
 
       {select.selectMode ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-16 z-40 px-4 pb-4">
+        <div
+          className="pointer-events-none fixed inset-x-0 z-40 px-4 pb-3"
+          style={{ bottom: 'var(--bottom-nav-offset)' }}
+        >
           <div className="pointer-events-auto mx-auto max-w-lg rounded-2xl bg-[#fafaf8]/95 px-1 py-1">
             <button
               type="button"

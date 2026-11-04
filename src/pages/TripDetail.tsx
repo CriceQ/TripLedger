@@ -10,11 +10,8 @@ import SettlementModal from '@/components/business/SettlementModal'
 import Summary from '@/components/business/Summary'
 import { loadSettlementEnabled } from '@/storage'
 import { CATEGORIES, type Expense } from '@/types'
-import {
-  BackChevronIcon,
-  ExportNavIcon,
-  SettleIcon,
-} from '@/components/layout/icons'
+import { ExportNavIcon, SettleIcon } from '@/components/layout/icons'
+import BackButton from '@/components/ui/BackButton'
 
 /**
  * 行程详情左右滑的分类顺序。空串表示「全部」，其余与 CATEGORIES 一致。
@@ -60,15 +57,12 @@ export function TripDetail({
   }, [tripName])
 
   // 依赖 [detailCategory, tripName]：换分类或换行程后，用选中按钮的位置重画下划线。
-  // 用 layout effect，是为了在浏览器绘制前量好 offset，避免下划线从 0 跳到目标位置。
   useLayoutEffect(() => {
     const root = categoryTabsRef.current
-    // ref 还没挂上就不要量；对 null 读 offset 会抛错，下划线保持初始的 0。
     if (!root) return
     const selected = root.querySelector(
       '[data-category-selected="true"]',
     ) as HTMLElement | null
-    // 没有选中项时不把下划线写成 0 宽，保留上一次的位置，等下一次测量。
     if (!selected) return
     setCategoryBar({
       left: selected.offsetLeft,
@@ -152,14 +146,7 @@ export function TripDetail({
         style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 0.25rem)' }}
       >
         <div className="flex items-center justify-between px-4 py-2">
-          <button
-            type="button"
-            aria-label="返回"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-white/50 text-[#4a5568] transition-colors active:bg-white"
-            onClick={onBack}
-          >
-            <BackChevronIcon />
-          </button>
+          <BackButton onClick={onBack} />
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-1">
               {settlementEnabled ? (
@@ -192,6 +179,7 @@ export function TripDetail({
         </div>
         <div className="space-y-2 px-6">
           <h2 className="text-xl font-extralight tracking-wide text-[#4a5568]">{tripName}</h2>
+          {/* 极简文字 Tab：无背景块，选中深色 + 底部短下划线 */}
           <div
             ref={categoryTabsRef}
             className="scrollbar-hide relative flex gap-4 overflow-x-auto pb-1.5"
@@ -205,7 +193,7 @@ export function TripDetail({
                   type="button"
                   data-category-selected={selected ? 'true' : 'false'}
                   className={`relative z-[1] min-h-9 shrink-0 pb-1.5 text-sm font-light whitespace-nowrap transition-colors duration-[450ms] ease-in-out ${
-                    selected ? 'text-[#4a5568]' : 'text-[#787774]'
+                    selected ? 'text-[#4a5568]' : 'text-[#9ca3af]'
                   }`}
                   onClick={() => switchCategory(value)}
                 >
@@ -213,10 +201,9 @@ export function TripDetail({
                 </button>
               )
             })}
-            {/* 450ms：下划线和分类文字共用的过渡时长，两条动画才同步。 */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-0 h-px bg-[#4a5568] transition-all duration-[450ms] ease-in-out"
+              className="pointer-events-none absolute bottom-0 h-0.5 rounded-full bg-[#4a5568] transition-all duration-[450ms] ease-in-out"
               style={{
                 left: categoryBar.left,
                 width: categoryBar.width,
@@ -225,10 +212,10 @@ export function TripDetail({
           </div>
         </div>
       </header>
-      {/* 空分类是「全部」，不能当 React key，所以用 all。300px 撑住摘要区，切分类时页面高度不塌。 */}
+      {/* 空分类是「全部」，不能当 React key，所以用 all。汇总卡随内容收缩，不再用大 min-h 撑出空白。 */}
       <div
         key={detailCategory || 'all'}
-        className="detail-fade-in-up flex min-h-[300px] flex-col gap-5"
+        className="detail-fade-in-up flex flex-col gap-4"
       >
         <Summary
           tripName={tripName}
@@ -236,8 +223,7 @@ export function TripDetail({
           selectedCategory={detailCategory}
           onSelectCategory={switchCategory}
         />
-        {/* 180px：空列表也留出稳定高度，避免「暂无记录」把下方留白顶上来跳动。 */}
-        <div className="flex min-h-[180px] flex-col">
+        <div className="flex flex-col">
           {detailCategory && filteredList.length === 0 ? (
             <p className="text-sm font-light text-[#9ca3af]">该分类下暂无记录</p>
           ) : (

@@ -3,21 +3,24 @@ import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import type { TabId } from '@/components/layout/BottomNav'
 import { tryCancelLedgerSelect } from '@/hooks/ledgerSelectGate'
+import { tryDismissTopModal } from '@/hooks/modalDismissGate'
 import { tryCancelScanOverlay } from '@/hooks/scanOverlayGate'
 import { showToast } from '@/components/ui/Toast'
 
 /**
  * history.state 的形状。root 是记一笔首页，tab 是从首页推进去的页，detail 是行程详情，guard 用来接住系统返回。
+ * fromTab：跨 Tab 打开详情时的来源（如从记账点进），返回时回到该 Tab。
  */
 export type NavState = {
   shilv?: 'root' | 'tab' | 'detail' | 'guard'
   tab?: TabId
   trip?: string
+  fromTab?: TabId
 }
 
 /**
  * Tab、行程详情、足迹编辑态、历史栈与物理返回键拦截。
- * handleAppBack 优先级：扫码 > 多选 > 弹窗/编辑 > Tab 回退 > 再按退出。
+ * handleAppBack 优先级：扫码 > 弹窗 > 多选 > 编辑 > Tab 回退 > 再按退出。
  */
 export function useAppNavigation() {
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -40,11 +43,14 @@ export function useAppNavigation() {
     return 'entry'
   })
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false)
+  /** 从记账统计条打开详情时记 'entry'；足迹内打开则为 null。 */
+  const [detailReturnTab, setDetailReturnTab] = useState<TabId | null>(null)
   const formRef = useRef<HTMLDivElement>(null)
   const selectedTripRef = useRef(selectedTrip)
   const activeTabRef = useRef(activeTab)
   const editingIdRef = useRef(editingId)
   const listComposerRef = useRef(listComposer)
+  const detailReturnTabRef = useRef(detailReturnTab)
   // 首页上一次按返回的时间戳，用来判断 2000ms 内的第二次按压是否退出。
   const lastBackTimeRef = useRef(0)
   // 返回键监听只在挂载时注册一次，闭包里的 state 会过期，所以每次渲染把最新值写入 ref。
@@ -52,6 +58,7 @@ export function useAppNavigation() {
   activeTabRef.current = activeTab
   editingIdRef.current = editingId
   listComposerRef.current = listComposer
+  detailReturnTabRef.current = detailReturnTab
 
   /**
    * 读取当前历史条目。state 为空时返回 null，调用方再决定要不要补一条 guard。
@@ -76,8 +83,7 @@ export function useAppNavigation() {
   }
 
   /**
-   * 统一处理系统返回。优先级固定为：扫码浮层 > 账本多选 > 足迹内编辑或记一笔 > 行程详情 > 非首页 Tab > 两秒内再按退出。
-   * 用 ref 读行程和 Tab，因为监听 effect 依赖是空数组，不能闭包挂载当时的 state。
+   * 统一处理系统返回。优先级：扫码 > 弹窗 > 多选 > 足迹编辑 > 行程详情 > Tab > 再按退出。
    */
   function handleAppBack() {
     // 优先级 1 扫码浮层：硬件返回只关扫码。随后 pushGuard，补回被消费的历史，下一次返回仍留在应用内。
@@ -86,7 +92,13 @@ export function useAppNavigation() {
       return
     }
 
-    // 优先级 2 账本多选：返回只退出多选，不切 Tab，也不退出应用。
+    // 优先级 2 任意可关闭弹窗（CenterModal / ActionSheet）：优先关弹窗，不退出页。
+    if (tryDismissTopModal()) {
+      pushGuard()
+      return
+    }
+
+    // 优先级 3 账本多选：返回只退出多选，不切 Tab，也不退出应用。
     if (tryCancelLedgerSelect()) {
       pushGuard()
       return
@@ -101,13 +113,20 @@ export function useAppNavigation() {
       return
     }
 
-    // 优先级 4：正在看某条行程详情。先关详情回到足迹列表。
+    // 优先级 4：正在看某条行程详情。从记账跳入则回记账；否则回足迹列表。
     if (selectedTripRef.current) {
+      const returnTo = detailReturnTabRef.current
       setSelectedTrip(null)
-      if (readNavState()?.shilv === 'detail') {
-        window.history.replaceState({ shilv: 'tab', tab: 'list' } satisfies NavState, '')
+      setDetailReturnTab(null)
+      if (returnTo === 'entry') {
+        setActiveTab('entry')
+        resetToRootHistory()
+      } else {
+        if (readNavState()?.shilv === 'detail') {
+          window.history.replaceState({ shilv: 'tab', tab: 'list' } satisfies NavState, '')
+        }
+        pushGuard()
       }
-      pushGuard()
       window.scrollTo({ top: 0 })
       return
     }
@@ -231,6 +250,7 @@ export function useAppNavigation() {
 
     if (selectedTrip && tab !== 'list') {
       setSelectedTrip(null)
+      setDetailReturnTab(null)
       if (readNavState()?.shilv === 'detail') {
         window.history.replaceState(
           tab === 'entry' ? { shilv: 'root' } : { shilv: 'tab', tab },
@@ -260,17 +280,40 @@ export function useAppNavigation() {
   function openTrip(tripName: string) {
     setEditingId(null)
     setListComposer(false)
+    setDetailReturnTab(null)
     setSelectedTrip(tripName)
     window.history.pushState({ shilv: 'detail', trip: tripName } satisfies NavState, '')
     window.scrollTo({ top: 0 })
   }
 
-  /** 关闭行程详情。若历史停在 detail，收成足迹 Tab 再压 guard，避免返回键把详情又弹回来。 */
+  /**
+   * 从记账页统计条进入行程详情：切到足迹 Tab 展示详情，并记下 fromTab=entry，
+   * 返回（按钮 / 物理键）时直接回到记账，不落在足迹列表。
+   */
+  function openTripFromEntry(tripName: string) {
+    setEditingId(null)
+    setListComposer(false)
+    setActiveTab('list')
+    setDetailReturnTab('entry')
+    setSelectedTrip(tripName)
+    window.history.pushState(
+      { shilv: 'detail', trip: tripName, fromTab: 'entry' } satisfies NavState,
+      '',
+    )
+    window.scrollTo({ top: 0 })
+  }
+
+  /** 关闭行程详情。从记账跳入则回记账；否则收成足迹 Tab 再压 guard。 */
   function closeTrip() {
+    const returnTo = detailReturnTab
     setEditingId(null)
     setListComposer(false)
     setSelectedTrip(null)
-    if (readNavState()?.shilv === 'detail') {
+    setDetailReturnTab(null)
+    if (returnTo === 'entry') {
+      setActiveTab('entry')
+      resetToRootHistory()
+    } else if (readNavState()?.shilv === 'detail') {
       window.history.replaceState({ shilv: 'tab', tab: 'list' } satisfies NavState, '')
       pushGuard()
     }
@@ -302,6 +345,7 @@ export function useAppNavigation() {
     handleAppBack,
     handleTabChange,
     openTrip,
+    openTripFromEntry,
     closeTrip,
     handleCancelListForm,
   }

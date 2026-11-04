@@ -106,13 +106,6 @@ export default function LedgerMembersModal({
           >
             邀请新成员
           </button>
-          <button
-            type="button"
-            className="min-h-10 w-full text-sm font-light text-[#9ca3af] transition-opacity active:opacity-70"
-            onClick={onClose}
-          >
-            关闭
-          </button>
         </div>
       </div>
     </CenterModal>

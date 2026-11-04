@@ -68,6 +68,7 @@ export default function TripCard({
         type="button"
         className="relative min-h-[140px] w-full overflow-hidden rounded-2xl border border-dashed border-[#d4d4cf]/60 bg-white text-left opacity-70 shadow-[0_4px_16px_rgba(0,0,0,0.03)] transition-opacity duration-300 active:opacity-60 select-none"
         onPointerDown={longPress.onPointerDown}
+        onPointerMove={longPress.onPointerMove}
         onPointerUp={longPress.onPointerUp}
         onPointerLeave={longPress.onPointerLeave}
         onPointerCancel={longPress.onPointerCancel}
@@ -93,6 +94,7 @@ export default function TripCard({
       type="button"
       className="relative block min-h-[140px] w-full overflow-hidden rounded-2xl border border-white/40 bg-transparent p-0 text-left shadow-[0_4px_18px_rgba(0,0,0,0.08)] transition-opacity duration-300 active:opacity-80 select-none"
       onPointerDown={longPress.onPointerDown}
+      onPointerMove={longPress.onPointerMove}
       onPointerUp={longPress.onPointerUp}
       onPointerLeave={longPress.onPointerLeave}
       onPointerCancel={longPress.onPointerCancel}

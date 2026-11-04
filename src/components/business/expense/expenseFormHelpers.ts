@@ -18,7 +18,7 @@ export type FormDraft = Omit<ExpenseDraft, 'amount'> & { amount: string }
  * 否则视觉上会「一高一矮」。
  */
 const underlineField =
-  'box-border flex h-8 w-full min-w-0 items-center border-0 border-b border-gray-200 bg-transparent px-0 py-0 text-sm font-light leading-none text-[#37352f] outline-none transition-colors duration-500 ease-in-out focus:border-b-gray-400 focus:outline-none'
+  'box-border flex h-8 w-full min-w-0 items-center border-0 border-b border-[#e9e9e7]/70 bg-transparent px-0 py-0 text-sm font-light leading-none text-[#37352f] outline-none transition-colors duration-500 ease-in-out focus:border-b-[#d4d4cf] focus:outline-none'
 
 /** scroll-mb-[120px]：键盘弹起时预留底部空间，避免金额/输入框被遮挡。 */
 export const softField = `${underlineField} scroll-mb-[120px] placeholder:text-[#9b9a97]`

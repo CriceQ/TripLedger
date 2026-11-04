@@ -1,8 +1,10 @@
 /**
  * @file 长按手势钩子
  * @description
- * 用于账本卡片进多选等场景。默认「按住达标后在抬起时触发」，避免菜单刚出现就被同一次松手指点中。
- * 模块级 suppressClicksUntil：长按后一段时间内吞掉 click，防误切换账本。
+ * 用于账本卡片进多选、行程封面菜单等场景。
+ * 默认「按住达标后在抬起时触发」，避免菜单刚出现就被同一次松手指点中。
+ * 按住期间若位移超过阈值，取消长按，避免滑动列表误开弹窗。
+ * 模块级 suppressClicksUntil：长按后一段时间内吞掉 click，防误进明细/切换账本。
  */
 import { useCallback, useRef } from 'react'
 import type { MouseEvent, PointerEvent } from 'react'
@@ -11,12 +13,15 @@ import type { MouseEvent, PointerEvent } from 'react'
 const HOLD_MS = 600
 /** 长按触发后抑制 click 的窗口（毫秒），覆盖抬起后的合成 click */
 const CLICK_SUPPRESS_MS = 900
+/** 按住期间位移超过该像素则视为滚动/拖动，取消长按 */
+const MOVE_CANCEL_PX = 10
 
 /** 全局截止时间戳：多实例共享，避免一张卡武装后另一张仍收到 click */
 let suppressClicksUntil = 0
 
 type LongPressHandlers = {
   onPointerDown: (event: PointerEvent) => void
+  onPointerMove: (event: PointerEvent) => void
   onPointerUp: (event: PointerEvent) => void
   onPointerLeave: (event: PointerEvent) => void
   onPointerCancel: (event: PointerEvent) => void
@@ -48,6 +53,9 @@ export function useLongPress(
   const timerRef = useRef<number | null>(null)
   const armedRef = useRef(false)
   const isLongPressed = useRef(false)
+  const startPosRef = useRef<{ x: number; y: number } | null>(null)
+  /** 本轮按住已因位移取消，抬起时不得再触发长按 */
+  const cancelledByMoveRef = useRef(false)
 
   const clearTimer = useCallback(() => {
     if (timerRef.current != null) {
@@ -61,14 +69,24 @@ export function useLongPress(
     suppressClicksUntil = Date.now() + CLICK_SUPPRESS_MS
   }, [])
 
+  const cancelDueToMove = useCallback(() => {
+    cancelledByMoveRef.current = true
+    clearTimer()
+    armedRef.current = false
+  }, [clearTimer])
+
   const onPointerDown = useCallback(
     (event: PointerEvent) => {
       // 只响应主指针（左手指/左键），忽略右键
       if (!enabled || event.button !== 0) return
       armedRef.current = false
       isLongPressed.current = false
+      cancelledByMoveRef.current = false
+      startPosRef.current = { x: event.clientX, y: event.clientY }
       clearTimer()
       timerRef.current = window.setTimeout(() => {
+        // 定时器触发前若已滑动，不再武装
+        if (cancelledByMoveRef.current) return
         armedRef.current = true
         armClickSuppress()
         if (!fireOnRelease) {
@@ -79,9 +97,27 @@ export function useLongPress(
     [armClickSuppress, clearTimer, enabled, fireOnRelease, onLongPress],
   )
 
+  const onPointerMove = useCallback(
+    (event: PointerEvent) => {
+      if (!enabled || !startPosRef.current || cancelledByMoveRef.current) return
+      const dx = Math.abs(event.clientX - startPosRef.current.x)
+      const dy = Math.abs(event.clientY - startPosRef.current.y)
+      if (dx > MOVE_CANCEL_PX || dy > MOVE_CANCEL_PX) {
+        cancelDueToMove()
+      }
+    },
+    [cancelDueToMove, enabled],
+  )
+
   const finish = useCallback(
     (event?: PointerEvent) => {
       clearTimer()
+      startPosRef.current = null
+      if (cancelledByMoveRef.current) {
+        cancelledByMoveRef.current = false
+        armedRef.current = false
+        return
+      }
       if (armedRef.current && fireOnRelease) {
         armedRef.current = false
         armClickSuppress()
@@ -107,8 +143,10 @@ export function useLongPress(
 
   const onPointerLeave = useCallback(
     (event: PointerEvent) => {
-      // 手指滑出卡片：取消「抬起才触发」的已武装长按，避免在卡片外松手误开菜单
+      // 手指滑出卡片：取消计时与「抬起才触发」的已武装长按，避免在卡片外松手误开菜单
       clearTimer()
+      startPosRef.current = null
+      cancelledByMoveRef.current = false
       if (armedRef.current && fireOnRelease) {
         armedRef.current = false
         return
@@ -122,6 +160,8 @@ export function useLongPress(
 
   const onPointerCancel = useCallback(() => {
     clearTimer()
+    startPosRef.current = null
+    cancelledByMoveRef.current = false
     armedRef.current = false
   }, [clearTimer])
 
@@ -136,6 +176,7 @@ export function useLongPress(
 
   return {
     onPointerDown,
+    onPointerMove,
     onPointerUp,
     onPointerLeave,
     onPointerCancel,

@@ -1,16 +1,86 @@
 /**
  * @file 足迹页支出汇总卡
  * @description
- * 按币种汇总；主币种放大显示，其余币种列在下方。
- * 分类条最小宽度 4%：金额极小时仍可见色条，避免「看不见可点」。
+ * 厚卡纸仪表盘：list / pie / bar 循环切换。
+ * 饼图上环下例；折线图按分类金额起伏（非按日）；禁用图表指针交互。
  */
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Area,
+  AreaChart,
+  Cell,
+  LabelList,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import type { Category, Expense } from '@/types'
 import { CATEGORIES, CURRENCIES } from '@/types'
-import {
-  CATEGORY_BAR_COLORS,
-  categoryAccent,
-  LEDGER_CARD,
-} from '@/theme'
+import { categoryAccent, getCategoryColor } from '@/theme'
+
+const LINE_STROKE = '#64b5f6'
+const AREA_GRADIENT_ID = 'summaryCategoryArea'
+
+/**
+ * @description 把马卡龙色略加深，作折线金额标签，仍与分类圆点同色系
+ */
+function deepenMacaron(hex: string): string {
+  const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex.trim())
+  if (!match) return '#4a5568'
+  const deepen = (channel: string) =>
+    Math.max(0, Math.round(Number.parseInt(channel, 16) * 0.72))
+      .toString(16)
+      .padStart(2, '0')
+  return `#${deepen(match[1])}${deepen(match[2])}${deepen(match[3])}`
+}
+
+/**
+ * @description 折线节点：按分类填马卡龙色，白描边
+ */
+function CustomDot(props: {
+  cx?: number
+  cy?: number
+  payload?: { category?: string }
+}) {
+  const { cx, cy, payload } = props
+  if (cx == null || cy == null) return null
+  const fill = getCategoryColor(String(payload?.category ?? ''))
+  return (
+    <circle cx={cx} cy={cy} r={4} fill={fill} stroke="#fff" strokeWidth={2} />
+  )
+}
+
+/**
+ * @description 金额标签：与对应分类圆点同色系（加深）
+ */
+function CustomAmountLabel(props: {
+  x?: string | number
+  y?: string | number
+  value?: string | number
+  payload?: { category?: string }
+}) {
+  const { x, y, value, payload } = props
+  if (x == null || y == null) return null
+  const n = Number(value)
+  if (!Number.isFinite(n)) return null
+  const text = n % 1 === 0 ? String(n) : n.toFixed(2)
+  const fill = deepenMacaron(getCategoryColor(String(payload?.category ?? '')))
+  return (
+    <text
+      x={Number(x)}
+      y={Number(y) - 8}
+      fill={fill}
+      fontSize={10}
+      textAnchor="middle"
+    >
+      {text}
+    </text>
+  )
+}
+
+type ViewMode = 'list' | 'pie' | 'bar'
 
 type CurrencySummary = {
   currency: string
@@ -19,8 +89,13 @@ type CurrencySummary = {
   byCategory: { category: Category; total: number }[]
 }
 
+const VIEW_ORDER: ViewMode[] = ['list', 'pie', 'bar']
+
+const DASHBOARD_CARD =
+  'rounded-2xl border border-[#e5e7eb] bg-[#fdfdfc] shadow-[0_2px_10px_rgba(0,0,0,0.04)]'
+
 /**
- * @description 将账单聚合成「币种 → 分类」；币种顺序：预设 CURRENCIES 优先，其余追加
+ * @description 将账单聚合成「币种 → 分类」
  */
 function summarize(expenses: Expense[]): CurrencySummary[] {
   const totals = new Map<string, Map<Category, number>>()
@@ -45,7 +120,6 @@ function summarize(expenses: Expense[]): CurrencySummary[] {
 
   return ordered.map((currency) => {
     const byCategory = totals.get(currency) ?? new Map<Category, number>()
-    // 按 CATEGORIES 固定顺序输出，色条顺序稳定
     const rows = CATEGORIES.flatMap((category) => {
       const total = byCategory.get(category) ?? 0
       return total === 0 ? [] : [{ category, total }]
@@ -60,6 +134,51 @@ function summarize(expenses: Expense[]): CurrencySummary[] {
   })
 }
 
+function ViewModeIcon({ mode }: { mode: ViewMode }) {
+  const common = 'h-4 w-4'
+  if (mode === 'pie') {
+    return (
+      <svg className={common} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path
+          d="M12 3a9 9 0 1 0 9 9h-9V3z"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M13.5 3.2A9 9 0 0 1 20.8 10.5H13.5V3.2z"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+      </svg>
+    )
+  }
+  if (mode === 'bar') {
+    return (
+      <svg className={common} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path
+          d="M4 16.5 9 10l4 3.5 7-9"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    )
+  }
+  return (
+    <svg className={common} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M5 7h14M5 12h14M5 17h10"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
 type SummaryProps = {
   tripName: string
   expenses: Expense[]
@@ -67,102 +186,246 @@ type SummaryProps = {
   onSelectCategory: (category: string) => void
 }
 
-/**
- * @description 汇总卡片；点分类条可筛选（回传 onSelectCategory）
- * @param props.tripName 保留入参兼容父组件（当前 UI 未展示）
- * @param props.expenses 已按行程过滤的账单
- * @param props.selectedCategory 空=全部
- */
 export default function Summary({
   tripName: _tripName,
   expenses,
   selectedCategory,
   onSelectCategory,
 }: SummaryProps) {
+  const [viewMode, setViewMode] = useState<ViewMode>('list')
+
   const visible = selectedCategory
     ? expenses.filter((expense) => expense.category === selectedCategory)
     : expenses
 
-  if (!selectedCategory && expenses.length === 0) {
-    return <p className="text-sm font-light text-[#9ca3af]">当前筛选没有记录</p>
-  }
-
-  const summaries = summarize(visible)
+  const summaries = useMemo(() => summarize(visible), [visible])
   const primary = summaries[0]
   const totalCount = visible.length
   const amount = primary?.total ?? 0
   const currency = primary?.currency ?? 'CNY'
   const categories = primary?.byCategory ?? []
+  const isAll = !selectedCategory
+
+  // 切到具体分类时图表无意义，强制回到文字列表，并隐藏切换钮
+  useEffect(() => {
+    if (selectedCategory) setViewMode('list')
+  }, [selectedCategory])
+
+  /** 饼图 / 折线图共用：按分类聚合的主币种数据 */
+  const categoryChartData = useMemo(
+    () =>
+      categories.map((row) => ({
+        name: row.category,
+        category: row.category,
+        amount: row.total,
+        value: row.total,
+        fill: getCategoryColor(row.category),
+      })),
+    [categories],
+  )
+
+  if (!selectedCategory && expenses.length === 0) {
+    return <p className="text-sm font-light text-[#9ca3af]">当前筛选没有记录</p>
+  }
+
+  function cycleViewMode() {
+    const index = VIEW_ORDER.indexOf(viewMode)
+    setViewMode(VIEW_ORDER[(index + 1) % VIEW_ORDER.length])
+  }
+
+  const showHero = viewMode === 'list'
 
   return (
-    <section className={`${LEDGER_CARD} p-5`}>
+    <section className={`${DASHBOARD_CARD} px-5 py-4 transition-[min-height] duration-300`}>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[11px] font-light text-[#9ca3af]">
+        <p className="text-[10px] font-light tracking-wide text-[#c4c0ba]">
           {selectedCategory ? selectedCategory : '总支出'}
         </p>
-        <p className="text-[11px] font-light text-[#9ca3af]">共 {totalCount} 笔</p>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-[#f3f4f6] px-2 py-0.5 text-[10px] font-light text-[#9ca3af]">
+            共 {totalCount} 笔
+          </span>
+          {isAll ? (
+            <button
+              type="button"
+              aria-label={`切换视图，当前 ${viewMode}`}
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#7a8a9e] transition-opacity active:opacity-50"
+              onClick={cycleViewMode}
+            >
+              <ViewModeIcon mode={viewMode} />
+            </button>
+          ) : null}
+        </div>
       </div>
 
-      <div className="mt-3 flex items-baseline gap-1.5">
-        <p className="text-4xl font-semibold tracking-tight tabular-nums text-[#111827]">
-          {amount.toFixed(2)}
-        </p>
-        <p className="text-xs font-medium text-[#6b7280]">{currency}</p>
-      </div>
-
-      {summaries.length > 1 ? (
-        <div className="mt-2 space-y-0.5">
-          {summaries.slice(1).map((summary) => (
-            <p key={summary.currency} className="text-xs font-medium text-[#6b7280]">
-              {summary.currency} {summary.total.toFixed(2)} · {summary.count} 笔
-            </p>
-          ))}
+      {viewMode === 'pie' ? (
+        <div className="mt-2 flex items-baseline gap-1.5">
+          <p className="text-[22px] font-medium leading-none tabular-nums tracking-tight text-[#1e293b]">
+            {amount.toFixed(0)}
+          </p>
+          <p className="text-[11px] font-light leading-none text-[#c4c0ba]">{currency}</p>
         </div>
       ) : null}
 
-      {!selectedCategory && categories.length > 0 ? (
-        <div className="mt-4 space-y-3 border-t border-[#e9e9e7] pt-4">
-          {categories.length === 1 ? (
-            <div>
-              <p className="text-[11px] font-light text-[#b0b0ab]">
-                {categories[0].category} · 100%
-              </p>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#f0efeb]">
-                <div
-                  className="h-full w-full rounded-full opacity-45"
-                  style={{
-                    backgroundColor: CATEGORY_BAR_COLORS[categories[0].category],
-                  }}
-                />
+      {showHero ? (
+        <>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <p className="text-4xl font-medium tracking-tight tabular-nums text-[#1e293b]">
+              {amount.toFixed(2)}
+            </p>
+            <p className="text-[11px] font-light text-[#9ca3af]">{currency}</p>
+          </div>
+
+          {summaries.length > 1 ? (
+            <div className="mt-1.5 space-y-0.5">
+              {summaries.slice(1).map((summary) => (
+                <p
+                  key={summary.currency}
+                  className="text-[10px] font-light tabular-nums text-[#b0b8c4]"
+                >
+                  {summary.currency} {summary.total.toFixed(2)} · {summary.count} 笔
+                </p>
+              ))}
+            </div>
+          ) : null}
+
+          {isAll && categories.length > 0 ? (
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+              {categories.map((row) => (
+                <span
+                  key={row.category}
+                  className="inline-flex max-w-[calc(50%-0.5rem)] min-w-0 items-center gap-1.5"
+                >
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: getCategoryColor(row.category) }}
+                  />
+                  <span className="truncate text-[11px] font-light text-[#9b9a97]">
+                    {row.category}
+                  </span>
+                  <span className="shrink-0 text-[11px] font-medium tabular-nums text-[#64748b]">
+                    {row.total.toFixed(2)}
+                  </span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+
+          {!isAll ? (
+            <p className="mt-2 text-[11px] font-light text-[#c4c0ba]">
+              该分类共计 {totalCount} 笔账单
+            </p>
+          ) : null}
+        </>
+      ) : null}
+
+      {viewMode === 'pie' ? (
+        <div className="mt-3 flex w-full flex-col items-center justify-center">
+          {categoryChartData.length === 0 ? (
+            <p className="flex h-[140px] items-center justify-center text-sm font-light text-[#c4c0ba]">
+              暂无分类数据
+            </p>
+          ) : (
+            <div className="flex w-full flex-col items-center gap-5">
+              {/* 苹果风圆环：间隙 + 圆角端头 */}
+              <div className="pointer-events-none relative h-[160px] w-full max-w-[180px] select-none [-webkit-tap-highlight-color:transparent] [&_svg]:outline-none">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+                    <Pie
+                      data={categoryChartData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={70}
+                      paddingAngle={6}
+                      cornerRadius={8}
+                      stroke="none"
+                      activeShape={false}
+                      isAnimationActive={false}
+                    >
+                      {categoryChartData.map((entry) => (
+                        <Cell
+                          key={entry.category}
+                          fill={entry.fill}
+                          stroke="none"
+                          style={{ outline: 'none' }}
+                        />
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 px-1">
+                {categoryChartData.map((row) => (
+                  <button
+                    key={row.category}
+                    type="button"
+                    className="inline-flex items-center gap-1.5 text-xs text-[#4a5568] transition-opacity active:opacity-70"
+                    onClick={() => {
+                      if (isAll) onSelectCategory(row.category)
+                    }}
+                  >
+                    <span
+                      className="h-1.5 w-1.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: row.fill }}
+                    />
+                    <span className="font-light">{row.category}</span>
+                    <span className="font-medium tabular-nums">
+                      {row.value.toFixed(2)}
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
+          )}
+        </div>
+      ) : null}
+
+      {viewMode === 'bar' ? (
+        <div className="pointer-events-none mt-2 h-[180px] w-full select-none [-webkit-tap-highlight-color:transparent] [&_svg]:outline-none">
+          {categoryChartData.length === 0 ? (
+            <p className="flex h-full items-center justify-center text-sm font-light text-[#c4c0ba]">
+              暂无分类数据
+            </p>
           ) : (
-            categories.map((row) => {
-              // 下限 4%：极小占比仍可见可点
-              const ratio = amount > 0 ? Math.max((row.total / amount) * 100, 4) : 0
-              const color = CATEGORY_BAR_COLORS[row.category]
-              return (
-                <button
-                  key={row.category}
-                  type="button"
-                  className="block w-full text-left"
-                  onClick={() => onSelectCategory(row.category)}
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart
+                data={categoryChartData}
+                margin={{ top: 20, right: 12, left: 12, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id={AREA_GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={LINE_STROKE} stopOpacity={0.3} />
+                    <stop offset="100%" stopColor={LINE_STROKE} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <XAxis
+                  dataKey="category"
+                  tick={{ fill: '#9ca3af', fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                  interval={0}
+                  dy={2}
+                />
+                <YAxis hide />
+                <Area
+                  type="monotone"
+                  dataKey="amount"
+                  name="分类支出"
+                  stroke={LINE_STROKE}
+                  strokeWidth={2.5}
+                  fill={`url(#${AREA_GRADIENT_ID})`}
+                  dot={<CustomDot />}
+                  activeDot={false}
+                  isAnimationActive={false}
                 >
-                  <div className="mb-1.5 flex items-center justify-between gap-3">
-                    <span className="text-[11px] font-light text-[#b0b0ab]">{row.category}</span>
-                    <span className="text-[11px] font-medium tabular-nums text-[#9b9a97]">
-                      {row.total.toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#f0efeb]">
-                    <div
-                      className="h-full rounded-full opacity-45 transition-[width] duration-300"
-                      style={{ width: `${ratio}%`, backgroundColor: color }}
-                    />
-                  </div>
-                </button>
-              )
-            })
+                  <LabelList dataKey="amount" content={<CustomAmountLabel />} />
+                </Area>
+              </AreaChart>
+            </ResponsiveContainer>
           )}
         </div>
       ) : null}
@@ -170,9 +433,6 @@ export default function Summary({
   )
 }
 
-/**
- * @description 列表点颜色：复用 theme.categoryAccent
- */
 export function categoryDotColor(category: string): string {
   return categoryAccent(category)
 }

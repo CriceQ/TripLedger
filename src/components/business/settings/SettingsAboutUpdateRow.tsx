@@ -11,9 +11,6 @@ type SettingsAboutUpdateRowProps = {
   checkForUpdate: () => Promise<void>
 }
 
-/**
- * @description 检查更新旁的细线旋转指示。aria-hidden，避免读屏把装饰图标念出来。
- */
 function UpdateSpinner({ className = 'h-4 w-4' }: { className?: string }) {
   return (
     <svg
@@ -29,7 +26,27 @@ function UpdateSpinner({ className = 'h-4 w-4' }: { className?: string }) {
   )
 }
 
-/** 行尾箭头，仅装饰。 */
+/** Lucide RefreshCw 线描 */
+function RefreshCwIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-5 w-5 shrink-0 text-[#7a8a9e]"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+      <path d="M21 3v5h-5" />
+      <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+      <path d="M8 16H3v5" />
+    </svg>
+  )
+}
+
 function ChevronIcon() {
   return (
     <svg
@@ -57,13 +74,14 @@ export default function SettingsAboutUpdateRow({
   return (
     <button
       type="button"
-      className="flex min-h-11 w-full items-center justify-between gap-3 text-left disabled:opacity-60"
+      className="flex w-full items-center gap-3 py-4 text-left disabled:opacity-60"
       disabled={updateBusy}
       onClick={() => {
         void checkForUpdate()
       }}
     >
-      <span className="text-sm font-light text-[#4a5568]">检查更新</span>
+      <RefreshCwIcon />
+      <span className="min-w-0 flex-1 text-sm font-light text-[#4a5568]">检查更新</span>
       <span className="flex items-center gap-1 text-xs font-light text-[#9ca3af]">
         {updateState === 'checking' ? (
           <>

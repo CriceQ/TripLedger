@@ -19,6 +19,8 @@ type TimePickerProps = {
   onChange: (value: string) => void
   /** 历史预留。当前弹层由 CenterModal 居中，组件不读取此字段。 */
   align?: 'start' | 'end'
+  /** line=下划线触发条；block=卡片内嵌、左图标无底线 */
+  variant?: 'line' | 'block'
 }
 
 // 24 小时、60 分钟各一项，标签即补零后的值，滚轮不用再格式化
@@ -54,13 +56,18 @@ function parseTime(value: string) {
  * @param props.onChange 确定写回 HH:mm，清除写回空串
  * @returns 下划线触发条，以及居中的时分滚轮弹层
  */
-export default function TimePicker({ value, onChange }: TimePickerProps) {
+export default function TimePicker({
+  value,
+  onChange,
+  variant = 'line',
+}: TimePickerProps) {
   const parsed = parseTime(value)
   const [open, setOpen] = useState(false)
   // 非法时间不沿用脏值，滚轮从 00:00 起
   const [hour, setHour] = useState(parsed?.hour ?? '00')
   const [minute, setMinute] = useState(parsed?.minute ?? '00')
   const panelId = useId()
+  const isBlock = variant === 'block'
 
   function openPanel() {
     const next = parseTime(value)
@@ -71,30 +78,51 @@ export default function TimePicker({ value, onChange }: TimePickerProps) {
   }
 
   return (
-    <div className="relative block">
+    <div className="relative block w-full min-w-0">
       <button
         type="button"
-        className={`flex h-8 w-full min-w-0 items-center border-b bg-transparent px-0 py-1 pr-6 text-left text-sm font-light transition-colors duration-500 ease-in-out focus:outline-none ${
-          open ? 'border-gray-400' : 'border-gray-200 focus:border-b-gray-400'
-        } ${parsed ? 'text-[#37352f]' : 'text-[#9b9a97]'}`}
+        className={
+          isBlock
+            ? `flex min-h-11 w-full min-w-0 items-center gap-1.5 bg-transparent px-3 py-2.5 text-left text-sm font-light focus:outline-none active:opacity-70 ${
+                parsed ? 'text-[#37352f]' : 'text-[#9b9a97]'
+              }`
+            : `flex h-8 w-full min-w-0 items-center border-b bg-transparent px-0 py-1 pr-6 text-left text-sm font-light transition-colors duration-500 ease-in-out focus:outline-none ${
+                open ? 'border-gray-400' : 'border-gray-200 focus:border-b-gray-400'
+              } ${parsed ? 'text-[#37352f]' : 'text-[#9b9a97]'}`
+        }
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => (open ? setOpen(false) : openPanel())}
       >
-        <span className="truncate">{parsed ? value : '选择时间'}</span>
+        {isBlock ? (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="h-3.5 w-3.5 shrink-0 text-[#94a3b8]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.5}
+          >
+            <circle cx="12" cy="12" r="7" />
+            <path d="M12 8.5V12l2.5 1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ) : null}
+        <span className="min-w-0 truncate">{parsed ? value : '选择时间'}</span>
       </button>
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9ca3af]"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.5}
-      >
-        <circle cx="12" cy="12" r="7" />
-        <path d="M12 8.5V12l2.5 1.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      {isBlock ? null : (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9ca3af]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.5}
+        >
+          <circle cx="12" cy="12" r="7" />
+          <path d="M12 8.5V12l2.5 1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
       <CenterModal
         open={open}
         title="选择时间"

@@ -17,11 +17,28 @@ body,
 :root {
   --sat: 0px;
   --sab: 0px;
+  /* 底栏 h-16 + 底部安全区：全站主内容 pb / 吸底控件统一用这个，禁止再写 7rem */
+  --bottom-nav-offset: calc(4rem + max(env(safe-area-inset-bottom), var(--sab, 0px)));
 }
 
 body {
   color: #37352f;
   @apply font-sans font-light;
+  /* 保留选字；仅压低 iOS 呼出。Android 系统菜单由 MainActivity 关掉 */
+  -webkit-touch-callout: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* 选区高亮：深灰蓝半透明 */
+::selection {
+  background-color: rgba(74, 85, 104, 0.3);
+  color: inherit;
+}
+
+::-moz-selection {
+  background-color: rgba(74, 85, 104, 0.3);
+  color: inherit;
 }
 
 /*
@@ -202,6 +219,22 @@ html.barcode-scanner-active #root {
 .ledger-ptr .ptr__children {
   height: 100%;
   min-height: 0;
+}
+
+.ledger-ptr .ptr__children {
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 下拉指示层浮在列表上方，避免被卡片盖住或裁成看不见 */
+.ledger-ptr .ptr__pull-down {
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 3rem;
+  padding-bottom: 0.25rem;
 }
 
 .ledger-ptr .ptr__loader {

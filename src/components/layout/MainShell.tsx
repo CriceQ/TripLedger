@@ -1,4 +1,5 @@
-import type { RefObject } from 'react'
+import { useEffect, useState, type ReactNode, type RefObject } from 'react'
+import PullToRefresh from 'react-simple-pull-to-refresh'
 import type { ExpenseDraft } from '@/api/expenses'
 import type { SpaceInfo } from '@/api/spaces'
 import BottomNav from '@/components/layout/BottomNav'
@@ -11,10 +12,43 @@ import type { TripOverview } from '@/utils/tripOverview'
 import type { Expense } from '@/types'
 import { EntryHeader } from '@/components/layout/EntryHeader'
 import { FootprintHeader } from '@/components/layout/FootprintHeader'
+import {
+  PullRefreshHint,
+  PullRefreshRefreshing,
+} from '@/components/layout/PullRefreshIndicator'
 import { TripDetail } from '@/pages/TripDetail'
 import { VerifyBanner } from '@/components/layout/VerifyBanner'
+import BackButton from '@/components/ui/BackButton'
 
 type TripChoice = { name: string; dates: string[] }
+
+/**
+ * @description 二级表单页挂载后短时锁定指针，吞掉来自上一页的幽灵点击
+ */
+function FormPageInteractionGate({
+  lockKey,
+  children,
+}: {
+  lockKey: string
+  children: ReactNode
+}) {
+  const [isReady, setIsReady] = useState(false)
+
+  useEffect(() => {
+    setIsReady(false)
+    const timer = window.setTimeout(() => setIsReady(true), 300)
+    return () => window.clearTimeout(timer)
+  }, [lockKey])
+
+  return (
+    <div
+      className={isReady ? undefined : 'pointer-events-none'}
+      aria-busy={!isReady}
+    >
+      {children}
+    </div>
+  )
+}
 
 type MainShellProps = {
   spaces: SpaceInfo[]
@@ -41,7 +75,7 @@ type MainShellProps = {
   onLogout: () => void
   onSelectTrip: (name: string) => void
   onCreateTrip: (name: string) => void
-  onAddExpense: (draft: ExpenseDraft) => void
+  onAddExpense: (draft: ExpenseDraft) => void | boolean | Promise<void | boolean>
   onCancelListForm: () => void
   onUpdateExpense: (draft: ExpenseDraft) => void
   onListAddExpense: (draft: ExpenseDraft) => void
@@ -53,9 +87,12 @@ type MainShellProps = {
   onExportAll: () => void
   onImportFile: (file: File) => void
   onOpenTrip: (tripName: string) => void
+  /** 记账页统计条：切到足迹并打开该行程详情。 */
+  onNavigateToTripDetail: (tripName: string) => void
   onTabChange: (tab: TabId) => void
   onRenameTrip: (oldName: string, newName: string) => Promise<void>
   onDeleteTrip: (name: string) => Promise<void>
+  onRefreshTrips: () => Promise<void>
 }
 
 /**
@@ -77,7 +114,7 @@ export function MainShell({
   tripChoices,
   currentTrip,
   entryTripOverview,
-  editing,
+  editing: editingExpense,
   editingId,
   listComposer,
   selectedTrip,
@@ -98,36 +135,46 @@ export function MainShell({
   onExportAll,
   onImportFile,
   onOpenTrip,
+  onNavigateToTripDetail,
   onTabChange,
   onRenameTrip,
   onDeleteTrip,
+  onRefreshTrips,
 }: MainShellProps) {
+  // 足迹封面列表：顶栏固定 + 列表区下拉刷新，外层禁用整页滚动，避免与 PTR 抢手势
+  const isFootprintOverview =
+    activeTab === 'list' && !selectedTrip && !editingExpense && !listComposer
+
   return (
-    <div className="mx-auto flex h-[100dvh] max-w-lg flex-col overflow-hidden bg-[#f5f5f4] text-[#37352f]">
-      {/* 4rem 约等于底栏高度，记一笔页用它留白；7rem 给其它页多留一截，避免最后一条被底栏挡住。键盘打开时底栏隐藏，改为很小的 pb。 */}
+    <div className="paper-ledger mx-auto flex h-[100dvh] max-w-lg flex-col overflow-hidden text-[#37352f]">
+      {/*
+        全站底距统一为 --bottom-nav-offset（= 底栏 h-16 + 安全区）。
+        旧版非记账页用 7rem，会在足迹/账本末尾多出一大段空洞。
+        键盘打开时底栏隐藏，改为很小的 pb。
+      */}
       <div
         className={`min-h-0 flex-1 overflow-x-hidden ${
-          activeTab === 'entry' || activeTab === 'ledger'
+          activeTab === 'entry' || activeTab === 'ledger' || isFootprintOverview
             ? 'flex flex-col overflow-hidden'
             : 'overflow-y-auto overscroll-y-contain'
         } ${
           showTripDetail || activeTab === 'ledger' || activeTab === 'settings'
             ? 'px-0'
-            : 'px-6'
+            : activeTab === 'entry'
+              ? 'px-5'
+              : 'px-6'
         } ${
-          activeTab === 'entry'
-            ? isKeyboardOpen
+          isKeyboardOpen
+            ? activeTab === 'entry'
               ? 'pb-2'
-              : 'pb-[calc(4rem+max(env(safe-area-inset-bottom),var(--sab,0px)))]'
-            : isKeyboardOpen
-              ? 'pb-6'
-              : 'pb-[calc(7rem+max(env(safe-area-inset-bottom),var(--sab,0px)))]'
+              : 'pb-6'
+            : 'pb-[var(--bottom-nav-offset)]'
         }`}
       >
         <div
           key={activeTab}
           className={`page-enter min-h-0 ${
-            activeTab === 'entry' || activeTab === 'ledger'
+            activeTab === 'entry' || activeTab === 'ledger' || isFootprintOverview
               ? 'flex h-full min-h-0 flex-1 flex-col'
               : ''
           }`}
@@ -172,7 +219,7 @@ export function MainShell({
                   // 1.75rem：记一笔页没有 sticky 顶栏时，自己补上状态栏兜底
                   style={{ paddingTop: 'var(--sat, 1.75rem)' }}
                 >
-                  <div className="shrink-0 space-y-2">
+                  <div className="shrink-0 space-y-1.5">
                     <EntryHeader
                       trips={tripChoices.map((trip) => trip.name)}
                       currentTrip={currentTrip}
@@ -185,9 +232,11 @@ export function MainShell({
                   <ExpenseForm
                     key="entry-new"
                     fillHeight
+                    isKeyboardOpen={isKeyboardOpen}
                     trips={tripChoices}
                     currentTrip={currentTrip}
                     tripOverview={entryTripOverview}
+                    onNavigateToTripDetail={onNavigateToTripDetail}
                     onSubmit={onAddExpense}
                   />
                 </div>
@@ -196,40 +245,40 @@ export function MainShell({
                 <div
                   key={editingId ?? (listComposer ? 'compose' : selectedTrip ?? 'overview')}
                   className={
-                    selectedTrip && !editing && !listComposer
+                    selectedTrip && !editingExpense && !listComposer
                       ? 'trip-view flex min-h-full flex-col'
-                      : 'trip-view space-y-6'
+                      : isFootprintOverview
+                        ? 'trip-view flex min-h-0 flex-1 flex-col'
+                        : 'trip-view space-y-6'
                   }
                 >
-                  {editing || listComposer ? (
-                    <div
-                      className="space-y-6"
-                      // 1.75rem：足迹编辑/记一笔同样补状态栏，避免标题钻进刘海
-                      style={{ paddingTop: 'var(--sat, 1.75rem)' }}
+                  {editingExpense || listComposer ? (
+                    <FormPageInteractionGate
+                      lockKey={editingId ?? `compose-${selectedTrip ?? 'new'}`}
                     >
-                      <div className="flex items-center justify-between gap-3">
-                        <button
-                          type="button"
-                          className="min-h-9 text-sm font-light text-[#787774]"
-                          onClick={onCancelListForm}
-                        >
-                          &lt; 返回
-                        </button>
-                        <h2 className="text-base font-light text-[#4a5568]">
-                          {editing ? '编辑账单' : '记一笔'}
-                        </h2>
-                        <span className="w-10" aria-hidden="true" />
+                      <div
+                        className="space-y-6"
+                        // 1.75rem：足迹编辑/记一笔同样补状态栏，避免标题钻进刘海
+                        style={{ paddingTop: 'var(--sat, 1.75rem)' }}
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <BackButton onClick={onCancelListForm} />
+                          <h2 className="text-base font-light text-[#4a5568]">
+                            {editingExpense ? '编辑账单' : '记一笔'}
+                          </h2>
+                          <span className="w-11 shrink-0" aria-hidden="true" />
+                        </div>
+                        <div ref={formRef}>
+                          <ExpenseForm
+                            key={editingId ?? `compose-${selectedTrip ?? 'new'}`}
+                            initial={editingExpense}
+                            trips={tripChoices}
+                            currentTrip={selectedTrip ?? currentTrip}
+                            onSubmit={editingId ? onUpdateExpense : onListAddExpense}
+                          />
+                        </div>
                       </div>
-                      <div ref={formRef}>
-                        <ExpenseForm
-                          key={editingId ?? `compose-${selectedTrip ?? 'new'}`}
-                          initial={editing}
-                          trips={tripChoices}
-                          currentTrip={selectedTrip ?? currentTrip}
-                          onSubmit={editingId ? onUpdateExpense : onListAddExpense}
-                        />
-                      </div>
-                    </div>
+                    </FormPageInteractionGate>
                   ) : selectedTrip ? (
                     <TripDetail
                       tripName={selectedTrip}
@@ -242,26 +291,41 @@ export function MainShell({
                     />
                   ) : (
                     <>
-                      <FootprintHeader
-                        // 当前 id 在列表里找不到、或名字是空白时显示「未命名账本」，避免页头空白。
-                        spaceLabel={
-                          String(
-                            spaces.find((item) => item.id === currentSpaceId)?.name ?? '',
-                          ).trim() || '未命名账本'
-                        }
-                        memberCount={spaceMemberCount}
-                        onExport={onExportAll}
-                        onImportFile={onImportFile}
-                      />
-                      <VerifyBanner />
-                      <TripCovers
-                        trips={tripChoices}
-                        expenses={expenses}
-                        onSelect={onOpenTrip}
-                        onGoEntry={() => onTabChange('entry')}
-                        onRenameTrip={onRenameTrip}
-                        onDeleteTrip={onDeleteTrip}
-                      />
+                      <div className="shrink-0">
+                        <FootprintHeader
+                          // 当前 id 在列表里找不到、或名字是空白时显示「未命名账本」，避免页头空白。
+                          spaceLabel={
+                            String(
+                              spaces.find((item) => item.id === currentSpaceId)?.name ?? '',
+                            ).trim() || '未命名账本'
+                          }
+                          memberCount={spaceMemberCount}
+                          onExport={onExportAll}
+                          onImportFile={onImportFile}
+                        />
+                        <VerifyBanner />
+                      </div>
+                      <PullToRefresh
+                        onRefresh={onRefreshTrips}
+                        pullingContent={<PullRefreshHint />}
+                        refreshingContent={<PullRefreshRefreshing />}
+                        pullDownThreshold={68}
+                        maxPullDownDistance={96}
+                        resistance={1.4}
+                        backgroundColor="transparent"
+                        className="ledger-ptr min-h-0 flex-1"
+                      >
+                        <div className="pb-2">
+                          <TripCovers
+                            trips={tripChoices}
+                            expenses={expenses}
+                            onSelect={onOpenTrip}
+                            onGoEntry={() => onTabChange('entry')}
+                            onRenameTrip={onRenameTrip}
+                            onDeleteTrip={onDeleteTrip}
+                          />
+                        </div>
+                      </PullToRefresh>
                     </>
                   )}
                 </div>

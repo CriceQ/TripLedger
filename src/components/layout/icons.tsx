@@ -1,19 +1,3 @@
-export function BackChevronIcon() {
-  // 描边 1.75：返回键比工具图标的 1.5 略粗，小尺寸上更清楚。
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="h-5 w-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-    >
-      <path d="M15 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
 export function SettleIcon() {
   return (
     <svg

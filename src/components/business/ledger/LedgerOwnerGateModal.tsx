@@ -28,7 +28,7 @@ export default function LedgerOwnerGateModal({
       }}
       showFooter={false}
     >
-      <div className="space-y-4 px-5 pb-5 pt-1">
+      <div className="space-y-3 px-5 pb-4 pt-1">
         <p className="text-center text-xs font-light leading-relaxed text-[#9ca3af]">
           你是群主，无法直接退出。请先转让群主或解散账本。
         </p>
@@ -47,13 +47,6 @@ export default function LedgerOwnerGateModal({
           onClick={onDissolve}
         >
           去解散
-        </button>
-        <button
-          type="button"
-          className="min-h-10 w-full text-sm font-light text-[#9ca3af]"
-          onClick={onClose}
-        >
-          取消
         </button>
       </div>
     </CenterModal>

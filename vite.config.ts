@@ -31,5 +31,9 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version || '0.0.0'),
   },
+  // recharts 以 ESM named import 拉取 react-is；未预构建时 Vite 会直出 CJS index.js，浏览器报 isFragment 缺失并卡死闪屏
+  optimizeDeps: {
+    include: ['react-is', 'recharts'],
+  },
   plugins: [react(), tailwindcss()],
 })

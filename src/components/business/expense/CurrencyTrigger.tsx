@@ -46,7 +46,7 @@ export default function CurrencyTrigger({
       {/* z-20：币种菜单要盖住下方明细卡片（z-10），否则一点击就被挡住 */}
       <button
         type="button"
-        className="text-base font-medium tracking-wide text-[#787774] transition-opacity active:opacity-70"
+        className="text-xl font-medium tracking-wide text-[#1e293b] transition-opacity active:opacity-70"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}

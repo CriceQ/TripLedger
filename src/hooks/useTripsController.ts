@@ -1,13 +1,25 @@
 import {
+  useCallback,
   useMemo,
   useState,
   type Dispatch,
   type SetStateAction,
 } from 'react'
-import { deleteTripWithExpenses, ensureTrip, renameTrip } from '@/api/trips'
+import { fetchExpenses } from '@/api/expenses'
+import {
+  mergeExpensesWithPending,
+} from '@/api/pendingExpenses'
+import { withTimeout } from '@/api/pocketbase'
+import {
+  deleteTripWithExpenses,
+  ensureTrip,
+  fetchTripNames,
+  renameTrip,
+} from '@/api/trips'
 import { showToast } from '@/components/ui/Toast'
 import { loadCurrentTrip, saveCurrentTrip } from '@/storage'
 import type { Expense } from '@/types'
+import { sortExpenses } from '@/utils/tripOverview'
 import type { NavState } from '@/hooks/useAppNavigation'
 
 type UseTripsControllerArgs = {
@@ -147,6 +159,37 @@ export function useTripsController({
     }
   }
 
+  /**
+   * 足迹下拉刷新：并行重拉行程名与账单，合并 pending 后一次性写回。
+   * 成功轻提示「数据已更新」；失败保留旧列表并提示，避免「滑了没反应」。
+   */
+  const refreshTrips = useCallback(async () => {
+    if (!currentSpaceId) {
+      showToast('请先选择账本')
+      return
+    }
+    const spaceId = currentSpaceId
+    const startedAt = Date.now()
+    try {
+      const [names, list] = await Promise.all([
+        withTimeout(fetchTripNames(spaceId), 15000, '行程同步超时'),
+        withTimeout(fetchExpenses(spaceId), 15000, '账单同步超时'),
+      ])
+      setExpenses(sortExpenses(mergeExpensesWithPending(list, spaceId)))
+      const fromExpenses = list
+        .map((expense) => expense.tripName.trim())
+        .filter(Boolean)
+      setSavedTrips([...new Set([...names, ...fromExpenses])])
+      // 350ms：极速刷新也给一句提示，避免用户以为没生效
+      if (Date.now() - startedAt < 350) {
+        await new Promise((resolve) => window.setTimeout(resolve, 350 - (Date.now() - startedAt)))
+      }
+      showToast('数据已更新')
+    } catch {
+      showToast('刷新失败，请检查网络')
+    }
+  }, [currentSpaceId, setExpenses])
+
   return {
     currentTrip,
     setCurrentTrip,
@@ -158,5 +201,6 @@ export function useTripsController({
     handleCreateTrip,
     handleRenameTrip,
     handleDeleteTrip,
+    refreshTrips,
   }
 }

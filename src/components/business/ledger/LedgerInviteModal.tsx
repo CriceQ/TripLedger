@@ -61,13 +61,6 @@ export default function LedgerInviteModal({
           <button
             type="button"
             className="min-h-11 flex-1 text-sm font-light text-[#787774]"
-            onClick={onClose}
-          >
-            关闭
-          </button>
-          <button
-            type="button"
-            className="min-h-11 flex-1 text-sm font-light text-[#787774]"
             disabled={!canRefresh || inviteLoading}
             onClick={onRefresh}
           >

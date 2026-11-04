@@ -1,12 +1,14 @@
 /**
  * @file 配置 PocketBase 服务器地址
  * @description
- * 原生首次启动可 required；点遮罩/失焦会尝试保存（减少「填完不知点哪」）。
- * 扫码按钮 mousedown 时设 skipBlurSaveRef，防止 input blur 抢先 save 旧值。
+ * 保存前先规范化对比：未改动只关弹窗，绝不清 Token；
+ * 真实变更需二次确认后才写入并触发 onSaved（登出）。
+ * 遮罩 / 返回键只关闭，不保存。
  */
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState } from 'react'
 import {
+  canonicalizeServerUrl,
   getCurrentPocketBaseUrl,
   getStoredPocketBaseUrl,
   isBlockedDeveloperPocketBaseUrl,
@@ -23,7 +25,7 @@ type ServerConfigModalProps = {
   onClose: () => void
   /** 强制配置闸：未存合法地址前不应轻易关掉（由父级配合） */
   required?: boolean
-  /** URL 写入并重建客户端后回调（如强制登出） */
+  /** 真实换服并写入后回调（如强制登出） */
   onSaved?: (url: string) => void
 }
 
@@ -49,9 +51,18 @@ function ScanLineIcon({ className }: { className?: string }) {
 }
 
 /**
+ * @description 当前生效地址（对比基准）
+ */
+function resolveCurrentServerUrl(required: boolean): string {
+  if (required) {
+    const stored = getStoredPocketBaseUrl()
+    if (stored && !isBlockedDeveloperPocketBaseUrl(stored)) return stored
+  }
+  return getCurrentPocketBaseUrl()
+}
+
+/**
  * @description 服务器地址配置弹窗（手动输入 / 原生扫码）
- * @param props.required 首次强制配置时预填策略不同（屏蔽开发机地址）
- * @param props.onSaved 保存成功后的副作用钩子
  */
 export default function ServerConfigModal({
   open,
@@ -62,37 +73,69 @@ export default function ServerConfigModal({
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [scanning, setScanning] = useState(false)
-  const skipBlurSaveRef = useRef(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const pendingUrlRef = useRef('')
   const canScan = Capacitor.isNativePlatform()
 
   // 每次打开重置输入：强制模式不预填被屏蔽的开发地址
   useEffect(() => {
     if (!open) {
       setScanning(false)
+      setConfirmOpen(false)
+      pendingUrlRef.current = ''
       return
     }
-    if (required) {
-      const stored = getStoredPocketBaseUrl()
-      setValue(
-        stored && !isBlockedDeveloperPocketBaseUrl(stored) ? stored : '',
-      )
-    } else {
-      setValue(getCurrentPocketBaseUrl())
-    }
+    setValue(resolveCurrentServerUrl(required))
   }, [open, required])
+
+  function dismissOnly() {
+    if (busy || scanning || confirmOpen) return
+    onClose()
+  }
 
   function applySaved(next: string) {
     showToast('服务器地址已更新，请重新登录')
     onSaved?.(next)
+    setConfirmOpen(false)
     onClose()
   }
 
+  /**
+   * @description 校验 + 规范化对比；同址只关窗，异址弹出二次确认
+   */
   function handleSave() {
-    if (busy || scanning) return
+    if (busy || scanning || confirmOpen) return
+    const trimmed = value.trim()
+    if (!/^https?:\/\//i.test(trimmed)) {
+      showToast('请使用 http:// 或 https:// 开头的地址')
+      return
+    }
+
+    let nextCanonical: string
+    let currentCanonical: string
+    try {
+      nextCanonical = canonicalizeServerUrl(trimmed)
+      currentCanonical = canonicalizeServerUrl(resolveCurrentServerUrl(required))
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '服务器地址格式不正确')
+      return
+    }
+
+    if (nextCanonical === currentCanonical) {
+      showToast('服务器地址未改变')
+      onClose()
+      return
+    }
+
+    pendingUrlRef.current = trimmed
+    setConfirmOpen(true)
+  }
+
+  function handleConfirmChange() {
+    if (busy) return
     setBusy(true)
     try {
-      const next = updatePocketBaseUrl(value)
-      // 仍落在「未配置」判定：说明写入未满足强制门闸
+      const next = updatePocketBaseUrl(pendingUrlRef.current || value)
       if (needsForcedServerConfig()) {
         throw new Error('请配置您自己的 PocketBase 服务器地址')
       }
@@ -109,11 +152,17 @@ export default function ServerConfigModal({
     try {
       const parsed = parseServerConfigQrPayload(raw)
       setValue(parsed)
-      const next = updatePocketBaseUrl(parsed)
-      if (needsForcedServerConfig()) {
-        throw new Error('请配置您自己的 PocketBase 服务器地址')
+
+      const nextCanonical = canonicalizeServerUrl(parsed)
+      const currentCanonical = canonicalizeServerUrl(resolveCurrentServerUrl(required))
+      if (nextCanonical === currentCanonical) {
+        showToast('服务器地址未改变')
+        onClose()
+        return
       }
-      applySaved(next)
+
+      pendingUrlRef.current = parsed
+      setConfirmOpen(true)
     } catch (error) {
       showToast(error instanceof Error ? error.message : '扫码失败')
     }
@@ -125,17 +174,13 @@ export default function ServerConfigModal({
     <>
       {!scanning ? (
         <CenterModal
-          open={open}
+          open={open && !confirmOpen}
           title="配置服务器地址"
-          onClose={() => {
-            if (busy || scanning) return
-            // 点遮罩也尝试保存，减少漏点「完成」
-            handleSave()
-          }}
+          onClose={dismissOnly}
           showFooter={false}
-          dismissible
+          dismissible={!required}
         >
-          <div className="space-y-5 px-5 pb-6 pt-1">
+          <div className="space-y-5 px-5 pb-5 pt-1">
             <p className="text-center text-[12px] font-light tracking-wide text-[#9ca3af]">
               请输入您的 PocketBase 地址
             </p>
@@ -160,18 +205,6 @@ export default function ServerConfigModal({
                   event.preventDefault()
                   handleSave()
                 }}
-                onBlur={() => {
-                  if (skipBlurSaveRef.current) {
-                    skipBlurSaveRef.current = false
-                    return
-                  }
-                  if (busy || scanning) return
-                  // setTimeout(0)：等扫码按钮 click 有机会置 skip 标记
-                  window.setTimeout(() => {
-                    if (skipBlurSaveRef.current || busy || scanning) return
-                    handleSave()
-                  }, 0)
-                }}
               />
 
               {canScan ? (
@@ -180,20 +213,41 @@ export default function ServerConfigModal({
                   aria-label="扫码"
                   disabled={busy}
                   className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-[#6b7280] transition-opacity active:opacity-60 disabled:opacity-40"
-                  onMouseDown={(event) => {
-                    // 阻止 input 失焦顺序问题：先标记跳过本次 blur save
-                    event.preventDefault()
-                    skipBlurSaveRef.current = true
-                  }}
                   onClick={() => setScanning(true)}
                 >
                   <ScanLineIcon className="h-[18px] w-[18px]" />
                 </button>
               ) : null}
             </div>
+
+            <button
+              type="button"
+              disabled={busy}
+              className="min-h-11 w-full rounded-xl bg-gradient-to-r from-[#4a5568] to-[#3b4252] text-sm font-light text-white transition-opacity active:opacity-80 disabled:opacity-40"
+              onClick={handleSave}
+            >
+              保存
+            </button>
           </div>
         </CenterModal>
       ) : null}
+
+      <CenterModal
+        open={confirmOpen}
+        title="确认更改服务器"
+        onClose={() => {
+          if (busy) return
+          setConfirmOpen(false)
+        }}
+        onConfirm={handleConfirmChange}
+        confirmLabel="确认"
+        confirmDisabled={busy}
+        dismissible={!busy}
+      >
+        <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+          更改服务器地址将退出当前账号，需要在新服务器重新登录。是否继续？
+        </p>
+      </CenterModal>
 
       {scanning ? (
         <ScannerOverlay
