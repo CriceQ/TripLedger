@@ -29,6 +29,8 @@ export const EXPORT_HEADERS = [
 /**
  * 表头文案 → 字段名。比 EXPORT_HEADERS 多「城市/地点」「票据/凭证」：
  * 导出不再写这两列，但旧表导入时仍然认，避免用户拿历史文件导入时整列被丢掉。
+ * 「项目/说明」在模板里用斜杠。手写表常写成「项目-说明」或全角符号，
+ * 对不上时这一列会被当成没有，每笔项目都落成「未命名」。
  */
 const HEADER_FIELDS = {
   日期: 'date',
@@ -45,6 +47,19 @@ const HEADER_FIELDS = {
 } as const
 
 type FieldName = (typeof HEADER_FIELDS)[keyof typeof HEADER_FIELDS]
+
+function headerField(value: string): FieldName | undefined {
+  // 去掉零宽字符和中间空格。全角斜杠、各种横线先收成半角，再把横线当成斜杠去对模板表头。
+  const compact = value
+    .replace(/\u200b/g, '')
+    .trim()
+    .replace(/\s+/g, '')
+    .replace(/\uFF0F/g, '/')
+    .replace(/[\uFF0D\u2013\u2014\u2212]/g, '-')
+  const direct = HEADER_FIELDS[compact as keyof typeof HEADER_FIELDS]
+  if (direct) return direct
+  return HEADER_FIELDS[compact.replaceAll('-', '/') as keyof typeof HEADER_FIELDS]
+}
 
 type ExportRow = {
   日期: string
@@ -234,7 +249,7 @@ export type SpreadsheetImportResult = {
 function rowsFromSheetMatrix(matrix: unknown[][]): SpreadsheetImportResult {
   if (matrix.length === 0) return { drafts: [], skipped: 0 }
 
-  const headerRow = (matrix[0] ?? []).map((value) => String(value ?? '').trim())
+  const headerRow = (matrix[0] ?? []).map((value) => String(value ?? ''))
   // -1 表示该列不存在。读取时看下标，缺列不会串到旁边的列。
   const columnIndex: Record<FieldName, number> = {
     date: -1,
@@ -251,7 +266,7 @@ function rowsFromSheetMatrix(matrix: unknown[][]): SpreadsheetImportResult {
   }
 
   headerRow.forEach((header, index) => {
-    const field = HEADER_FIELDS[header as keyof typeof HEADER_FIELDS]
+    const field = headerField(header)
     if (field) columnIndex[field] = index
   })
 
@@ -311,9 +326,9 @@ function excelSerialToDateString(value: number): string {
 
 function normalizeSheetMatrix(matrix: unknown[][]): unknown[][] {
   if (matrix.length === 0) return matrix
-  const headers = (matrix[0] ?? []).map((value) => String(value ?? '').trim())
-  const dateCol = headers.findIndex((header) => header === '日期')
-  const timeCol = headers.findIndex((header) => header === '时间')
+  const headers = (matrix[0] ?? []).map((value) => String(value ?? ''))
+  const dateCol = headers.findIndex((header) => headerField(header) === 'date')
+  const timeCol = headers.findIndex((header) => headerField(header) === 'time')
 
   return matrix.map((row, rowIndex) => {
     if (rowIndex === 0 || !row) return row

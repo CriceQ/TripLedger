@@ -563,7 +563,11 @@ export function useExpensesController({
         const created = await Promise.all(
           drafts.map((draft) => createExpense(draft, spaceId)),
         )
-        setExpenses((prev) => sortExpenses([...prev, ...created]))
+        const createdIds = new Set(created.map((item) => item.id))
+        // 实时订阅可能已经把这些新建记录推进列表。这里按 id 换掉旧的，避免一次导入在界面上出现两份。
+        setExpenses((prev) =>
+          sortExpenses([...prev.filter((item) => !createdIds.has(item.id)), ...created]),
+        )
         showToast(`成功导入 ${created.length} 笔，跳过 ${skipped} 笔无效数据`)
       } catch (error) {
         // 解析或批量创建抛错时只提示，不把异常抛到渲染树。非 Error 抛出用兜底文案。
