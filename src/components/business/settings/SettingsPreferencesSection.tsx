@@ -130,8 +130,6 @@ export default function SettingsPreferencesSection({
     updatePromptOpen,
     updateState,
     updateInfo,
-    updateCached,
-    downloadProgress,
     versionLabel,
     updateBusy,
     checkForUpdate,
@@ -263,18 +261,9 @@ export default function SettingsPreferencesSection({
 
       <UpdateModal
         open={updatePromptOpen}
-        state={
-          updateState === 'downloading' || updateState === 'installing'
-            ? updateState
-            : 'available'
-        }
+        state={updateState === 'available' ? 'available' : 'idle'}
         info={updateInfo}
-        cached={updateCached}
-        downloadProgress={downloadProgress}
-        onClose={() => {
-          if (updateState === 'downloading' || updateState === 'installing') return
-          resetUpdateUi()
-        }}
+        onClose={resetUpdateUi}
         onConfirm={() => {
           void confirmUpdateDownload()
         }}

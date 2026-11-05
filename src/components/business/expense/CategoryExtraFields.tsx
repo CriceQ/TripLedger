@@ -1,5 +1,5 @@
 /**
- * @file 交通 / 住宿分类专属字段
+ * @file 交通 / 住宿 / 门票分类专属字段
  * @description
  * 挂在「项目/说明」下方；用 grid-template-rows 做展开收起。切换分类不清空已填值，切回仍可见。
  */
@@ -56,8 +56,17 @@ function IconHotel() {
   )
 }
 
+function IconTicket() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 text-[#94a3b8]" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 9a2 2 0 0 0 0 4v3.5A1.5 1.5 0 0 0 5.5 18h13a1.5 1.5 0 0 0 1.5-1.5V13a2 2 0 0 0 0-4V5.5A1.5 1.5 0 0 0 18.5 4h-13A1.5 1.5 0 0 0 4 5.5V9z" />
+      <path d="M12 8v8" strokeDasharray="2 2" />
+    </svg>
+  )
+}
+
 /**
- * @description 按分类渲染专属输入；非交通/住宿时塌缩高度为 0。
+ * @description 按分类渲染专属输入；非交通/住宿/门票时塌缩高度为 0。
  */
 export default function CategoryExtraFields({
   category,
@@ -66,7 +75,8 @@ export default function CategoryExtraFields({
 }: CategoryExtraFieldsProps) {
   const showTransport = category === '交通'
   const showLodging = category === '住宿'
-  const open = showTransport || showLodging
+  const showTicket = category === '门票'
+  const open = showTransport || showLodging || showTicket
 
   return (
     <div
@@ -123,6 +133,20 @@ export default function CategoryExtraFields({
                 value={metadata.lodgingName ?? ''}
                 onChange={(event) => onMetaChange('lodgingName', event.target.value)}
                 placeholder="住哪家？如：全季 / 爱彼迎"
+              />
+            </label>
+          ) : null}
+
+          {showTicket ? (
+            <label className={metaCell}>
+              <IconTicket />
+              <input
+                className={metaInput}
+                type="text"
+                value={metadata.spot ?? ''}
+                onChange={(event) => onMetaChange('spot', event.target.value)}
+                placeholder="例如：故宫门票 2张"
+                aria-label="景点/场馆名称"
               />
             </label>
           ) : null}

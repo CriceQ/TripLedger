@@ -1,14 +1,15 @@
 {
   "name": "travel-expense",
   "private": true,
-  "version": "1.2.42",
+  "version": "1.2.51",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "release": "node scripts/release.js"
   },
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "^8.2.1",

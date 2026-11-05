@@ -6,6 +6,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from 'react'
+import { Capacitor } from '@capacitor/core'
 import {
   createExpense,
   deleteExpense as removeExpense,
@@ -440,6 +441,7 @@ export function useExpensesController({
         createdById: existing.createdById,
         createdByName: existing.createdByName,
         created: existing.created,
+        updated: new Date().toISOString(),
       }
       savePendingExpenses(
         loadPendingExpenses().map((item) => (item.id === id ? next : item)),
@@ -496,6 +498,43 @@ export function useExpensesController({
   }
 
   /**
+   * 并发批量删除账单；成功的从列表移除，全部失败则抛错给调用方。
+   */
+  async function deleteExpenseRecords(ids: string[]) {
+    const unique = [...new Set(ids.map((id) => id.trim()).filter(Boolean))]
+    if (unique.length === 0) return
+
+    const results = await Promise.allSettled(
+      unique.map(async (id) => {
+        if (id.startsWith('local_')) {
+          removePendingExpense(id)
+          return id
+        }
+        await removeExpense(id)
+        return id
+      }),
+    )
+
+    const deleted = results
+      .filter((item): item is PromiseFulfilledResult<string> => item.status === 'fulfilled')
+      .map((item) => item.value)
+    const failed = results.length - deleted.length
+
+    if (deleted.length > 0) {
+      const deletedSet = new Set(deleted)
+      setExpenses((current) => current.filter((expense) => !deletedSet.has(expense.id)))
+      if (editingId && deletedSet.has(editingId)) setEditingId(null)
+    }
+
+    if (failed > 0 && deleted.length === 0) {
+      throw new Error('删除失败')
+    }
+    if (failed > 0) {
+      showToast(`${deleted.length} 笔已删，${failed} 笔失败`)
+    }
+  }
+
+  /**
    * 从详情进入编辑。若账单带行程名，先把详情行程对齐到它，返回时还能回到同一条行程。
    */
   function handleEdit(id: string) {
@@ -534,9 +573,13 @@ export function useExpensesController({
 
   /** 导出给定账单。用户取消系统分享框时静默返回。 */
   async function handleExportExcel(list: Expense[]) {
+    showToast(
+      Capacitor.isNativePlatform()
+        ? '请在弹出的系统窗口中选择保存位置'
+        : '已开始下载',
+    )
     try {
       await exportExpensesToExcel(list)
-      showToast('导出完成')
     } catch (error) {
       const message = error instanceof Error ? error.message : '导出失败'
       // 用户关掉分享/保存框时错误信息带 cancel 或 abort，这不是导出失败，不弹错误。
@@ -599,6 +642,7 @@ export function useExpensesController({
     addExpense,
     updateExpenseRecord,
     deleteExpenseRecord,
+    deleteExpenseRecords,
     handleEdit,
     handleAddToTrip,
     handleListAddExpense,

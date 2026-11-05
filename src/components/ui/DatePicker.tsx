@@ -167,6 +167,8 @@ export default function DatePicker({
   const [cursor, setCursor] = useState(() =>
     parsed ? clampYearMonth(parsed.year, parsed.month) : todayCursor(),
   )
+  /** 切月方向：下月=left（网格从右滑入），上月=right（从左滑入） */
+  const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('left')
   const panelId = useId()
   const yearOptions = useMemo(buildYearOptions, [])
   const currentYear = yearBounds().now
@@ -255,6 +257,8 @@ export default function DatePicker({
   }
 
   function goMonth(delta: number) {
+    // 下个月 → left（内容从右侧入场）；上个月 → right
+    setSlideDirection(delta > 0 ? 'left' : 'right')
     setCursor((current) => {
       const next = shiftMonth(current.year, current.month, delta)
       return clampYearMonth(next.year, next.month)
@@ -513,7 +517,12 @@ export default function DatePicker({
                         ))}
                       </div>
                       <div
-                        className={`grid ${CALENDAR_GRID_HEIGHT_CLASS} grid-cols-7 content-start pb-1`}
+                        key={`${year}-${pad(month)}`}
+                        className={`grid ${CALENDAR_GRID_HEIGHT_CLASS} grid-cols-7 content-start overflow-hidden pb-1 ${
+                          slideDirection === 'left'
+                            ? 'animate-[slideInRight_0.3s_ease-out]'
+                            : 'animate-[slideInLeft_0.3s_ease-out]'
+                        }`}
                       >
                         {calendarCells.map((cell, index) => {
                           const weekend = WEEKEND_COL.has(index % 7)

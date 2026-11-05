@@ -3,12 +3,14 @@
  * @description
  * 用 SheetJS 写出 xlsx、生成导入模板，并把 xlsx/csv 解析回账单草稿。
  * 日期、时间在导出时强制成文本，避免 Excel 显示成 #####；导入时再把 Excel 日期序列号还原成字符串。
+ * 交通/住宿专属列读写 metadata；旧表缺这些列时仍可导入。
  * 浏览器走直接下载，Capacitor 原生壳走系统分享。
  */
 import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import * as XLSX from 'xlsx'
+import { composeItemFromMetadata } from '@/lib/expenseMetadata'
 import { tripNameFor } from '@/storage'
 import { CATEGORIES } from '@/types'
 import type { Category, Expense } from '@/types'
@@ -20,6 +22,10 @@ export const EXPORT_HEADERS = [
   '所属行程',
   '类别',
   '项目/说明',
+  '出发地',
+  '目的地',
+  '航班/车次',
+  '酒店名称',
   '金额',
   '币种',
   '支付方式',
@@ -31,6 +37,7 @@ export const EXPORT_HEADERS = [
  * 导出不再写这两列，但旧表导入时仍然认，避免用户拿历史文件导入时整列被丢掉。
  * 「项目/说明」在模板里用斜杠。手写表常写成「项目-说明」或全角符号，
  * 对不上时这一列会被当成没有，每笔项目都落成「未命名」。
+ * 专属列映射到 metadata 内部 key（origin / destination / transportNo / lodgingName）。
  */
 const HEADER_FIELDS = {
   日期: 'date',
@@ -39,6 +46,10 @@ const HEADER_FIELDS = {
   所属行程: 'tripName',
   类别: 'category',
   '项目/说明': 'item',
+  出发地: 'origin',
+  目的地: 'destination',
+  '航班/车次': 'transportNo',
+  酒店名称: 'lodgingName',
   金额: 'amount',
   币种: 'currency',
   支付方式: 'paymentMethod',
@@ -47,6 +58,24 @@ const HEADER_FIELDS = {
 } as const
 
 type FieldName = (typeof HEADER_FIELDS)[keyof typeof HEADER_FIELDS]
+
+const EMPTY_COLUMN_INDEX: Record<FieldName, number> = {
+  date: -1,
+  time: -1,
+  location: -1,
+  tripName: -1,
+  category: -1,
+  item: -1,
+  origin: -1,
+  destination: -1,
+  transportNo: -1,
+  lodgingName: -1,
+  amount: -1,
+  currency: -1,
+  paymentMethod: -1,
+  receipt: -1,
+  note: -1,
+}
 
 function headerField(value: string): FieldName | undefined {
   // 去掉零宽字符和中间空格。全角斜杠、各种横线先收成半角，再把横线当成斜杠去对模板表头。
@@ -67,6 +96,10 @@ type ExportRow = {
   所属行程: string
   类别: string
   '项目/说明': string
+  出发地: string
+  目的地: string
+  '航班/车次': string
+  酒店名称: string
   金额: number
   币种: string
   支付方式: string
@@ -85,6 +118,37 @@ function isCategory(value: string): value is Category {
   return (CATEGORIES as readonly string[]).includes(value)
 }
 
+function cellAt(row: string[], columnIndex: Record<FieldName, number>, field: FieldName): string {
+  const index = columnIndex[field]
+  if (index < 0) return ''
+  return row[index] ?? ''
+}
+
+/**
+ * @description 按类别从行里组装 metadata；无关列忽略。旧表缺专属列时得到 undefined。
+ */
+function metadataFromImportRow(
+  category: Category,
+  columnIndex: Record<FieldName, number>,
+  row: string[],
+): Record<string, string> | undefined {
+  if (category === '交通') {
+    const origin = cellAt(row, columnIndex, 'origin').trim()
+    const destination = cellAt(row, columnIndex, 'destination').trim()
+    const transportNo = cellAt(row, columnIndex, 'transportNo').trim()
+    const metadata: Record<string, string> = {}
+    if (origin) metadata.origin = origin
+    if (destination) metadata.destination = destination
+    if (transportNo) metadata.transportNo = transportNo
+    return Object.keys(metadata).length > 0 ? metadata : undefined
+  }
+  if (category === '住宿') {
+    const lodgingName = cellAt(row, columnIndex, 'lodgingName').trim()
+    return lodgingName ? { lodgingName } : undefined
+  }
+  return undefined
+}
+
 function sortExpensesForExport(expenses: Expense[]): Expense[] {
   // 先按行程名（中文排序），同一行程再按日期、时间。复制一份再排，不改调用方手里的数组。
   return [...expenses].sort((a, b) => {
@@ -96,18 +160,27 @@ function sortExpensesForExport(expenses: Expense[]): Expense[] {
 }
 
 function toExportRows(expenses: Expense[]): ExportRow[] {
-  return sortExpensesForExport(expenses).map((expense) => ({
-    日期: expense.date || '',
-    时间: expense.time || '',
-    所属行程: expense.tripName || '',
-    类别: expense.category || '',
-    '项目/说明': expense.item || '',
-    金额: expense.amount,
-    // 缺币种时导出写成 CNY，和记账默认币种一致，避免空单元格在来回导入后变成另一种币。
-    币种: expense.currency || 'CNY',
-    支付方式: expense.paymentMethod || '',
-    备注: expense.note || '',
-  }))
+  return sortExpensesForExport(expenses).map((expense) => {
+    const meta = expense.metadata ?? {}
+    const isTransport = expense.category === '交通'
+    const isLodging = expense.category === '住宿'
+    return {
+      日期: expense.date || '',
+      时间: expense.time || '',
+      所属行程: expense.tripName || '',
+      类别: expense.category || '',
+      '项目/说明': expense.item || '',
+      出发地: isTransport ? String(meta.origin ?? '') : '',
+      目的地: isTransport ? String(meta.destination ?? '') : '',
+      '航班/车次': isTransport ? String(meta.transportNo ?? '') : '',
+      酒店名称: isLodging ? String(meta.lodgingName ?? '') : '',
+      金额: expense.amount,
+      // 缺币种时导出写成 CNY，和记账默认币种一致，避免空单元格在来回导入后变成另一种币。
+      币种: expense.currency || 'CNY',
+      支付方式: expense.paymentMethod || '',
+      备注: expense.note || '',
+    }
+  })
 }
 
 function displayWidth(value: string): number {
@@ -144,7 +217,43 @@ function exportTripLabel(expenses: Expense[]): string {
   return '全部行程'
 }
 
-function buildWorkbook(rows: ExportRow[]): XLSX.WorkBook {
+/** 模板里的示例行：一行交通、一行住宿，方便用户对照专属列怎么填。 */
+function templateSampleRows(): ExportRow[] {
+  return [
+    {
+      日期: '2026-04-01',
+      时间: '09:30',
+      所属行程: '示例行程',
+      类别: '交通',
+      '项目/说明': '北京 - 上海',
+      出发地: '北京',
+      目的地: '上海',
+      '航班/车次': 'G123',
+      酒店名称: '',
+      金额: 553,
+      币种: 'CNY',
+      支付方式: '支付宝',
+      备注: '',
+    },
+    {
+      日期: '2026-04-01',
+      时间: '18:00',
+      所属行程: '示例行程',
+      类别: '住宿',
+      '项目/说明': '全季酒店（人民广场）',
+      出发地: '',
+      目的地: '',
+      '航班/车次': '',
+      酒店名称: '全季酒店（人民广场）',
+      金额: 468,
+      币种: 'CNY',
+      支付方式: '微信',
+      备注: '含早',
+    },
+  ]
+}
+
+function buildWorkbook(rows: ExportRow[], sheetName = '账单'): XLSX.WorkBook {
   const ws = XLSX.utils.json_to_sheet(rows, { header: [...EXPORT_HEADERS] })
   ws['!cols'] = autoFitCols(rows)
   // 日期、时间两列强制为文本，否则 Excel 会按日期解析，列不够宽时显示成 #####，也可能被时区改掉一天。
@@ -162,11 +271,18 @@ function buildWorkbook(rows: ExportRow[]): XLSX.WorkBook {
     }
   }
   const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, '账单')
+  XLSX.utils.book_append_sheet(wb, ws, sheetName)
   return wb
 }
 
-async function shareWorkbookNative(wb: XLSX.WorkBook, filename: string) {
+async function shareWorkbookNative(
+  wb: XLSX.WorkBook,
+  filename: string,
+  labels: { title: string; dialogTitle: string } = {
+    title: '导出账单',
+    dialogTitle: '导出 Excel',
+  },
+) {
   const base64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' }) as string
   // 原生壳没有浏览器下载。先写到缓存目录再唤起系统分享；缓存是临时文件，不进用户文档库。
   const written = await Filesystem.writeFile({
@@ -175,35 +291,38 @@ async function shareWorkbookNative(wb: XLSX.WorkBook, filename: string) {
     directory: Directory.Cache,
   })
   await Share.share({
-    title: '导出账单',
+    title: labels.title,
     text: filename,
     url: written.uri,
-    dialogTitle: '导出 Excel',
+    dialogTitle: labels.dialogTitle,
   })
 }
 
 /**
- * @description 下载只有表头的 xlsx 导入模板。
- * @returns 无。浏览器会直接触发文件下载，文件名为「拾旅_导入模板.xlsx」。
+ * @description 下载带表头与示例行的 xlsx 导入模板。
+ * 浏览器直接下载；Capacitor 原生改为系统分享（WebView 里 XLSX.writeFile 不会真正落盘）。
  */
-export function downloadImportTemplate(): void {
-  const ws = XLSX.utils.aoa_to_sheet([[...EXPORT_HEADERS]])
-  ws['!cols'] = EXPORT_HEADERS.map((header) => ({
-    // 模板没有数据行，列宽只按表头估。下限 10、上限 24，比正式导出更窄，方便空表预览。
-    wch: Math.min(Math.max(displayWidth(header) + 2, 10), 24),
-  }))
-  const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, '导入模板')
-  XLSX.writeFile(wb, '拾旅_导入模板.xlsx')
+export async function downloadImportTemplate(): Promise<void> {
+  const filename = '拾旅_导入模板.xlsx'
+  const wb = buildWorkbook(templateSampleRows(), '导入模板')
+
+  if (Capacitor.isNativePlatform()) {
+    await shareWorkbookNative(wb, filename, {
+      title: '导入模板',
+      dialogTitle: '保存导入模板',
+    })
+    return
+  }
+
+  XLSX.writeFile(wb, filename)
 }
 
 /**
  * @deprecated 请改用 downloadImportTemplate。保留此导出名，避免旧调用方编译失败。
  * @description 历史的「下载 CSV 模板」入口，实际现在下载的是 xlsx 导入模板。
- * @returns 无。
  */
-export function downloadCsvTemplate(): void {
-  downloadImportTemplate()
+export async function downloadCsvTemplate(): Promise<void> {
+  return downloadImportTemplate()
 }
 
 /**
@@ -242,7 +361,7 @@ export async function exportExpensesToCsv(expenses: Expense[]): Promise<void> {
 
 /** 导入结果：可直接补 id 后入库的草稿，以及因缺必填项被跳过的行数。 */
 export type SpreadsheetImportResult = {
-  drafts: Omit<Expense, 'id' | 'createdById' | 'createdByName' | 'created' | 'isPending'>[]
+  drafts: Omit<Expense, 'id' | 'createdById' | 'createdByName' | 'created' | 'updated' | 'isPending'>[]
   skipped: number
 }
 
@@ -250,20 +369,8 @@ function rowsFromSheetMatrix(matrix: unknown[][]): SpreadsheetImportResult {
   if (matrix.length === 0) return { drafts: [], skipped: 0 }
 
   const headerRow = (matrix[0] ?? []).map((value) => String(value ?? ''))
-  // -1 表示该列不存在。读取时看下标，缺列不会串到旁边的列。
-  const columnIndex: Record<FieldName, number> = {
-    date: -1,
-    time: -1,
-    location: -1,
-    tripName: -1,
-    category: -1,
-    item: -1,
-    amount: -1,
-    currency: -1,
-    paymentMethod: -1,
-    receipt: -1,
-    note: -1,
-  }
+  // -1 表示该列不存在。读取时看下标，缺列不会串到旁边的列（旧模板向下兼容）。
+  const columnIndex: Record<FieldName, number> = { ...EMPTY_COLUMN_INDEX }
 
   headerRow.forEach((header, index) => {
     const field = headerField(header)
@@ -272,7 +379,7 @@ function rowsFromSheetMatrix(matrix: unknown[][]): SpreadsheetImportResult {
 
   const drafts: Omit<
     Expense,
-    'id' | 'createdById' | 'createdByName' | 'created' | 'isPending'
+    'id' | 'createdById' | 'createdByName' | 'created' | 'updated' | 'isPending'
   >[] = []
   let skipped = 0
 
@@ -281,10 +388,10 @@ function rowsFromSheetMatrix(matrix: unknown[][]): SpreadsheetImportResult {
     // 全空行是表尾空行，不算「跳过」，否则模板里的空白会把 skipped 撑得很大。
     if (row.every((value) => value === '')) continue
 
-    const date = columnIndex.date >= 0 ? row[columnIndex.date] ?? '' : ''
-    const tripRaw = columnIndex.tripName >= 0 ? row[columnIndex.tripName] ?? '' : ''
-    const categoryRaw = columnIndex.category >= 0 ? row[columnIndex.category] ?? '' : ''
-    const amountRaw = columnIndex.amount >= 0 ? row[columnIndex.amount] ?? '' : ''
+    const date = cellAt(row, columnIndex, 'date')
+    const tripRaw = cellAt(row, columnIndex, 'tripName')
+    const categoryRaw = cellAt(row, columnIndex, 'category')
+    const amountRaw = cellAt(row, columnIndex, 'amount')
     const amount = Number(amountRaw)
 
     // 日期、行程、类别、正数金额都是必填。缺任何一项整行跳过，不拿残缺数据入库。
@@ -295,20 +402,26 @@ function rowsFromSheetMatrix(matrix: unknown[][]): SpreadsheetImportResult {
 
     // 类别写错时落到「其他」，保留这行金额，而不是因为一个词不在白名单就整行丢弃。
     const category: Category = isCategory(categoryRaw) ? categoryRaw : '其他'
-    const location = columnIndex.location >= 0 ? row[columnIndex.location] ?? '' : ''
+    const location = cellAt(row, columnIndex, 'location')
+    const metadata = metadataFromImportRow(category, columnIndex, row)
+    const itemRaw = cellAt(row, columnIndex, 'item').trim()
+    // 专属分类若未填「项目/说明」，用 metadata 拼标题，和表单提交逻辑一致。
+    const composed = composeItemFromMetadata(category, metadata)
+    const item = itemRaw || composed || '未命名'
+
     drafts.push({
       date,
-      time: columnIndex.time >= 0 ? row[columnIndex.time] ?? '' : '',
+      time: cellAt(row, columnIndex, 'time'),
       location,
       tripName: tripNameFor({ date, location, tripName: tripRaw }),
       category,
-      // 项目没写时给「未命名」，列表里才不会出现空白标题。币种空则 CNY，与记账默认一致。
-      item: (columnIndex.item >= 0 ? row[columnIndex.item] ?? '' : '').trim() || '未命名',
+      item,
       amount,
-      currency: (columnIndex.currency >= 0 ? row[columnIndex.currency] ?? '' : '').trim() || 'CNY',
-      paymentMethod: columnIndex.paymentMethod >= 0 ? row[columnIndex.paymentMethod] ?? '' : '',
-      receipt: columnIndex.receipt >= 0 ? row[columnIndex.receipt] ?? '' : '',
-      note: columnIndex.note >= 0 ? row[columnIndex.note] ?? '' : '',
+      currency: cellAt(row, columnIndex, 'currency').trim() || 'CNY',
+      paymentMethod: cellAt(row, columnIndex, 'paymentMethod'),
+      receipt: cellAt(row, columnIndex, 'receipt'),
+      note: cellAt(row, columnIndex, 'note'),
+      ...(metadata ? { metadata } : {}),
     })
   }
 
@@ -395,3 +508,32 @@ export function parseCsvImport(csvText: string): SpreadsheetImportResult {
 
 /** 与 SpreadsheetImportResult 相同，保留旧类型名给仍从 csv.ts 引入的调用方。 */
 export type CsvImportResult = SpreadsheetImportResult
+
+function workbookToArrayBuffer(wb: XLSX.WorkBook): ArrayBuffer {
+  // SheetJS 在不同环境下可能返回 Uint8Array / number[] / ArrayBuffer，统一收成 ArrayBuffer。
+  const raw = XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as
+    | Uint8Array
+    | number[]
+    | ArrayBuffer
+  if (raw instanceof ArrayBuffer) return raw
+  const bytes =
+    raw instanceof Uint8Array ? raw : Uint8Array.from(raw as number[])
+  const copy = new Uint8Array(bytes.byteLength)
+  copy.set(bytes)
+  return copy.buffer
+}
+
+/**
+ * @description 仅供本地脚本校验：把账单写成 xlsx ArrayBuffer（不触发下载/分享）。
+ */
+export function buildExpensesWorkbookBuffer(expenses: Expense[]): ArrayBuffer {
+  const rows = toExportRows(sortExpensesForExport(expenses))
+  return workbookToArrayBuffer(buildWorkbook(rows))
+}
+
+/**
+ * @description 仅供本地脚本校验：生成带示例行的导入模板 ArrayBuffer。
+ */
+export function buildImportTemplateBuffer(): ArrayBuffer {
+  return workbookToArrayBuffer(buildWorkbook(templateSampleRows(), '导入模板'))
+}

@@ -73,6 +73,7 @@ function withTripName(expense: StoredExpense): Expense {
     createdById: expense.createdById ?? '',
     createdByName: expense.createdByName ?? '',
     created: expense.created ?? '',
+    updated: expense.updated ?? expense.created ?? '',
   }
 }
 

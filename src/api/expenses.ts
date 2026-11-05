@@ -8,12 +8,16 @@ import type { RecordModel } from 'pocketbase'
 import type { Category, Expense } from '@/types'
 import { CATEGORIES } from '@/types'
 import { pb } from '@/api/pocketbase'
+import {
+  appendExpenseLog,
+  diffExpenseChanges,
+} from '@/api/expenseLogs'
 import { parseExpenseMetadata } from '@/lib/expenseMetadata'
 
-/** 新建/编辑表单提交体：不含服务端生成的 id 与创建人字段 */
+/** 新建/编辑表单提交体：不含服务端生成的 id / 创建人 / 时间戳字段 */
 export type ExpenseDraft = Omit<
   Expense,
-  'id' | 'createdById' | 'createdByName' | 'created' | 'isPending'
+  'id' | 'createdById' | 'createdByName' | 'created' | 'updated' | 'isPending'
 >
 
 /**
@@ -70,6 +74,7 @@ export function toExpense(record: RecordModel): Expense {
     createdById: createdBy.id,
     createdByName: createdBy.name,
     created: String(record.created ?? '').trim(),
+    updated: String(record.updated ?? record.created ?? '').trim(),
   }
 }
 
@@ -144,6 +149,8 @@ export async function createExpense(draft: ExpenseDraft, spaceId: string): Promi
     expand: 'createdBy',
   })
   const expense = toExpense(record)
+  // 审计：创建成功后写 create 日志（失败不阻断主流程）
+  void appendExpenseLog({ expenseId: expense.id, action: 'create', details: {} })
   // 部分环境 expand 权限导致 name 为空，列表会显示空白记账人——仅对自己做本地兜底
   if (!expense.createdByName && userId && expense.createdById === userId) {
     const selfName = String(pb.authStore.record?.name ?? '').trim()
@@ -165,9 +172,22 @@ export async function updateExpense(
   draft: ExpenseDraft,
   spaceId: string,
 ): Promise<Expense> {
+  // 先读旧值做字段级 diff，再 update；读失败仍允许更新，只是可能没有审计
+  let before: RecordModel | null = null
+  try {
+    before = await pb.collection('expenses').getOne(id)
+  } catch {
+    before = null
+  }
   const record = await pb.collection('expenses').update(id, toPayload(draft, spaceId), {
     expand: 'createdBy',
   })
+  if (before) {
+    const details = diffExpenseChanges(before, draft)
+    if (details) {
+      void appendExpenseLog({ expenseId: id, action: 'update', details })
+    }
+  }
   return toExpense(record)
 }
 

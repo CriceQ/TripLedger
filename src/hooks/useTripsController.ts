@@ -160,6 +160,47 @@ export function useTripsController({
   }
 
   /**
+   * 并发批量删除行程（及其账单）。若含当前查看/记账行程，一并重置并退回足迹列表。
+   */
+  async function handleDeleteTrips(names: string[]) {
+    if (!currentSpaceId) {
+      showToast('请先选择群组')
+      throw new Error('请先选择群组')
+    }
+    const unique = [...new Set(names.map((name) => name.trim()).filter(Boolean))]
+    if (unique.length === 0) return
+
+    const results = await Promise.allSettled(
+      unique.map((name) => deleteTripWithExpenses(name, currentSpaceId)),
+    )
+    const deleted = unique.filter((_, index) => results[index]?.status === 'fulfilled')
+    const failed = unique.length - deleted.length
+    const deletedSet = new Set(deleted)
+
+    if (deleted.length > 0) {
+      setSavedTrips((current) => current.filter((item) => !deletedSet.has(item)))
+      setExpenses((current) =>
+        current.filter((expense) => !deletedSet.has(expense.tripName.trim())),
+      )
+      if (currentTrip && deletedSet.has(currentTrip)) chooseTrip(null)
+      if (selectedTrip && deletedSet.has(selectedTrip)) {
+        setSelectedTrip(null)
+        if (readNavState()?.shilv === 'detail') {
+          window.history.replaceState({ shilv: 'tab', tab: 'list' } satisfies NavState, '')
+          pushGuard()
+        }
+      }
+    }
+
+    if (failed > 0 && deleted.length === 0) {
+      throw new Error('删除失败')
+    }
+    if (failed > 0) {
+      showToast(`${deleted.length} 个已删，${failed} 个失败`)
+    }
+  }
+
+  /**
    * 足迹下拉刷新：并行重拉行程名与账单，合并 pending 后一次性写回。
    * 成功轻提示「数据已更新」；失败保留旧列表并提示，避免「滑了没反应」。
    */
@@ -201,6 +242,7 @@ export function useTripsController({
     handleCreateTrip,
     handleRenameTrip,
     handleDeleteTrip,
+    handleDeleteTrips,
     refreshTrips,
   }
 }

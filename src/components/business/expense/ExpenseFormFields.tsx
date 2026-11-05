@@ -2,7 +2,7 @@
  * @file 记账表单字段（金额、类别、明细）
  * @description
  * 金额 → 类别 → 白卡。
- * 交通/住宿隐藏通用说明大框，只显示专属字段；其它分类相反。两者用 grid 行高过渡切换。
+ * 交通/住宿/门票隐藏通用说明大框，只显示专属字段；其它分类相反。两者用 grid 行高过渡切换。
  */
 import { CATEGORIES, PAYMENT_METHODS } from '@/types'
 import DatePicker from '@/components/ui/DatePicker'

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
 import CenterModal from '@/components/ui/CenterModal'
 import { showToast } from '@/components/ui/Toast'
 import { downloadImportTemplate } from '@/excel'
@@ -76,19 +77,28 @@ export function FootprintHeader({
       >
         <div className="space-y-4 px-5 pb-5 pt-1">
           <p className="text-xs font-light leading-relaxed text-[#9ca3af]">
-            支持 .xlsx 或 .csv 格式，请确保符合模板规范。
+            支持 .xlsx 或 .csv 格式，请确保符合模板规范。交通和住宿的专属信息请填入对应的列，其他分类留空即可。
           </p>
           <button
             type="button"
             className="w-full rounded-xl border border-[#4a5568]/25 bg-transparent py-2.5 text-center text-sm font-light text-[#4a5568] transition-opacity active:opacity-70"
             onClick={() => {
-              try {
-                downloadImportTemplate()
-                showToast('模板已下载')
-              } catch (error) {
-                // 模板生成或触发下载失败时给出文案，避免未捕获异常打断弹层。非 Error 抛出也要有兜底句。
-                showToast(error instanceof Error ? error.message : '模板下载失败')
-              }
+              // 先提示，再拉起下载/分享；用户取消系统面板不算失败。
+              showToast(
+                Capacitor.isNativePlatform()
+                  ? '请在弹出的系统窗口中选择保存位置'
+                  : '已开始下载',
+              )
+              void (async () => {
+                try {
+                  await downloadImportTemplate()
+                } catch (error) {
+                  const message =
+                    error instanceof Error ? error.message : '模板下载失败'
+                  if (/cancel|abort|canceled|cancelled/i.test(message)) return
+                  showToast(message)
+                }
+              })()
             }}
           >
             下载导入模板

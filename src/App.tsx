@@ -6,7 +6,7 @@
  * - 账本状态：账本列表、当前账本、成员数；切换、离开或解散后落在仍可访问的账本上。
  * - Tab：记一笔、足迹、账本、设置；用 sessionStorage 记住上次页签。
  * - 账单 CRUD：在线写入 PocketBase；断网或超时写入本地 pending，恢复网络后再合并上传。
- * - 返回键优先级：扫码浮层 > 账本多选 > 足迹里的编辑或记一笔 > 行程详情 > 非首页 Tab > 两秒内再按退出。
+ * - 返回键优先级：扫码浮层 > 列表多选（账本/足迹/账单）> 足迹里的编辑或记一笔 > 行程详情 > 非首页 Tab > 两秒内再按退出。
  */
 import {
   useCallback,
@@ -440,6 +440,7 @@ function MainApp({
         onDeleteExpense={(id) => {
           void expensesCtrl.deleteExpenseRecord(id)
         }}
+        onDeleteExpenses={expensesCtrl.deleteExpenseRecords}
         onExportAll={() => {
           void expensesCtrl.handleExportExcel(expensesCtrl.expenses)
         }}
@@ -451,6 +452,7 @@ function MainApp({
         onTabChange={nav.handleTabChange}
         onRenameTrip={tripsCtrl.handleRenameTrip}
         onDeleteTrip={tripsCtrl.handleDeleteTrip}
+        onDeleteTrips={tripsCtrl.handleDeleteTrips}
         onRefreshTrips={tripsCtrl.refreshTrips}
       />
     </CurrentSpaceProvider>

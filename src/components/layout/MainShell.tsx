@@ -5,6 +5,7 @@ import type { SpaceInfo } from '@/api/spaces'
 import BottomNav from '@/components/layout/BottomNav'
 import type { TabId } from '@/components/layout/BottomNav'
 import ExpenseForm from '@/components/business/expense/ExpenseForm'
+import { ExpenseHistoryHeaderButton } from '@/components/business/expense/ExpenseHistorySheet'
 import LedgerPage from '@/pages/LedgerPage'
 import Settings from '@/pages/Settings'
 import TripCovers from '@/components/business/TripCovers'
@@ -84,6 +85,7 @@ type MainShellProps = {
   onAddToTrip: () => void
   onEdit: (id: string) => void
   onDeleteExpense: (id: string) => void
+  onDeleteExpenses: (ids: string[]) => Promise<void>
   onExportAll: () => void
   onImportFile: (file: File) => void
   onOpenTrip: (tripName: string) => void
@@ -92,6 +94,7 @@ type MainShellProps = {
   onTabChange: (tab: TabId) => void
   onRenameTrip: (oldName: string, newName: string) => Promise<void>
   onDeleteTrip: (name: string) => Promise<void>
+  onDeleteTrips: (names: string[]) => Promise<void>
   onRefreshTrips: () => Promise<void>
 }
 
@@ -132,6 +135,7 @@ export function MainShell({
   onAddToTrip,
   onEdit,
   onDeleteExpense,
+  onDeleteExpenses,
   onExportAll,
   onImportFile,
   onOpenTrip,
@@ -139,8 +143,10 @@ export function MainShell({
   onTabChange,
   onRenameTrip,
   onDeleteTrip,
+  onDeleteTrips,
   onRefreshTrips,
 }: MainShellProps) {
+  const [tripSelectMode, setTripSelectMode] = useState(false)
   // 足迹封面列表：顶栏固定 + 列表区下拉刷新，外层禁用整页滚动，避免与 PTR 抢手势
   const isFootprintOverview =
     activeTab === 'list' && !selectedTrip && !editingExpense && !listComposer
@@ -148,6 +154,10 @@ export function MainShell({
   const isSecondaryPage =
     showTripDetail || Boolean(editingExpense) || listComposer
   const showBottomNav = !isSecondaryPage && !isKeyboardOpen
+
+  useEffect(() => {
+    if (!isFootprintOverview) setTripSelectMode(false)
+  }, [isFootprintOverview])
 
   return (
     <div className="paper-ledger mx-auto flex h-[100dvh] max-w-lg flex-col overflow-hidden text-[#37352f]">
@@ -272,7 +282,11 @@ export function MainShell({
                           <h2 className="text-base font-light text-[#4a5568]">
                             {editingExpense ? '编辑账单' : '记一笔'}
                           </h2>
-                          <span className="w-11 shrink-0" aria-hidden="true" />
+                          {editingExpense && !editingExpense.isPending ? (
+                            <ExpenseHistoryHeaderButton expenseId={editingExpense.id} />
+                          ) : (
+                            <span className="w-11 shrink-0" aria-hidden="true" />
+                          )}
                         </div>
                         <div ref={formRef}>
                           <ExpenseForm
@@ -294,25 +308,29 @@ export function MainShell({
                       onAdd={onAddToTrip}
                       onEdit={onEdit}
                       onDelete={onDeleteExpense}
+                      onDeleteMany={onDeleteExpenses}
                     />
                   ) : (
                     <>
-                      <div className="shrink-0">
-                        <FootprintHeader
-                          // 当前 id 在列表里找不到、或名字是空白时显示「未命名账本」，避免页头空白。
-                          spaceLabel={
-                            String(
-                              spaces.find((item) => item.id === currentSpaceId)?.name ?? '',
-                            ).trim() || '未命名账本'
-                          }
-                          memberCount={spaceMemberCount}
-                          onExport={onExportAll}
-                          onImportFile={onImportFile}
-                        />
-                        <VerifyBanner />
-                      </div>
+                      {!tripSelectMode ? (
+                        <div className="shrink-0">
+                          <FootprintHeader
+                            // 当前 id 在列表里找不到、或名字是空白时显示「未命名账本」，避免页头空白。
+                            spaceLabel={
+                              String(
+                                spaces.find((item) => item.id === currentSpaceId)?.name ?? '',
+                              ).trim() || '未命名账本'
+                            }
+                            memberCount={spaceMemberCount}
+                            onExport={onExportAll}
+                            onImportFile={onImportFile}
+                          />
+                          <VerifyBanner />
+                        </div>
+                      ) : null}
                       <PullToRefresh
                         onRefresh={onRefreshTrips}
+                        isPullable={!tripSelectMode}
                         pullingContent={<PullRefreshHint />}
                         refreshingContent={<PullRefreshRefreshing />}
                         pullDownThreshold={68}
@@ -329,6 +347,8 @@ export function MainShell({
                             onGoEntry={() => onTabChange('entry')}
                             onRenameTrip={onRenameTrip}
                             onDeleteTrip={onDeleteTrip}
+                            onDeleteTrips={onDeleteTrips}
+                            onSelectModeChange={setTripSelectMode}
                           />
                         </div>
                       </PullToRefresh>

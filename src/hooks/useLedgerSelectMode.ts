@@ -6,7 +6,7 @@ import { batchDissolvePrivateSpaces } from '@/api/spaces'
 import type { LedgerRow } from '@/components/business/ledger/types'
 import { isSharedLedger } from '@/components/business/ledger/types'
 import { showToast } from '@/components/ui/Toast'
-import { registerLedgerSelectCancel } from '@/hooks/ledgerSelectGate'
+import { registerSelectModeCancel } from '@/hooks/selectModeGate'
 
 type UseLedgerSelectModeArgs = {
   rows: LedgerRow[]
@@ -98,13 +98,13 @@ export function useLedgerSelectMode({
   // 多选时把取消回调注册到全局闸门，供 App 拦截返回键/切 Tab
   useEffect(() => {
     if (!selectMode) {
-      registerLedgerSelectCancel(null)
+      registerSelectModeCancel(null)
       return
     }
-    registerLedgerSelectCancel(() => {
+    registerSelectModeCancel(() => {
       clearSelectUi()
     })
-    return () => registerLedgerSelectCancel(null)
+    return () => registerSelectModeCancel(null)
   }, [selectMode])
 
   /**

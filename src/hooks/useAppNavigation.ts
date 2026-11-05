@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import type { TabId } from '@/components/layout/BottomNav'
-import { tryCancelLedgerSelect } from '@/hooks/ledgerSelectGate'
+import { tryCancelSelectMode } from '@/hooks/selectModeGate'
 import { tryDismissTopModal } from '@/hooks/modalDismissGate'
 import { tryCancelScanOverlay } from '@/hooks/scanOverlayGate'
 import { showToast } from '@/components/ui/Toast'
@@ -98,8 +98,8 @@ export function useAppNavigation() {
       return
     }
 
-    // 优先级 3 账本多选：返回只退出多选，不切 Tab，也不退出应用。
-    if (tryCancelLedgerSelect()) {
+    // 优先级 3 列表多选（账本 / 足迹 / 账单）：返回只退出多选，不切 Tab，也不退出应用。
+    if (tryCancelSelectMode()) {
       pushGuard()
       return
     }
@@ -243,6 +243,8 @@ export function useAppNavigation() {
    * 底栏切 Tab。离开足迹时收起编辑和行程详情，并按 root / tab / detail 改写历史，让返回键和底栏一致。
    */
   function handleTabChange(tab: TabId) {
+    // 切 Tab 前先退出多选，避免带着选中态跨页
+    tryCancelSelectMode()
     if (tab !== 'list') {
       setEditingId(null)
       setListComposer(false)

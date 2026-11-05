@@ -216,15 +216,20 @@ export default function ExpenseForm({
       return
     }
 
+    // 1) 金额（全部分类通用）→ 2) 分类文本字段；任一项失败立即中断，不发请求
     const amount = Number(draft.amount)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showToast('请输入正确的金额')
+      return
+    }
+
     const categoryMissing = !(CATEGORIES as readonly string[]).includes(draft.category)
-    if (
-      categoryMissing ||
-      draft.date.trim() === '' ||
-      !Number.isFinite(amount) ||
-      amount <= 0
-    ) {
-      showToast('请选择类别，并填写日期和大于 0 的金额')
+    if (categoryMissing) {
+      showToast('请选择类别')
+      return
+    }
+    if (draft.date.trim() === '') {
+      showToast('请填写日期')
       return
     }
 
@@ -238,7 +243,7 @@ export default function ExpenseForm({
       return
     }
 
-    // 交通/住宿：列表标题由专属字段拼出；其它分类仍用说明框
+    // 交通/住宿/门票：列表标题由专属字段拼出；其它分类仍用说明框
     const item = usesCategoryExtraFields(draft.category)
       ? composeItemFromMetadata(draft.category, draft.metadata)
       : draft.item.trim()

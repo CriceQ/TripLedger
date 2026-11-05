@@ -1,6 +1,7 @@
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type TouchEvent,
@@ -8,10 +9,17 @@ import {
 import ExpenseList from '@/components/business/expense/ExpenseList'
 import SettlementModal from '@/components/business/SettlementModal'
 import Summary from '@/components/business/Summary'
+import {
+  BatchDeleteConfirmModal,
+  SelectModeDeleteBar,
+  SelectModeHeader,
+} from '@/components/ui/SelectModeChrome'
+import BackButton from '@/components/ui/BackButton'
+import { showToast } from '@/components/ui/Toast'
+import { useListSelectMode } from '@/hooks/useListSelectMode'
 import { loadSettlementEnabled } from '@/storage'
 import { CATEGORIES, type Expense } from '@/types'
 import { ExportNavIcon, SettleIcon } from '@/components/layout/icons'
-import BackButton from '@/components/ui/BackButton'
 
 /**
  * 行程详情左右滑的分类顺序。空串表示「全部」，其余与 CATEGORIES 一致。
@@ -19,7 +27,7 @@ import BackButton from '@/components/ui/BackButton'
 const DETAIL_CATEGORY_VALUES = ['', ...CATEGORIES] as const
 
 /**
- * 足迹里打开的单条行程：分类筛选、左右滑切分类、结算、导出和记一笔入口。
+ * 足迹里打开的单条行程：分类筛选、左右滑切分类、结算、导出和记一笔入口；长按账单可多选删除。
  */
 export function TripDetail({
   tripName,
@@ -29,6 +37,7 @@ export function TripDetail({
   onAdd,
   onEdit,
   onDelete,
+  onDeleteMany,
 }: {
   tripName: string
   expenses: Expense[]
@@ -37,6 +46,7 @@ export function TripDetail({
   onAdd: () => void
   onEdit: (id: string) => void
   onDelete: (id: string) => void
+  onDeleteMany: (ids: string[]) => Promise<void>
 }) {
   const [detailCategory, setDetailCategory] = useState<string>('')
   const [swipeResetKey, setSwipeResetKey] = useState(0)
@@ -51,12 +61,32 @@ export function TripDetail({
     cardOpen: boolean
   } | null>(null)
 
-  // 依赖 [tripName]：换一条行程时重读本地开关。设置页改完再进详情才能生效，不能只在首次挂载读一次。
+  const filteredList = useMemo(
+    () =>
+      expenses.filter(
+        (expense) => !detailCategory || expense.category === detailCategory,
+      ),
+    [detailCategory, expenses],
+  )
+
+  const itemIds = useMemo(
+    () => filteredList.map((expense) => expense.id),
+    [filteredList],
+  )
+
+  const select = useListSelectMode({
+    itemIds,
+    historyKey: 'expense-select',
+    onEnterSideEffects: () => {
+      setSettlementOpen(false)
+      setSwipeResetKey((key) => key + 1)
+    },
+  })
+
   useEffect(() => {
     setSettlementEnabled(loadSettlementEnabled())
   }, [tripName])
 
-  // 依赖 [detailCategory, tripName]：换分类或换行程后，用选中按钮的位置重画下划线。
   useLayoutEffect(() => {
     const root = categoryTabsRef.current
     if (!root) return
@@ -68,22 +98,16 @@ export function TripDetail({
       left: selected.offsetLeft,
       width: selected.offsetWidth,
     })
-  }, [detailCategory, tripName])
-
-  const filteredList = expenses.filter(
-    (expense) => !detailCategory || expense.category === detailCategory,
-  )
+  }, [detailCategory, tripName, select.selectMode])
 
   function switchCategory(next: string) {
     if (next === detailCategory) return
     setDetailCategory(next)
-    // 递增 key 让账单列表重挂载，收起已经滑开的卡片，避免切分类后删除按钮还露着。
     setSwipeResetKey((key) => key + 1)
   }
 
   function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
-    // 少数 WebView 的 changedTouches 是空的，退回 touches。
-    // 两个都没有就忽略这次触摸，避免读 clientX 抛错。
+    if (select.selectMode) return
     const touch = event.changedTouches[0] ?? event.touches[0]
     if (!touch) return
     const target = event.target as Element | null
@@ -97,31 +121,24 @@ export function TripDetail({
   }
 
   function handleTouchEnd(event: TouchEvent<HTMLDivElement>) {
+    if (select.selectMode) return
     const start = touchStartRef.current
     touchStartRef.current = null
-    // 没有成对的 touchstart（例如触摸开始于组件外）时无法计算位移。
     if (!start) return
 
-    // 结束事件没有触点时不算滑动。
     const touch = event.changedTouches[0]
     if (!touch) return
 
     const deltaX = touch.clientX - start.x
     const deltaY = touch.clientY - start.y
-    // 1.5：横向位移必须明显大于纵向，否则当成上下滚动，不切分类。
     if (Math.abs(deltaX) <= Math.abs(deltaY) * 1.5) return
-    // 60px：短滑动忽略，防止轻触或微抖切走分类。
     if (Math.abs(deltaX) <= 60) return
-
-    // 卡片未展开时，左右滑留给卡片自己做露出/删除，这里不切分类。
     if (start.onCard && !start.cardOpen) return
-    // 卡片已展开时，左滑仍留给卡片收起；只有右滑才切到上一个分类。
     if (start.onCard && start.cardOpen && deltaX < 0) return
 
     const index = DETAIL_CATEGORY_VALUES.indexOf(
       detailCategory as (typeof DETAIL_CATEGORY_VALUES)[number],
     )
-    // indexOf 找不到时是 -1。落回 0（全部），避免从 -1 去加减把分类切飞。
     const currentIndex = index >= 0 ? index : 0
 
     if (deltaX > 0) {
@@ -134,6 +151,23 @@ export function TripDetail({
     switchCategory(DETAIL_CATEGORY_VALUES[currentIndex + 1])
   }
 
+  async function confirmBatchDelete() {
+    if (select.batchDeleting || select.selectedCount === 0) return
+    const ids = itemIds.filter((id) => select.selectedIds.has(id))
+    if (ids.length === 0) return
+    select.setBatchDeleting(true)
+    try {
+      await onDeleteMany(ids)
+      select.setConfirmOpen(false)
+      select.exitSelectMode()
+      showToast(`已删除 ${ids.length} 笔账单`)
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '删除失败')
+    } finally {
+      select.setBatchDeleting(false)
+    }
+  }
+
   return (
     <div
       className="flex min-h-full flex-1 flex-col gap-5 px-6 pb-4"
@@ -141,88 +175,103 @@ export function TripDetail({
       onTouchEnd={handleTouchEnd}
     >
       <header
-        // 1.75rem：safe-area 变量缺失时的刘海兜底；0.25rem：顶栏再往下让一点，避免贴住状态栏
         className="sticky top-0 z-40 -mx-6 space-y-2 bg-[#f5f5f4] pb-2"
         style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 0.25rem)' }}
       >
-        <div className="flex items-center justify-between px-4 py-2">
-          <BackButton onClick={onBack} />
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1">
-              {settlementEnabled ? (
+        {select.selectMode ? (
+          <SelectModeHeader
+            selectedCount={select.selectedCount}
+            allSelected={select.allSelected}
+            onCancel={select.exitSelectMode}
+            onToggleSelectAll={select.toggleSelectAll}
+            withSafeArea={false}
+            className="px-4 pt-2"
+          />
+        ) : (
+          <>
+            <div className="flex items-center justify-between px-4 py-2">
+              <BackButton onClick={onBack} />
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-1">
+                  {settlementEnabled ? (
+                    <button
+                      type="button"
+                      className="flex h-11 min-w-11 flex-col items-center justify-center gap-0.5 px-1.5 text-[#7a8a9e] transition-opacity active:opacity-70"
+                      onClick={() => setSettlementOpen(true)}
+                    >
+                      <SettleIcon />
+                      <span className="text-[10px] font-light leading-none">结算</span>
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="flex h-11 min-w-11 flex-col items-center justify-center gap-0.5 px-1.5 text-[#7a8a9e] transition-opacity active:opacity-70"
+                    onClick={onExport}
+                  >
+                    <ExportNavIcon />
+                    <span className="text-[10px] font-light leading-none">导出</span>
+                  </button>
+                </div>
                 <button
                   type="button"
-                  className="flex h-11 min-w-11 flex-col items-center justify-center gap-0.5 px-1.5 text-[#7a8a9e] transition-opacity active:opacity-70"
-                  onClick={() => setSettlementOpen(true)}
+                  className="rounded-full bg-[#4a5568] px-3.5 py-1.5 text-sm font-light text-white transition-opacity active:opacity-80"
+                  onClick={onAdd}
                 >
-                  <SettleIcon />
-                  <span className="text-[10px] font-light leading-none">结算</span>
+                  + 记一笔
                 </button>
-              ) : null}
-              <button
-                type="button"
-                className="flex h-11 min-w-11 flex-col items-center justify-center gap-0.5 px-1.5 text-[#7a8a9e] transition-opacity active:opacity-70"
-                onClick={onExport}
-              >
-                <ExportNavIcon />
-                <span className="text-[10px] font-light leading-none">导出</span>
-              </button>
+              </div>
             </div>
-            <button
-              type="button"
-              className="rounded-full bg-[#4a5568] px-3.5 py-1.5 text-sm font-light text-white transition-opacity active:opacity-80"
-              onClick={onAdd}
-            >
-              + 记一笔
-            </button>
-          </div>
-        </div>
-        <div className="space-y-2 px-6">
-          <h2 className="text-xl font-extralight tracking-wide text-[#4a5568]">{tripName}</h2>
-          {/* 极简文字 Tab：无背景块，选中深色 + 底部短下划线 */}
-          <div
-            ref={categoryTabsRef}
-            className="scrollbar-hide relative flex gap-4 overflow-x-auto pb-1.5"
-          >
-            {['全部', ...CATEGORIES].map((category) => {
-              const value = category === '全部' ? '' : category
-              const selected = detailCategory === value
-              return (
-                <button
-                  key={category}
-                  type="button"
-                  data-category-selected={selected ? 'true' : 'false'}
-                  className={`relative z-[1] min-h-9 shrink-0 pb-1.5 text-sm font-light whitespace-nowrap transition-colors duration-[450ms] ease-in-out ${
-                    selected ? 'text-[#4a5568]' : 'text-[#9ca3af]'
-                  }`}
-                  onClick={() => switchCategory(value)}
-                >
-                  {category}
-                </button>
-              )
-            })}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-0 h-0.5 rounded-full bg-[#4a5568] transition-all duration-[450ms] ease-in-out"
-              style={{
-                left: categoryBar.left,
-                width: categoryBar.width,
-              }}
-            />
-          </div>
-        </div>
+            <div className="space-y-2 px-6">
+              <h2 className="text-xl font-extralight tracking-wide text-[#4a5568]">
+                {tripName}
+              </h2>
+              <div
+                ref={categoryTabsRef}
+                className="scrollbar-hide relative flex gap-4 overflow-x-auto pb-1.5"
+              >
+                {['全部', ...CATEGORIES].map((category) => {
+                  const value = category === '全部' ? '' : category
+                  const selected = detailCategory === value
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      data-category-selected={selected ? 'true' : 'false'}
+                      className={`relative z-[1] min-h-9 shrink-0 pb-1.5 text-sm font-light whitespace-nowrap transition-colors duration-[450ms] ease-in-out ${
+                        selected ? 'text-[#4a5568]' : 'text-[#9ca3af]'
+                      }`}
+                      onClick={() => switchCategory(value)}
+                    >
+                      {category}
+                    </button>
+                  )
+                })}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-0 h-0.5 rounded-full bg-[#4a5568] transition-all duration-[450ms] ease-in-out"
+                  style={{
+                    left: categoryBar.left,
+                    width: categoryBar.width,
+                  }}
+                />
+              </div>
+            </div>
+          </>
+        )}
       </header>
-      {/* 空分类是「全部」，不能当 React key，所以用 all。汇总卡随内容收缩，不再用大 min-h 撑出空白。 */}
+
       <div
         key={detailCategory || 'all'}
         className="detail-fade-in-up flex flex-col gap-4"
       >
-        <Summary
-          tripName={tripName}
-          expenses={expenses}
-          selectedCategory={detailCategory}
-          onSelectCategory={switchCategory}
-        />
+        {!select.selectMode ? (
+          <Summary
+            tripName={tripName}
+            expenses={expenses}
+            selectedCategory={detailCategory}
+            onSelectCategory={switchCategory}
+          />
+        ) : null}
         <div className="flex flex-col">
           {detailCategory && filteredList.length === 0 ? (
             <p className="text-sm font-light text-[#9ca3af]">该分类下暂无记录</p>
@@ -233,6 +282,10 @@ export function TripDetail({
                 resetKey={swipeResetKey}
                 onEdit={onEdit}
                 onDelete={onDelete}
+                selectMode={select.selectMode}
+                selectedIds={select.selectedIds}
+                onEnterSelect={select.enterSelectMode}
+                onToggleSelect={select.toggleSelect}
               />
               {filteredList.length > 0 ? (
                 <p className="mt-6 mb-12 text-center text-xs text-[#b0b8c4]">
@@ -244,8 +297,38 @@ export function TripDetail({
         </div>
       </div>
 
+      {select.selectMode ? (
+        <SelectModeDeleteBar
+          disabled={select.selectedCount === 0}
+          deleting={select.batchDeleting}
+          aboveBottomNav={false}
+          onDelete={() => {
+            if (select.selectedCount === 0) {
+              showToast('请先选择账单')
+              return
+            }
+            select.setConfirmOpen(true)
+          }}
+        />
+      ) : null}
+
+      <BatchDeleteConfirmModal
+        open={select.confirmOpen}
+        title="确认删除"
+        deleting={select.batchDeleting}
+        confirmDisabled={select.batchDeleting || select.selectedCount === 0}
+        onClose={() => select.setConfirmOpen(false)}
+        onConfirm={() => {
+          void confirmBatchDelete()
+        }}
+      >
+        <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+          确认删除选中的 {select.selectedCount} 笔账单吗？数据无法恢复。
+        </p>
+      </BatchDeleteConfirmModal>
+
       <SettlementModal
-        open={settlementOpen}
+        open={settlementOpen && !select.selectMode}
         tripName={tripName}
         expenses={expenses}
         onClose={() => setSettlementOpen(false)}

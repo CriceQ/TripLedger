@@ -3,10 +3,10 @@
  */
 import type { Expense } from '@/types'
 
-/** 提交给上层的草稿：去掉服务端/本地生成的 id、创建者与 pending 标记。 */
+/** 提交给上层的草稿：去掉服务端/本地生成的 id、创建者、时间戳与 pending 标记。 */
 export type ExpenseDraft = Omit<
   Expense,
-  'id' | 'createdById' | 'createdByName' | 'created' | 'isPending'
+  'id' | 'createdById' | 'createdByName' | 'created' | 'updated' | 'isPending'
 >
 /**
  * 表单内部草稿：金额保持字符串，避免受控 input 在输入过程中被 Number 截断小数点。

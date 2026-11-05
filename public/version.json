@@ -1,10 +1,9 @@
 {
-  "version": "1.2.42",
-  "apkUrl": "http://120.77.250.125/pb/downloads/TripLedger-1.2.42-android.apk",
+  "version": "1.2.51",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.2.51/TripLedger-1.2.51-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "修复应用内更新安装失败（解析软件包错误 33）。",
-    "下载后校验文件大小，安装前拷贝到更稳妥的目录并授权安装器。"
+    "✨ 重点更新：\n- 修改记录排版精修：加深字色、收紧左右空隙、展开按钮更清晰"
   ],
-  "notes": "修复应用内更新安装失败（解析软件包错误 33）。\n下载后校验文件大小，安装前拷贝到更稳妥的目录并授权安装器。"
+  "notes": "修改记录排版精修：加深字色、收紧左右空隙、展开按钮更清晰"
 }

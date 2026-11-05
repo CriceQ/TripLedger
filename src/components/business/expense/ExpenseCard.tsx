@@ -1,5 +1,5 @@
 /**
- * @file 单条账单卡片（左滑删除 / 短按编辑 / 长按菜单）
+ * @file 单条账单卡片（左滑删除 / 短按编辑 / 长按多选）
  */
 import { memo, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
@@ -9,6 +9,7 @@ import { getAmountColor, getAmountWashBackground } from '@/utils/getAmountColor'
 import { categoryDotColor } from '@/components/business/Summary'
 import CreatorBadge from '@/components/business/expense/CreatorBadge'
 import { creatorLabel } from '@/components/business/expense/creatorLabel'
+import { SelectCheckCircle } from '@/components/ui/SelectModeChrome'
 import {
   DELETE_WIDTH,
   LONG_PRESS_MS,
@@ -19,13 +20,8 @@ import { suppressGhostClick } from '@/utils/suppressGhostClick'
 
 /**
  * @description
- * 单条账单卡片：左滑删除 + 轻触编辑 + 长按出菜单。
- * memo 比较 expense 引用 / open / selfId，避免列表滚动时无关卡侧重渲。
- * 不比较回调：父级每次 map 都新建函数，纳入比较会让 memo 失效。
- * @param props.expense 当前账单（按引用比较）
- * @param props.open 删除条是否滑开
- * @param props.selfId 当前用户 id，用于「我」角标
- * @returns 可滑动的账单卡片
+ * 单条账单卡片：左滑删除 + 轻触编辑 + 长按进多选。
+ * 多选时保留水彩底与排版，仅叠小圆勾选与轻蒙层。
  */
 const ExpenseCard = memo(function ExpenseCard({
   expense,
@@ -33,7 +29,10 @@ const ExpenseCard = memo(function ExpenseCard({
   onOpenChange,
   onEdit,
   onRequestDelete,
-  onLongPressMenu,
+  onEnterSelect,
+  onToggleSelect,
+  selectMode,
+  checked,
   selfId,
 }: {
   expense: Expense
@@ -41,7 +40,10 @@ const ExpenseCard = memo(function ExpenseCard({
   onOpenChange: (open: boolean) => void
   onEdit: () => void
   onRequestDelete: () => void
-  onLongPressMenu: () => void
+  onEnterSelect: () => void
+  onToggleSelect: () => void
+  selectMode: boolean
+  checked: boolean
   selfId: string
 }) {
   const [offset, setOffset] = useState(open ? -DELETE_WIDTH : 0)
@@ -52,8 +54,19 @@ const ExpenseCard = memo(function ExpenseCard({
   const holdTimerRef = useRef<number | null>(null)
   const when = [expense.date, expense.time].filter(Boolean).join(' ')
   const creator = creatorLabel(expense, selfId)
-  const recordedAt = formatRecordTime(expense.created)
-  // 金额色阶主色：晕染 / 类别小圆点共用，保持左右同色系
+  const displayTime = expense.updated || expense.created
+  const recordedAt = formatRecordTime(displayTime)
+  const createdMs = Date.parse(expense.created.includes('T') ? expense.created : expense.created.replace(' ', 'T'))
+  const updatedMs = Date.parse(
+    (expense.updated || expense.created).includes('T')
+      ? expense.updated || expense.created
+      : (expense.updated || expense.created).replace(' ', 'T'),
+  )
+  // 更新时间明显晚于创建时间 → 视为编辑过（避开毫秒级系统写入抖动）
+  const isEdited =
+    Number.isFinite(createdMs) &&
+    Number.isFinite(updatedMs) &&
+    updatedMs - createdMs > 1500
   const amountColor = getAmountColor(expense.amount)
   const categoryDot = amountColor ?? categoryDotColor(expense.category)
 
@@ -64,18 +77,16 @@ const ExpenseCard = memo(function ExpenseCard({
     }
   }
 
-  // 非拖动时把视觉位移同步到 open 状态（父级强制关闭时也生效）。
   useEffect(() => {
     if (dragging) return
-    setOffset(open ? -DELETE_WIDTH : 0)
-  }, [open, dragging])
+    setOffset(selectMode ? 0 : open ? -DELETE_WIDTH : 0)
+  }, [open, dragging, selectMode])
 
-  // 卸载时清定时器，防止长按回调打到已卸载组件。
   useEffect(() => () => clearHoldTimer(), [])
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    // 仅主指针（左键/单指），忽略右键。
     if (event.button !== 0) return
+    if (selectMode) return
     event.currentTarget.setPointerCapture(event.pointerId)
     startRef.current = { x: event.clientX, y: event.clientY, open }
     movedRef.current = false
@@ -83,18 +94,25 @@ const ExpenseCard = memo(function ExpenseCard({
     clearHoldTimer()
     holdTimerRef.current = window.setTimeout(() => {
       longPressedRef.current = true
+      clearHoldTimer()
+      startRef.current = null
+      setDragging(false)
+      setOffset(0)
+      onOpenChange(false)
+      suppressGhostClick()
+      onEnterSelect()
     }, LONG_PRESS_MS)
     setDragging(true)
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (selectMode) return
     const start = startRef.current
     if (!start) return
 
     const deltaX = event.clientX - start.x
     const deltaY = event.clientY - start.y
 
-    // 纵向主导 → 交给页面滚动，取消本次手势。
     if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaY) > MOVE_THRESHOLD) {
       clearHoldTimer()
       startRef.current = null
@@ -106,11 +124,9 @@ const ExpenseCard = memo(function ExpenseCard({
     if (Math.abs(deltaX) > MOVE_THRESHOLD) {
       movedRef.current = true
       clearHoldTimer()
-      // 已判定为滑动则取消长按，避免滑完又弹出菜单。
       longPressedRef.current = false
     }
 
-    // 未打开时禁止右滑（只能左滑露出删除）。
     if (deltaX > 0 && !start.open) {
       setOffset(0)
       return
@@ -122,6 +138,7 @@ const ExpenseCard = memo(function ExpenseCard({
   }
 
   function finishPointer(event: ReactPointerEvent<HTMLDivElement>) {
+    if (selectMode) return
     const start = startRef.current
     clearHoldTimer()
     startRef.current = null
@@ -130,7 +147,14 @@ const ExpenseCard = memo(function ExpenseCard({
     try {
       event.currentTarget.releasePointerCapture(event.pointerId)
     } catch {
-      // 指针可能已被浏览器提前释放，忽略 InvalidStateError。
+      // ignore
+    }
+
+    if (longPressedRef.current) {
+      longPressedRef.current = false
+      event.preventDefault()
+      event.stopPropagation()
+      return
     }
 
     if (!start) return
@@ -148,33 +172,16 @@ const ExpenseCard = memo(function ExpenseCard({
 
     setOffset(start.open ? -DELETE_WIDTH : 0)
 
-    // 长按松手再开菜单：菜单不会出现在手指正下方。
-    if (longPressedRef.current) {
-      longPressedRef.current = false
-      event.preventDefault()
-      event.stopPropagation()
-      onOpenChange(false)
-      setOffset(0)
-      onLongPressMenu()
-      return
-    }
-
-    // 已打开时轻触：收起删除条，不进入编辑。
     if (start.open) {
       onOpenChange(false)
       setOffset(0)
       return
     }
 
-    // 切断冒泡与默认行为，并吞掉随后幽灵 click，避免编辑页同坐标穿透聚焦。
     event.preventDefault()
     event.stopPropagation()
     suppressGhostClick()
     onEdit()
-  }
-
-  function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
-    finishPointer(event)
   }
 
   function onPointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
@@ -186,99 +193,130 @@ const ExpenseCard = memo(function ExpenseCard({
     try {
       event.currentTarget.releasePointerCapture(event.pointerId)
     } catch {
-      // 取消手势时捕获可能已失效，忽略即可。
+      // ignore
     }
   }
 
+  const cardBody = (
+    <>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{ background: getAmountWashBackground(amountColor) }}
+      />
+      {selectMode && checked ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[#4a5568]/[0.06]"
+        />
+      ) : null}
+      <div className="relative flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+            <p className="shrink-0 whitespace-nowrap text-[11px] font-light text-[#c4c0ba]">
+              {when || expense.date}
+            </p>
+            {creator ? <CreatorBadge creator={creator} /> : null}
+          </div>
+          <p className="truncate text-[17px] font-medium leading-snug text-[#1f2937]">
+            {expense.item}
+          </p>
+          <p className="flex items-center gap-1.5 text-xs font-light text-[#787774]">
+            <span
+              className="h-1.5 w-1.5 shrink-0 rounded-full opacity-70"
+              style={{ backgroundColor: categoryDot }}
+            />
+            {expense.category}
+          </p>
+          {recordedAt ? (
+            <p className="flex min-w-0 items-center gap-1.5 truncate text-[10px] font-light text-[#9b9a97]/80">
+              <span className="truncate">记录于 {recordedAt}</span>
+              {isEdited ? (
+                <span className="shrink-0 text-[9px] tracking-wide text-[#c4c0ba]">已编辑</span>
+              ) : null}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 flex-col items-end justify-center gap-1">
+          <p className="flex items-baseline gap-0.5 leading-none">
+            <span className="text-[10px] font-medium tracking-wide text-[#9b9a97]">
+              {expense.currency}
+            </span>
+            <span className="text-[2rem] font-semibold tabular-nums tracking-tight text-[#111827]">
+              {expense.amount}
+            </span>
+          </p>
+          {expense.isPending ? (
+            <span className="text-[11px] font-light text-[#c4a484]">待同步</span>
+          ) : expense.paymentMethod ? (
+            <p className="text-[11px] font-light text-[#b0b8c4]">{expense.paymentMethod}</p>
+          ) : null}
+        </div>
+      </div>
+    </>
+  )
+
   return (
     <div
-      className="relative overflow-hidden rounded-xl"
+      className={`relative rounded-xl ${selectMode ? 'ml-2 overflow-visible' : 'overflow-hidden'}`}
       data-expense-card="true"
-      data-open={open ? 'true' : 'false'}
+      data-open={selectMode ? 'false' : open ? 'true' : 'false'}
     >
-      <div className="absolute inset-y-0 right-0 flex w-[88px] items-stretch">
-        <button
-          type="button"
-          className="flex w-full items-center justify-center bg-[#ffb7c5] text-sm font-light text-white active:opacity-80"
-          onClick={(event) => {
-            event.stopPropagation()
-            onRequestDelete()
-          }}
-        >
-          删除
-        </button>
-      </div>
+      {!selectMode ? (
+        <div className="absolute inset-y-0 right-0 flex w-[88px] items-stretch">
+          <button
+            type="button"
+            className="flex w-full items-center justify-center bg-[#ffb7c5] text-sm font-light text-white active:opacity-80"
+            onClick={(event) => {
+              event.stopPropagation()
+              onRequestDelete()
+            }}
+          >
+            删除
+          </button>
+        </div>
+      ) : null}
+
+      {selectMode ? (
+        <span className="pointer-events-none absolute -left-2 top-1/2 z-20 -translate-y-1/2">
+          <SelectCheckCircle checked={checked} />
+        </span>
+      ) : null}
 
       <div
         className={`touch-callout-none relative z-[1] overflow-hidden rounded-xl border border-black/[0.03] bg-[#fafaf8] py-4 pr-4 pl-5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] ${
-          dragging ? '' : 'transition-transform duration-200 ease-out'
-        }`}
-        style={{
-          transform: `translateX(${offset}px)`,
-          // 允许纵向滚动，横向由我们自己处理。
-          touchAction: 'pan-y',
-        }}
+          dragging || selectMode ? '' : 'transition-transform duration-200 ease-out'
+        } ${selectMode ? 'active:opacity-90' : ''}`}
+        style={
+          selectMode
+            ? { touchAction: 'pan-y' }
+            : {
+                transform: `translateX(${offset}px)`,
+                touchAction: 'pan-y',
+              }
+        }
+        onClick={
+          selectMode
+            ? () => {
+                onToggleSelect()
+              }
+            : undefined
+        }
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
+        onPointerUp={finishPointer}
         onPointerCancel={onPointerCancel}
       >
-        {/* 左右双向水彩晕染（左弱右强）；暖白纸底上自然消散 */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{ background: getAmountWashBackground(amountColor) }}
-        />
-        <div className="relative flex items-center justify-between gap-3">
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-              <p className="shrink-0 whitespace-nowrap text-[11px] font-light text-[#c4c0ba]">
-                {/* 日期时间为空串时仍回退 date，避免时间行整段空白 */}
-                {when || expense.date}
-              </p>
-              {creator ? <CreatorBadge creator={creator} /> : null}
-            </div>
-            <p className="truncate text-[17px] font-medium leading-snug text-[#1f2937]">
-              {expense.item}
-            </p>
-            <p className="flex items-center gap-1.5 text-xs font-light text-[#787774]">
-              <span
-                className="h-1.5 w-1.5 shrink-0 rounded-full opacity-70"
-                style={{ backgroundColor: categoryDot }}
-              />
-              {expense.category}
-            </p>
-            {recordedAt ? (
-              <p className="truncate text-[10px] font-light text-[#9b9a97]/80">
-                记录于 {recordedAt}
-              </p>
-            ) : null}
-          </div>
-          <div className="flex shrink-0 flex-col items-end justify-center gap-1">
-            <p className="flex items-baseline gap-0.5 leading-none">
-              <span className="text-[10px] font-medium tracking-wide text-[#9b9a97]">
-                {expense.currency}
-              </span>
-              <span className="text-[2rem] font-semibold tabular-nums tracking-tight text-[#111827]">
-                {expense.amount}
-              </span>
-            </p>
-            {expense.isPending ? (
-              <span className="text-[11px] font-light text-[#c4a484]">待同步</span>
-            ) : expense.paymentMethod ? (
-              <p className="text-[11px] font-light text-[#b0b8c4]">
-                {expense.paymentMethod}
-              </p>
-            ) : null}
-          </div>
-        </div>
+        {cardBody}
       </div>
     </div>
   )
 }, (prev, next) =>
   prev.expense === next.expense &&
   prev.open === next.open &&
-  prev.selfId === next.selfId,
+  prev.selfId === next.selfId &&
+  prev.selectMode === next.selectMode &&
+  prev.checked === next.checked,
 )
 
 export default ExpenseCard

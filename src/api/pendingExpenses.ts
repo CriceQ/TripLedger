@@ -109,6 +109,7 @@ export function buildPendingExpense(
     createdById: self.id,
     createdByName: self.name,
     created: new Date().toISOString(),
+    updated: new Date().toISOString(),
     isPending: true,
     spaceId: spaceId.trim(),
   }

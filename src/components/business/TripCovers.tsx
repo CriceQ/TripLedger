@@ -1,18 +1,21 @@
 /**
  * @file 行程封面卡片（必应风景图 + 本地 SVG 兜底）
  * @description
- * 每张卡展示城市、周期和分币种合计；长按打开编辑或删除。
- * 封面先垫本地 SVG，必应图预加载成功后再淡入。URL 记在模块级 Set：
- * 离开再回到明细时卡片会重挂载，缓存图片常常跳过 onLoad，仍要直接显示照片。
- * 改名或删除失败只 toast，弹窗留着，busy 一定在 finally 里放开。
+ * 每张卡展示城市、周期和分币种合计；长按进多选；「…」打开编辑或删除。
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Expense } from '@/types'
 import TripCard from '@/components/business/TripCard'
 import TripCoverDeleteModal from '@/components/business/TripCoverDeleteModal'
 import TripCoverEditModal from '@/components/business/TripCoverEditModal'
 import TripCoverMenuSheet from '@/components/business/TripCoverMenuSheet'
+import {
+  BatchDeleteConfirmModal,
+  SelectModeDeleteBar,
+  SelectModeHeader,
+} from '@/components/ui/SelectModeChrome'
 import { showToast } from '@/components/ui/Toast'
+import { useListSelectMode } from '@/hooks/useListSelectMode'
 import {
   currencyTotals,
   latestDate,
@@ -33,17 +36,13 @@ type TripCoversProps = {
   onGoEntry?: () => void
   onRenameTrip: (oldName: string, newName: string) => Promise<void>
   onDeleteTrip: (name: string) => Promise<void>
+  onDeleteTrips: (names: string[]) => Promise<void>
+  /** 通知外层隐藏页头 / 禁用下拉刷新 */
+  onSelectModeChange?: (active: boolean) => void
 }
 
 /**
- * @description 行程封面列表。无行程时引导去记账；长按后可改名或连同账单删除。
- * @param props.trips 行程名及其日期
- * @param props.expenses 全部账单，内部再按行程名过滤
- * @param props.onSelect 进入该行程明细
- * @param props.onGoEntry 空列表时的「去记账」，不传则不显示按钮
- * @param props.onRenameTrip 确认改名；拒绝时 toast 并保留弹窗
- * @param props.onDeleteTrip 确认删除；拒绝时 toast 并保留弹窗
- * @returns 封面网格，以及编辑、删除确认弹层
+ * @description 行程封面列表。长按多选批量删除；「…」可改名或单删。
  */
 export default function TripCovers({
   trips,
@@ -52,6 +51,8 @@ export default function TripCovers({
   onGoEntry,
   onRenameTrip,
   onDeleteTrip,
+  onDeleteTrips,
+  onSelectModeChange,
 }: TripCoversProps) {
   const [sheetTrip, setSheetTrip] = useState<string | null>(null)
   const [editingTrip, setEditingTrip] = useState<string | null>(null)
@@ -86,14 +87,28 @@ export default function TripCovers({
         })
         .sort(
           (a, b) =>
-            // 无日期当成 9999-99-99：降序时排到最前，空串不会被当成最早
             (b.latest || '9999-99-99').localeCompare(a.latest || '9999-99-99') ||
             a.name.localeCompare(b.name, 'zh'),
         ),
     [trips, expenses],
   )
 
-  // 未打开删除确认时为 0，文案不会走到「N 笔账单」
+  const itemIds = useMemo(() => cards.map((card) => card.name), [cards])
+
+  const select = useListSelectMode({
+    itemIds,
+    historyKey: 'trip-select',
+    onEnterSideEffects: () => {
+      setSheetTrip(null)
+      setEditingTrip(null)
+      setConfirmDelete(null)
+    },
+  })
+
+  useEffect(() => {
+    onSelectModeChange?.(select.selectMode)
+  }, [select.selectMode, onSelectModeChange])
+
   const deleteCount = confirmDelete
     ? expenses.filter((expense) => expense.tripName.trim() === confirmDelete).length
     : 0
@@ -108,7 +123,6 @@ export default function TripCovers({
   }
 
   async function confirmEdit() {
-    // busy 挡住连点：上一次改名还没回来时不再发第二次
     if (!editingTrip || busy) return
     const place = city.trim()
     if (!place) {
@@ -122,10 +136,8 @@ export default function TripCovers({
       setEditingTrip(null)
       showToast('行程已更新')
     } catch (error) {
-      // 父级拒绝时保留编辑弹窗，只提示原因；非 Error 也要有一句可读文案
       showToast(error instanceof Error ? error.message : '更新失败')
     } finally {
-      // 成功失败都解除 busy，否则确认按钮一直禁用
       setBusy(false)
     }
   }
@@ -138,10 +150,26 @@ export default function TripCovers({
       setConfirmDelete(null)
       showToast('行程已删除')
     } catch (error) {
-      // 删除失败保留确认框，方便重试；非 Error 用固定文案
       showToast(error instanceof Error ? error.message : '删除失败')
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function confirmBatchDelete() {
+    if (select.batchDeleting || select.selectedCount === 0) return
+    const names = itemIds.filter((id) => select.selectedIds.has(id))
+    if (names.length === 0) return
+    select.setBatchDeleting(true)
+    try {
+      await onDeleteTrips(names)
+      select.setConfirmOpen(false)
+      select.exitSelectMode()
+      showToast(`已删除 ${names.length} 个行程`)
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '删除失败')
+    } finally {
+      select.setBatchDeleting(false)
     }
   }
 
@@ -164,17 +192,64 @@ export default function TripCovers({
 
   return (
     <>
-      <div className="relative z-0 grid grid-cols-1 gap-4">
+      {select.selectMode ? (
+        <div className="sticky top-0 z-30 -mx-6 mb-3 bg-[#f5f5f4]">
+          <SelectModeHeader
+            selectedCount={select.selectedCount}
+            allSelected={select.allSelected}
+            onCancel={select.exitSelectMode}
+            onToggleSelectAll={select.toggleSelectAll}
+            withSafeArea
+          />
+        </div>
+      ) : null}
+
+      <div className={`relative z-0 grid grid-cols-1 gap-4 ${select.selectMode ? 'pb-40' : ''}`}>
         {cards.map((card) => (
           <TripCard
             key={card.name}
             card={card}
             empty={card.count === 0}
+            selectMode={select.selectMode}
+            checked={select.selectedIds.has(card.name)}
             onSelect={() => onSelect(card.name)}
-            onLongPress={() => setSheetTrip(card.name)}
+            onEnterSelect={() => select.enterSelectMode(card.name)}
+            onToggleSelect={() => select.toggleSelect(card.name)}
+            onMore={() => setSheetTrip(card.name)}
           />
         ))}
       </div>
+
+      {select.selectMode ? (
+        <SelectModeDeleteBar
+          disabled={select.selectedCount === 0}
+          deleting={select.batchDeleting}
+          aboveBottomNav
+          onDelete={() => {
+            if (select.selectedCount === 0) {
+              showToast('请先选择行程')
+              return
+            }
+            select.setConfirmOpen(true)
+          }}
+        />
+      ) : null}
+
+      <BatchDeleteConfirmModal
+        open={select.confirmOpen}
+        title="危险操作"
+        deleting={select.batchDeleting}
+        confirmDisabled={select.batchDeleting || select.selectedCount === 0}
+        confirmLabel="确认删除"
+        onClose={() => select.setConfirmOpen(false)}
+        onConfirm={() => {
+          void confirmBatchDelete()
+        }}
+      >
+        <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+          选中的行程下包含所有账单，删除后行程及账单将彻底清空！是否确认删除？
+        </p>
+      </BatchDeleteConfirmModal>
 
       <TripCoverMenuSheet
         tripName={sheetTrip}
@@ -189,7 +264,7 @@ export default function TripCovers({
       />
 
       <TripCoverEditModal
-        open={Boolean(editingTrip)}
+        open={Boolean(editingTrip) && !select.selectMode}
         busy={busy}
         city={city}
         year={year}
@@ -204,7 +279,7 @@ export default function TripCovers({
       />
 
       <TripCoverDeleteModal
-        open={Boolean(confirmDelete)}
+        open={Boolean(confirmDelete) && !select.selectMode}
         busy={busy}
         deleteCount={deleteCount}
         onClose={() => setConfirmDelete(null)}

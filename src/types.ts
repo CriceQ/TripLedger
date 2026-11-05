@@ -30,7 +30,7 @@ export type Expense = {
   receipt: string
   note: string
   /**
-   * 分类专属扩展（交通：出发地/目的地/车次；住宿：酒店/入住退房等）。
+   * 分类专属扩展（交通：出发地/目的地/车次；住宿：酒店名；门票：景点/场馆）。
    * 无扩展时可为 undefined；值统一存字符串。
    */
   metadata?: Record<string, string>
@@ -40,6 +40,8 @@ export type Expense = {
   createdByName: string
   /** PocketBase 自动日期字段 `created`（ISO）。缺失时为空串。 */
   created: string
+  /** PocketBase 自动日期字段 `updated`（ISO）。用于「记录于 / 已编辑」。 */
+  updated: string
   /** 仅本地：离线或保存失败后，等待上传的标记。 */
   isPending?: boolean
 }

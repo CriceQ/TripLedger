@@ -1,9 +1,9 @@
 /**
- * @file App 全量更新（检查 / 下载 APK / 调起安装）
+ * @file App 全量更新（检查 / 系统下载 APK）
  * @description
  * 清单优先读 PocketBase `/version.json`（或 VITE_UPDATE_MANIFEST_URL），失败再回退 GitHub Releases。
- * APK 缓存在 Cache 目录且按版本固定文件名，避免重复下载与嵌套路径 ENOENT。
- * 已是最新版时清理旧缓存元数据，防止误提示「可直接安装」。
+ * Android 全量包交给系统浏览器/下载管理器（Browser.open），避免 App 内 fetch 切后台断流却误判成功。
+ * 旧的应用内 Filesystem.downloadFile 路径仍保留严格体积校验，仅作兜底，默认 UI 不再走。
  */
 import { App } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
@@ -18,12 +18,35 @@ export type AppReleaseInfo = {
   iosUrl?: string
   /** 旧版纯文本 changelog / GitHub body */
   notes?: string
-  /** version.json 的 releaseNotes（数组或字符串） */
+  /** version.json 的 releaseNotes：多段字符串（可含换行），或解析自 highlight/optimize/fix */
   releaseNotes?: string[] | string
 }
 
 /**
- * @description 从 JSON 多字段别名解析更新说明，兼容新旧清单
+ * @description 把 highlight / optimize / fix 对象收成多段文字（每段可含换行）
+ */
+function sectionsFromNotesObject(raw: Record<string, unknown>): string[] | undefined {
+  const labels: { key: string; title: string }[] = [
+    { key: 'highlight', title: '重点新增' },
+    { key: 'optimize', title: '体验优化' },
+    { key: 'fix', title: '问题修复' },
+  ]
+  const sections: string[] = []
+  for (const { key, title } of labels) {
+    const value = raw[key]
+    if (!Array.isArray(value)) continue
+    const items = value
+      .map((item) => String(item ?? '').trim())
+      .filter(Boolean)
+    if (items.length === 0) continue
+    sections.push(`${title}：\n${items.map((item) => `- ${item}`).join('\n')}`)
+  }
+  return sections.length > 0 ? sections : undefined
+}
+
+/**
+ * @description 从 JSON 多字段别名解析更新说明，兼容新旧清单。
+ * 支持：string[]（元素内可含 \\n）、{ highlight, optimize, fix }、纯字符串。
  */
 function parseReleaseNotes(data: Record<string, unknown>): string[] | string | undefined {
   const raw = data.releaseNotes ?? data.release_notes
@@ -32,6 +55,10 @@ function parseReleaseNotes(data: Record<string, unknown>): string[] | string | u
       .map((item) => String(item ?? '').trim())
       .filter(Boolean)
     return items.length > 0 ? items : undefined
+  }
+  if (raw && typeof raw === 'object') {
+    const fromObject = sectionsFromNotesObject(raw as Record<string, unknown>)
+    if (fromObject) return fromObject
   }
   if (typeof raw === 'string' && raw.trim()) return raw.trim()
 
@@ -239,18 +266,33 @@ export function clearApkCacheMeta(): void {
 }
 
 /**
- * @description 若 Cache 中存在 path 则返回可安装 file URI
+ * @description 删除本地坏包（切后台半截文件等）
  */
-async function resolveCacheUri(path: string): Promise<string | null> {
+async function deleteLocalApk(path: string): Promise<void> {
+  try {
+    await Filesystem.deleteFile({ path, directory: APK_DIR })
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * @description 若文件存在且体积可信则返回可安装 file URI；否则删掉坏包。
+ * @param expectedSize HEAD 拿到的 Content-Length；0 表示无法校验，仅做最小体积检查
+ */
+async function resolveCacheUri(
+  path: string,
+  expectedSize = 0,
+): Promise<string | null> {
   try {
     const st = await Filesystem.stat({ path, directory: APK_DIR })
     const size = Number(st.size) || 0
     if (size < MIN_APK_BYTES) {
-      try {
-        await Filesystem.deleteFile({ path, directory: APK_DIR })
-      } catch {
-        // ignore
-      }
+      await deleteLocalApk(path)
+      return null
+    }
+    if (expectedSize > 0 && size !== expectedSize) {
+      await deleteLocalApk(path)
       return null
     }
     const uri = await Filesystem.getUri({ path, directory: APK_DIR })
@@ -289,24 +331,40 @@ export async function findCachedApk(
   const wantUrl = apkUrl.trim()
   if (!wantVersion || !wantUrl) return null
 
+  // 有 Content-Length 时必须一致，杜绝切后台半截包被当成可安装
+  const expectedSize = await fetchApkContentLength(wantUrl)
+
   const meta = readApkCacheMeta()
   if (
     meta &&
     meta.version === wantVersion &&
     meta.apkUrl === wantUrl
   ) {
-    const uri = await resolveCacheUri(meta.path)
+    const uri = await resolveCacheUri(meta.path, expectedSize)
     if (uri) return uri
+    clearApkCacheMeta()
   }
 
   // meta 丢失但文件还在：按稳定文件名找回并回写 meta
   const path = apkCachePath(wantVersion)
-  const uri = await resolveCacheUri(path)
+  const uri = await resolveCacheUri(path, expectedSize)
   if (uri) {
     writeApkCacheMeta({ version: wantVersion, apkUrl: wantUrl, path })
     return uri
   }
   return null
+}
+
+/**
+ * @description Android：把 APK 链接交给系统浏览器/下载管理器。
+ * 切后台由系统 DownloadManager 续传，避免 App 内流中断却误判成功。
+ */
+export async function openSystemApkDownload(apkUrl: string): Promise<void> {
+  const url = apkUrl.trim()
+  if (!url) throw new Error('缺少 APK 下载地址')
+  // 清掉可能半截的应用内缓存，避免之后误提示「可直接安装」
+  clearApkCacheMeta()
+  await Browser.open({ url })
 }
 
 /**
@@ -348,6 +406,12 @@ export async function downloadApk(
   // 同版本固定路径：二次更新覆盖同一文件，不堆积垃圾
   const path = apkCachePath(version)
   const expectedSize = await fetchApkContentLength(apkUrl)
+  let backgrounded = false
+  const onVisibility = () => {
+    if (document.hidden) backgrounded = true
+  }
+  document.addEventListener('visibilitychange', onVisibility)
+
   const progressHandle = await Filesystem.addListener('progress', (event) => {
     const total = Number(event.contentLength) || expectedSize || 0
     // 部分服务器不给 Content-Length：无法算百分比则跳过，避免 NaN
@@ -377,23 +441,18 @@ export async function downloadApk(
     const st = await Filesystem.stat({ path, directory: APK_DIR })
     const size = Number(st.size) || 0
     if (size < MIN_APK_BYTES) {
-      try {
-        await Filesystem.deleteFile({ path, directory: APK_DIR })
-      } catch {
-        // ignore
-      }
-      throw new Error('下载的安装包过小，可能不完整，请重试')
+      await deleteLocalApk(path)
+      throw new Error('下载中断，请重试')
     }
-    // 有 Content-Length 时必须一致，否则小米会报「解析软件包时出现问题」
+    // 有 Content-Length 时必须严格相等，否则禁止安装
     if (expectedSize > 0 && size !== expectedSize) {
-      try {
-        await Filesystem.deleteFile({ path, directory: APK_DIR })
-      } catch {
-        // ignore
-      }
-      throw new Error(
-        `安装包大小不符（${size}/${expectedSize}），请检查网络后重试`,
-      )
+      await deleteLocalApk(path)
+      throw new Error('下载中断，请重试')
+    }
+    // 切过后台且拿不到 Content-Length：宁可让用户重下，也不装可能半截的包
+    if (backgrounded && expectedSize <= 0) {
+      await deleteLocalApk(path)
+      throw new Error('下载中断，请重试')
     }
 
     onProgress(100)
@@ -409,6 +468,7 @@ export async function downloadApk(
     })
     return local
   } finally {
+    document.removeEventListener('visibilitychange', onVisibility)
     await progressHandle.remove()
   }
 }
