@@ -1,10 +1,10 @@
 {
-  "version": "1.2.53",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.2.53/TripLedger-1.2.53-android.apk",
+  "version": "1.2.54",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.2.54/TripLedger-1.2.54-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "✨ 重点更新：\n- 并规范化为 HH:mm",
-    "🐞 问题修复：\n- 修复导入时间：兼容中文冒号 12：55 等格式"
+    "✨ 重点更新：\n- 避免短名匹配不到导入账单",
+    "🐞 问题修复：\n- 修复「本次行程已记」跳转：用完整行程名打开详情"
   ],
-  "notes": "修复导入时间：兼容中文冒号 12：55 等格式，并规范化为 HH:mm"
+  "notes": "修复「本次行程已记」跳转：用完整行程名打开详情，避免短名匹配不到导入账单"
 }

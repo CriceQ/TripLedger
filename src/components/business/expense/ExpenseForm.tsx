@@ -280,8 +280,9 @@ export default function ExpenseForm({
   const secondaryTotals = tripOverview?.totals.slice(1) ?? []
 
   function handleOpenTripDetail() {
-    const tripName =
-      tripOverview?.name.trim() || currentTrip?.trim() || draft.tripName.trim()
+    // 必须用完整行程名（如「珠海2026年10月」）去足迹筛选。
+    // tripOverview.name 是展示用短名（去掉年月），拿去匹配会变成 0 笔空列表。
+    const tripName = currentTrip?.trim() || draft.tripName.trim()
     if (!tripName) {
       showToast('暂无行程')
       return
