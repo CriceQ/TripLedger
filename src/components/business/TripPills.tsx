@@ -1,8 +1,8 @@
 /**
  * @file 行程胶囊条（横滑选择 / 搜索 / 新建）
  * @description
- * 行程名是「城市 + YYYY年M月」。横滑只露出城市，选中项滚进视口。
- * 搜索和城市联想点到区域外就收起，避免挡住胶囊；新建确认后立刻选中这条行程。
+ * 行程名是「城市 + YYYY年M月」。胶囊永远只显示城市；同城多个行程时点选弹出年月列表，
+ * 避免把标签撑长。选中后只改 currentTrip，记一笔草稿其它字段保留。
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { searchPlaces } from '@/data/cities'
@@ -34,6 +34,28 @@ function tripCityLabel(name: string) {
       .replace(/\s+/g, ' ')
       .trim() || name // 全是分隔符时仍显示原名
   )
+}
+
+/** @description 从完整行程名取出「YYYY年M月」；没有年月后缀则 null */
+function tripPeriodLabel(name: string): string | null {
+  const match = name.trim().match(/(\d{4}年\d{1,2}月)$/)
+  return match?.[1] ?? null
+}
+
+/** @description 同城行程列表（按 trips 原序） */
+function tripsForCity(trips: readonly string[], city: string): string[] {
+  return trips.filter((name) => tripCityLabel(name) === city)
+}
+
+/**
+ * @description 弹窗/搜索里的区分文案：优先年月；同城同月冲突则回退全名。
+ */
+function tripPickLabel(tripName: string, siblings: readonly string[]): string {
+  const period = tripPeriodLabel(tripName)
+  if (!period) return tripName
+  const samePeriod = siblings.filter((name) => tripPeriodLabel(name) === period)
+  if (samePeriod.length > 1) return tripName
+  return period
 }
 
 /**
@@ -105,6 +127,8 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
   const [cityOpen, setCityOpen] = useState(false)
   const [year, setYear] = useState(() => currentYearMonth().year)
   const [month, setMonth] = useState(() => currentYearMonth().month)
+  /** 同城多行程时的选择弹窗：存城市名 */
+  const [pickCity, setPickCity] = useState<string | null>(null)
   const cityRef = useRef<HTMLDivElement>(null)
   const searchWrapRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -113,6 +137,21 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
   const cityMatches = cityOpen ? searchPlaces(city) : []
   const queryTrimmed = query.trim()
   const dropdownOpen = searchOpen && queryTrimmed.length > 0
+  const pickOpen = Boolean(pickCity)
+  const pickSiblings = useMemo(
+    () => (pickCity ? tripsForCity(trips, pickCity) : []),
+    [trips, pickCity],
+  )
+
+  /** 城市 → 同城行程数，用于胶囊旁极小「·」提示 */
+  const cityCounts = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const name of trips) {
+      const key = tripCityLabel(name)
+      map.set(key, (map.get(key) ?? 0) + 1)
+    }
+    return map
+  }, [trips])
 
   const filteredTrips = useMemo(() => {
     const q = queryTrimmed.toLowerCase()
@@ -154,10 +193,31 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [cityOpen])
 
-  function selectTrip(name: string) {
-    onChange(name)
+  function selectTrip(name: string, { toast = true }: { toast?: boolean } = {}) {
+    const next = name.trim()
+    if (!next) return
+    const changed = next !== (value ?? '').trim()
+    onChange(next)
     setQuery('')
     setSearchOpen(false)
+    setPickCity(null)
+    if (!toast || !changed) return
+    const cityLabel = tripCityLabel(next)
+    const period = tripPeriodLabel(next)
+    showToast(period ? `已切换至「${cityLabel} · ${period}」` : `已切换至「${cityLabel}」`)
+  }
+
+  /**
+   * 点胶囊：同城仅 1 条直接切；≥2 条打开年月选择，避免误切到错误月份。
+   */
+  function handlePillClick(tripName: string) {
+    const cityLabel = tripCityLabel(tripName)
+    const siblings = tripsForCity(trips, cityLabel)
+    if (siblings.length <= 1) {
+      selectTrip(siblings[0] ?? tripName)
+      return
+    }
+    setPickCity(cityLabel)
   }
 
   function openCreate() {
@@ -185,7 +245,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
     const name = `${place}${year}年${Number(month)}月`
     onCreateTrip?.(name) // 父组件未传创建回调时只切换选中，不报错
     closeCreate()
-    onChange(name)
+    selectTrip(name)
   }
 
   // 2020 起共 11 年（到 2030）：覆盖已有行程并留一点未来，滚轮不无限拉长
@@ -235,11 +295,14 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
                 ) : (
                   filteredTrips.map((name) => {
                     const selected = name === value
+                    const cityLabel = tripCityLabel(name)
+                    const siblings = tripsForCity(trips, cityLabel)
+                    const period = tripPickLabel(name, siblings)
                     return (
                       <button
                         key={name}
                         type="button"
-                        className={`flex min-h-11 w-full items-center px-3 text-left text-sm font-light ${
+                        className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 text-left text-sm font-light ${
                           selected ? 'bg-[#4a5568]/5 text-[#4a5568]' : 'text-[#4a5568]'
                         }`}
                         onMouseDown={(event) => {
@@ -248,7 +311,12 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
                           selectTrip(name)
                         }}
                       >
-                        {tripCityLabel(name)}
+                        <span className="truncate">{cityLabel}</span>
+                        {period !== cityLabel ? (
+                          <span className="shrink-0 text-xs font-light text-[#9ca3af]">
+                            {period}
+                          </span>
+                        ) : null}
                       </button>
                     )
                   })
@@ -263,6 +331,8 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
               <div className="flex w-max items-center gap-1">
                 {trips.map((name) => {
                   const selected = name === value
+                  const cityLabel = tripCityLabel(name)
+                  const multi = (cityCounts.get(cityLabel) ?? 0) > 1
                   return (
                     <button
                       key={name}
@@ -273,9 +343,14 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
                           ? 'bg-white font-semibold text-[#1e293b] shadow-[0_2px_8px_rgba(0,0,0,0.05)]'
                           : 'bg-transparent font-light text-[#94a3b8] shadow-none'
                       }`}
-                      onClick={() => onChange(name)}
+                      onClick={() => handlePillClick(name)}
                     >
-                      {tripCityLabel(name)}
+                      {cityLabel}
+                      {multi ? (
+                        <span className="ml-0.5 font-light text-[#cbd5e1]" aria-hidden="true">
+                          ·
+                        </span>
+                      ) : null}
                     </button>
                   )
                 })}
@@ -304,6 +379,45 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
           </div>
         )}
       </div>
+
+      <CenterModal
+        open={pickOpen}
+        title="选择本次记账的行程"
+        onClose={() => setPickCity(null)}
+        showFooter={false}
+      >
+        <div className="px-2 pb-3 pt-1">
+          {pickCity ? (
+            <p className="mb-1 px-3 text-center text-xs font-light text-[#94a3b8]">
+              {pickCity}
+            </p>
+          ) : null}
+          <ul>
+            {pickSiblings.map((name) => {
+              const selected = name === value
+              const label = tripPickLabel(name, pickSiblings)
+              return (
+                <li key={name}>
+                  <button
+                    type="button"
+                    className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-sm ${
+                      selected
+                        ? 'bg-[#4a5568]/5 font-medium text-[#1e293b]'
+                        : 'font-light text-[#4a5568] active:bg-[#f8fafc]'
+                    }`}
+                    onClick={() => selectTrip(name)}
+                  >
+                    <span className="truncate">{label}</span>
+                    {selected ? (
+                      <span className="shrink-0 text-xs font-light text-[#94a3b8]">当前</span>
+                    ) : null}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </CenterModal>
 
       <CenterModal
         open={creating}
