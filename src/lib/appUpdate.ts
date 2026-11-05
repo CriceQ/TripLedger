@@ -46,6 +46,12 @@ type ApkInstallerPlugin = {
 /** 原生 FileProvider 安装插件（仅 Android） */
 const ApkInstaller = registerPlugin<ApkInstallerPlugin>('ApkInstaller')
 
+/** 下载目录：External 比 Cache 更不易被系统清半截，小米装包也更稳 */
+const APK_DIR = Directory.External
+
+/** 过小几乎必是坏包 / 错误页 */
+const MIN_APK_BYTES = 1024 * 1024
+
 /** GitHub Releases API：清单与自建 version.json 都不可用时的兜底 */
 const GITHUB_LATEST =
   'https://api.github.com/repos/CriceQ/TripLedger/releases/latest'
@@ -237,11 +243,35 @@ export function clearApkCacheMeta(): void {
  */
 async function resolveCacheUri(path: string): Promise<string | null> {
   try {
-    await Filesystem.stat({ path, directory: Directory.Cache })
-    const uri = await Filesystem.getUri({ path, directory: Directory.Cache })
+    const st = await Filesystem.stat({ path, directory: APK_DIR })
+    const size = Number(st.size) || 0
+    if (size < MIN_APK_BYTES) {
+      try {
+        await Filesystem.deleteFile({ path, directory: APK_DIR })
+      } catch {
+        // ignore
+      }
+      return null
+    }
+    const uri = await Filesystem.getUri({ path, directory: APK_DIR })
     return uri.uri || null
   } catch {
     return null
+  }
+}
+
+/**
+ * @description HEAD 取 Content-Length；拿不到则返回 0（跳过严格比对）。
+ */
+async function fetchApkContentLength(apkUrl: string): Promise<number> {
+  try {
+    const res = await fetch(apkUrl, { method: 'HEAD', cache: 'no-store' })
+    if (!res.ok) return 0
+    const raw = res.headers.get('content-length')
+    const n = Number(raw)
+    return Number.isFinite(n) && n > 0 ? n : 0
+  } catch {
+    return 0
   }
 }
 
@@ -317,8 +347,9 @@ export async function downloadApk(
 
   // 同版本固定路径：二次更新覆盖同一文件，不堆积垃圾
   const path = apkCachePath(version)
+  const expectedSize = await fetchApkContentLength(apkUrl)
   const progressHandle = await Filesystem.addListener('progress', (event) => {
-    const total = Number(event.contentLength) || 0
+    const total = Number(event.contentLength) || expectedSize || 0
     // 部分服务器不给 Content-Length：无法算百分比则跳过，避免 NaN
     if (total <= 0) return
     const percent = Math.max(
@@ -330,7 +361,7 @@ export async function downloadApk(
 
   try {
     try {
-      await Filesystem.deleteFile({ path, directory: Directory.Cache })
+      await Filesystem.deleteFile({ path, directory: APK_DIR })
     } catch {
       // 文件本就不存在：忽略
     }
@@ -338,13 +369,36 @@ export async function downloadApk(
     const result = await Filesystem.downloadFile({
       url: apkUrl,
       path,
-      directory: Directory.Cache,
+      directory: APK_DIR,
       progress: true,
       recursive: true,
     })
+
+    const st = await Filesystem.stat({ path, directory: APK_DIR })
+    const size = Number(st.size) || 0
+    if (size < MIN_APK_BYTES) {
+      try {
+        await Filesystem.deleteFile({ path, directory: APK_DIR })
+      } catch {
+        // ignore
+      }
+      throw new Error('下载的安装包过小，可能不完整，请重试')
+    }
+    // 有 Content-Length 时必须一致，否则小米会报「解析软件包时出现问题」
+    if (expectedSize > 0 && size !== expectedSize) {
+      try {
+        await Filesystem.deleteFile({ path, directory: APK_DIR })
+      } catch {
+        // ignore
+      }
+      throw new Error(
+        `安装包大小不符（${size}/${expectedSize}），请检查网络后重试`,
+      )
+    }
+
     onProgress(100)
 
-    const uri = await Filesystem.getUri({ path, directory: Directory.Cache })
+    const uri = await Filesystem.getUri({ path, directory: APK_DIR })
     const local = uri.uri || result.path
     if (!local) throw new Error('下载完成但未找到安装包路径')
 
