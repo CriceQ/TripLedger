@@ -40,14 +40,19 @@ const MINUTES = Array.from({ length: 60 }, (_, minute) => {
  * @returns 补零后的时与分；格式或范围不对时 null
  */
 function parseTime(value: string) {
-  const match = /^(\d{2}):(\d{2})$/.exec(value)
+  // 兼容导入时的中文冒号「12：55」、一位时分「9:5」
+  const normalized = value.trim().replace(/\uFF1A/g, ':').replace(/\s+/g, '')
+  const match = /^(\d{1,2}):(\d{1,2})$/.exec(normalized)
   // 空串或「选择时间」都不是时间
   if (!match) return null
   const hour = Number(match[1])
   const minute = Number(match[2])
-  // 正则只保证两位数字，24:00、12:99 仍要拒掉
+  // 正则只保证数字，24:00、12:99 仍要拒掉
   if (hour > 23 || minute > 59) return null
-  return { hour: match[1], minute: match[2] }
+  return {
+    hour: String(hour).padStart(2, '0'),
+    minute: String(minute).padStart(2, '0'),
+  }
 }
 
 /**

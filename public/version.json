@@ -1,9 +1,10 @@
 {
-  "version": "1.2.52",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.2.52/TripLedger-1.2.52-android.apk",
+  "version": "1.2.53",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.2.53/TripLedger-1.2.53-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "✨ 重点更新：\n- 修改记录 Diff 去掉色块背景\n- 改用细线分隔\n- 更干净"
+    "✨ 重点更新：\n- 并规范化为 HH:mm",
+    "🐞 问题修复：\n- 修复导入时间：兼容中文冒号 12：55 等格式"
   ],
-  "notes": "修改记录 Diff 去掉色块背景，改用细线分隔，更干净"
+  "notes": "修复导入时间：兼容中文冒号 12：55 等格式，并规范化为 HH:mm"
 }

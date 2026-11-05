@@ -437,6 +437,32 @@ function excelSerialToDateString(value: number): string {
   return `${parsed.y}-${month}-${day}`
 }
 
+/**
+ * @description 把表格里的时间收成 HH:mm。
+ * 兼容：Excel 序列号小数、中文冒号「12：55」、H:mm、HH:mm:ss、带空格。
+ */
+function normalizeTimeCell(value: unknown): string {
+  if (value === null || value === undefined || value === '') return ''
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const parsed = XLSX.SSF.parse_date_code(value)
+    if (!parsed) return ''
+    return `${String(parsed.H).padStart(2, '0')}:${String(parsed.M).padStart(2, '0')}`
+  }
+  // 全角冒号、点号分隔、前后空白 → 半角 HH:mm
+  const raw = String(value)
+    .trim()
+    .replace(/\uFF1A/g, ':') // ：
+    .replace(/[．.]/g, ':')
+    .replace(/\s+/g, '')
+  const match = /^(\d{1,2}):(\d{1,2})(?::\d{1,2})?$/.exec(raw)
+  if (!match) return ''
+  const hour = Number(match[1])
+  const minute = Number(match[2])
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return ''
+  if (hour > 23 || minute > 59) return ''
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+}
+
 function normalizeSheetMatrix(matrix: unknown[][]): unknown[][] {
   if (matrix.length === 0) return matrix
   const headers = (matrix[0] ?? []).map((value) => String(value ?? ''))
@@ -450,14 +476,8 @@ function normalizeSheetMatrix(matrix: unknown[][]): unknown[][] {
     if (dateCol >= 0 && typeof next[dateCol] === 'number') {
       next[dateCol] = excelSerialToDateString(next[dateCol] as number)
     }
-    if (timeCol >= 0 && typeof next[timeCol] === 'number') {
-      // 时间在 Excel 里也是同一套序列号的小数部分，所以仍用 parse_date_code。账单只存到分，不要秒。
-      const parsed = XLSX.SSF.parse_date_code(next[timeCol] as number)
-      if (parsed) {
-        const hour = String(parsed.H).padStart(2, '0')
-        const minute = String(parsed.M).padStart(2, '0')
-        next[timeCol] = `${hour}:${minute}`
-      }
+    if (timeCol >= 0) {
+      next[timeCol] = normalizeTimeCell(next[timeCol])
     }
     return next
   })
