@@ -9,12 +9,13 @@ import { fetchExpenses } from '@/api/expenses'
 import {
   mergeExpensesWithPending,
 } from '@/api/pendingExpenses'
-import { withTimeout } from '@/api/pocketbase'
+import { isRequestAborted, withTimeout } from '@/api/pocketbase'
 import {
   deleteTripWithExpenses,
   ensureTrip,
-  fetchTripNames,
+  fetchTrips,
   renameTrip,
+  updateTripBudget,
 } from '@/api/trips'
 import { showToast } from '@/components/ui/Toast'
 import { loadCurrentTrip, saveCurrentTrip } from '@/storage'
@@ -47,6 +48,36 @@ export function useTripsController({
 }: UseTripsControllerArgs) {
   const [currentTrip, setCurrentTrip] = useState<string | null>(() => loadCurrentTrip())
   const [savedTrips, setSavedTrips] = useState<string[]>([])
+  /** 行程名 → 预算（正数，基准币）；未设置不在 map 里或值为 null */
+  const [tripBudgets, setTripBudgets] = useState<Record<string, number | null>>({})
+  /** 行程名 → PocketBase created（ISO）；无服务端记录时为空串 */
+  const [tripCreated, setTripCreated] = useState<Record<string, string>>({})
+
+  function mergeBudgetMap(
+    names: string[],
+    budgets: Record<string, number | null>,
+  ): Record<string, number | null> {
+    const next: Record<string, number | null> = {}
+    for (const name of names) {
+      const key = name.trim()
+      if (!key) continue
+      next[key] = key in budgets ? budgets[key] : null
+    }
+    return next
+  }
+
+  function mergeCreatedMap(
+    names: string[],
+    created: Record<string, string>,
+  ): Record<string, string> {
+    const next: Record<string, string> = {}
+    for (const name of names) {
+      const key = name.trim()
+      if (!key) continue
+      next[key] = created[key] ?? ''
+    }
+    return next
+  }
 
   /**
    * 行程胶囊和封面的数据源。按该行程最近一笔日期从新到旧；没有账单的行程用哨兵日期排到后面。
@@ -99,17 +130,27 @@ export function useTripsController({
 
   /**
    * 在当前账本下确保一条行程存在。没有账本时只提示，不发请求。
+   * @param budget 选填正数预算；空/无效则不写字段
    */
-  async function handleCreateTrip(name: string) {
+  async function handleCreateTrip(name: string, budget?: number | null) {
     if (!currentSpaceId) {
       showToast('请先选择账本')
       return
     }
     try {
-      const saved = await ensureTrip(name, currentSpaceId)
+      const saved = await ensureTrip(name, currentSpaceId, budget)
       if (!saved) return
       setSavedTrips((current) =>
         current.includes(saved) ? current : [saved, ...current.filter((item) => item !== saved)],
+      )
+      setTripBudgets((current) => ({
+        ...current,
+        [saved]: budget != null && budget > 0 ? budget : null,
+      }))
+      setTripCreated((current) =>
+        current[saved]
+          ? current
+          : { ...current, [saved]: new Date().toISOString() },
       )
     } catch (error) {
       // 创建失败只提示，不把异常抛进渲染。非 Error 抛出时也要有一句可读文案。
@@ -119,17 +160,37 @@ export function useTripsController({
 
   /**
    * 重命名当前账本里的行程，并同步内存中的行程名和账单上的 tripName。
-   * 没有账本时抛错，让确认框能停住，而不是静默成功。
+   * 可同时写入预算（undefined 表示不改）。
    */
-  async function handleRenameTrip(oldName: string, newName: string) {
+  async function handleRenameTrip(
+    oldName: string,
+    newName: string,
+    budget?: number | null,
+  ) {
     if (!currentSpaceId) {
       showToast('请先选择群组')
       throw new Error('请先选择群组')
     }
     const next = await renameTrip(oldName, newName, currentSpaceId)
+    let nextBudget =
+      budget === undefined
+        ? (tripBudgets[oldName] ?? tripBudgets[next] ?? null)
+        : budget
+    if (budget !== undefined) {
+      nextBudget = await updateTripBudget(next, currentSpaceId, budget)
+    }
     setSavedTrips((current) => {
       const without = current.filter((item) => item !== oldName && item !== next)
       return [next, ...without]
+    })
+    setTripBudgets((current) => {
+      const { [oldName]: _removed, ...rest } = current
+      return { ...rest, [next]: nextBudget ?? null }
+    })
+    setTripCreated((current) => {
+      const prevCreated = current[oldName] ?? current[next] ?? ''
+      const { [oldName]: _removed, ...rest } = current
+      return { ...rest, [next]: prevCreated }
     })
     setExpenses((current) =>
       current.map((expense) =>
@@ -150,6 +211,14 @@ export function useTripsController({
     }
     await deleteTripWithExpenses(name, currentSpaceId)
     setSavedTrips((current) => current.filter((item) => item !== name))
+    setTripBudgets((current) => {
+      const { [name]: _removed, ...rest } = current
+      return rest
+    })
+    setTripCreated((current) => {
+      const { [name]: _removed, ...rest } = current
+      return rest
+    })
     setExpenses((current) => current.filter((expense) => expense.tripName.trim() !== name))
     if (currentTrip === name) chooseTrip(null)
     if (selectedTrip === name) {
@@ -180,10 +249,20 @@ export function useTripsController({
     const deletedSet = new Set(deleted)
 
     if (deleted.length > 0) {
-      setSavedTrips((current) => current.filter((item) => !deletedSet.has(item)))
-      setExpenses((current) =>
-        current.filter((expense) => !deletedSet.has(expense.tripName.trim())),
-      )
+    setSavedTrips((current) => current.filter((item) => !deletedSet.has(item)))
+    setTripBudgets((current) => {
+      const next = { ...current }
+      for (const name of deletedSet) delete next[name]
+      return next
+    })
+    setTripCreated((current) => {
+      const next = { ...current }
+      for (const name of deletedSet) delete next[name]
+      return next
+    })
+    setExpenses((current) =>
+      current.filter((expense) => !deletedSet.has(expense.tripName.trim())),
+    )
       if (currentTrip && deletedSet.has(currentTrip)) chooseTrip(null)
       if (selectedTrip && deletedSet.has(selectedTrip)) {
         setSelectedTrip(null)
@@ -214,22 +293,70 @@ export function useTripsController({
     const spaceId = currentSpaceId
     const startedAt = Date.now()
     try {
-      const [names, list] = await Promise.all([
-        withTimeout(fetchTripNames(spaceId), 15000, '行程同步超时'),
-        withTimeout(fetchExpenses(spaceId), 15000, '账单同步超时'),
+      // requestKey: null — 下拉刷新不被同账本其它拉取 autoCancel 顶掉（否则误报「刷新失败」）
+      // allSettled — 行程/账单一侧失败不拖死另一侧
+      const tripResult = await Promise.allSettled([
+        withTimeout(fetchTrips(spaceId, { requestKey: null }), 15000, '行程同步超时'),
+        withTimeout(fetchExpenses(spaceId, { requestKey: null }), 15000, '账单同步超时'),
       ])
-      setExpenses(sortExpenses(mergeExpensesWithPending(list, spaceId)))
-      const fromExpenses = list
-        .map((expense) => expense.tripName.trim())
-        .filter(Boolean)
-      setSavedTrips([...new Set([...names, ...fromExpenses])])
+      const tripRows =
+        tripResult[0].status === 'fulfilled' ? tripResult[0].value : null
+      const list =
+        tripResult[1].status === 'fulfilled' ? tripResult[1].value : null
+
+      if (list) {
+        setExpenses(sortExpenses(mergeExpensesWithPending(list, spaceId)))
+      }
+      if (tripRows) {
+        const fromExpenses = (list ?? [])
+          .map((expense) => expense.tripName.trim())
+          .filter(Boolean)
+        const names = tripRows.map((row) => row.name)
+        const mergedNames = [...new Set([...names, ...fromExpenses])]
+        const budgetMap: Record<string, number | null> = {}
+        const createdMap: Record<string, string> = {}
+        for (const row of tripRows) {
+          budgetMap[row.name] = row.budget
+          createdMap[row.name] = row.created
+        }
+        setSavedTrips(mergedNames)
+        setTripBudgets(mergeBudgetMap(mergedNames, budgetMap))
+        setTripCreated(mergeCreatedMap(mergedNames, createdMap))
+      } else if (list) {
+        // 仅账单成功：至少用账单里的行程名刷新封面列表
+        const fromExpenses = [
+          ...new Set(
+            list.map((expense) => expense.tripName.trim()).filter(Boolean),
+          ),
+        ]
+        if (fromExpenses.length > 0) {
+          setSavedTrips((current) => [
+            ...new Set([...fromExpenses, ...current]),
+          ])
+        }
+      }
+
+      if (!list && !tripRows) {
+        const reason =
+          tripResult[0].status === 'rejected'
+            ? tripResult[0].reason
+            : tripResult[1].status === 'rejected'
+              ? tripResult[1].reason
+              : null
+        if (isRequestAborted(reason)) return
+        throw reason instanceof Error
+          ? reason
+          : new Error('刷新失败，请检查网络')
+      }
+
       // 350ms：极速刷新也给一句提示，避免用户以为没生效
       if (Date.now() - startedAt < 350) {
         await new Promise((resolve) => window.setTimeout(resolve, 350 - (Date.now() - startedAt)))
       }
       showToast('数据已更新')
-    } catch {
-      showToast('刷新失败，请检查网络')
+    } catch (error) {
+      if (isRequestAborted(error)) return
+      showToast(error instanceof Error ? error.message : '刷新失败，请检查网络')
     }
   }, [currentSpaceId, setExpenses])
 
@@ -238,6 +365,10 @@ export function useTripsController({
     setCurrentTrip,
     savedTrips,
     setSavedTrips,
+    tripBudgets,
+    setTripBudgets,
+    tripCreated,
+    setTripCreated,
     tripChoices,
     listedExpenses,
     chooseTrip,

@@ -17,7 +17,7 @@ export function EntryHeader({
   editingLabel?: string
   syncing?: boolean
   onSelectTrip: (name: string) => void
-  onCreateTrip: (name: string) => void
+  onCreateTrip: (name: string, budget?: number | null) => void
 }) {
   return (
     <header className="space-y-1.5">

@@ -1,13 +1,42 @@
 import type { Expense } from '@/types'
+import type { ExpenseSortBy } from '@/storage'
+
+/** 同日比较用：空时间视为 00:00 */
+function expenseTimeKey(time: string | undefined): string {
+  const raw = (time ?? '').trim()
+  return raw || '00:00'
+}
 
 /**
  * 账单按日期、时间从新到旧排列，供列表、实时事件和导入结果共用。
  */
 export function sortExpenses(list: Expense[]): Expense[] {
+  return sortExpensesBy(list, 'expense')
+}
+
+/**
+ * @description 按消费时间或记录时间倒序排账单（仅影响明细列表展示）。
+ */
+export function sortExpensesBy(
+  list: Expense[],
+  sortBy: ExpenseSortBy,
+): Expense[] {
   return [...list].sort((a, b) => {
+    if (sortBy === 'created') {
+      const ac = (a.created || '').trim()
+      const bc = (b.created || '').trim()
+      if (ac !== bc) {
+        if (!ac) return 1
+        if (!bc) return -1
+        return ac < bc ? 1 : -1
+      }
+      return a.id < b.id ? 1 : -1
+    }
     if (a.date !== b.date) return a.date < b.date ? 1 : -1
-    // 没有 time 时按空串比较，避免 undefined 参与排序得到 NaN，把同日记录打乱。
-    return (a.time || '') < (b.time || '') ? 1 : -1
+    const at = expenseTimeKey(a.time)
+    const bt = expenseTimeKey(b.time)
+    if (at !== bt) return at < bt ? 1 : -1
+    return a.id < b.id ? 1 : -1
   })
 }
 

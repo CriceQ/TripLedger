@@ -19,6 +19,14 @@ import {
   usesCategoryExtraFields,
 } from '@/lib/expenseMetadata'
 import { type FormDraft } from '@/components/business/expense/expenseFormHelpers'
+import {
+  useBaseCurrency,
+  useEnsureExchangeRates,
+  useExchangeRates,
+} from '@/hooks/useFx'
+import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
+import { currencyLabel } from '@/utils/currencyDisplay'
+import { convertToBase, formatBaseApprox } from '@/utils/fx'
 
 /** 卡内属性格：浅灰胶囊；子控件拉满，避免右侧空白点不中 */
 const metaCell =
@@ -47,10 +55,22 @@ export default function ExpenseFormFields({
   /** 兼容旧调用；不再纵向撑满 */
   fillHeight?: boolean
 }) {
+  useEnsureExchangeRates()
   const amountFilled = draft.amount.trim().length > 0
   const showItem = !usesCategoryExtraFields(draft.category)
   const indicatorId = useId()
   const reduceMotion = useReducedMotion()
+  const baseCurrency = useBaseCurrency()
+  const rates = useExchangeRates()
+  const currencyMode = useCurrencyDisplayMode()
+  const amountNum = Number(draft.amount.replace(/,/g, ''))
+  const converted =
+    amountFilled && Number.isFinite(amountNum) && amountNum > 0
+      ? convertToBase(amountNum, draft.currency, baseCurrency, rates)
+      : null
+  const showConverted =
+    converted != null &&
+    draft.currency.trim().toUpperCase() !== baseCurrency.trim().toUpperCase()
   /** 首屏先关掉弹簧，下划线直接落在默认分类上，避免从左侧滑入 */
   const [indicatorMotionOn, setIndicatorMotionOn] = useState(false)
   useEffect(() => {
@@ -85,6 +105,16 @@ export default function ExpenseFormFields({
             }}
           />
         </div>
+        {showConverted ? (
+          <p className="mt-1.5 text-[10px] font-light tabular-nums text-gray-400">
+            {formatBaseApprox(converted, baseCurrency, currencyMode)}
+          </p>
+        ) : draft.currency.trim().toUpperCase() !== baseCurrency &&
+          amountFilled ? (
+          <p className="mt-1.5 text-[10px] font-light text-gray-400">
+            暂无 {currencyLabel(draft.currency, currencyMode)} 汇率，可到设置里刷新或手填
+          </p>
+        ) : null}
       </div>
 
       {/* 两行三列：layoutId 共享元素，跨行自动飞入/下坠 */}

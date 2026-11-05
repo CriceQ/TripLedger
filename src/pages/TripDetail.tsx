@@ -22,9 +22,15 @@ import {
 import BackButton from '@/components/ui/BackButton'
 import { showToast } from '@/components/ui/Toast'
 import { useListSelectMode } from '@/hooks/useListSelectMode'
-import { loadSettlementEnabled } from '@/storage'
+import {
+  loadExpenseSortPref,
+  loadSettlementEnabled,
+  saveExpenseSortPref,
+  type ExpenseSortBy,
+} from '@/storage'
 import { CATEGORIES, type Expense } from '@/types'
-import { ExportNavIcon, SettleIcon } from '@/components/layout/icons'
+import { ExportNavIcon, SettleIcon, SortArrowIcon } from '@/components/layout/icons'
+import { sortExpensesBy } from '@/utils/tripOverview'
 
 /**
  * 行程详情左右滑的分类顺序。空串表示「全部」，其余与 CATEGORIES 一致。
@@ -37,6 +43,7 @@ const DETAIL_CATEGORY_VALUES = ['', ...CATEGORIES] as const
 export function TripDetail({
   tripName,
   expenses,
+  budget,
   onBack,
   onExport,
   onAdd,
@@ -47,6 +54,8 @@ export function TripDetail({
 }: {
   tripName: string
   expenses: Expense[]
+  /** 行程预算（正数，基准币）；null/未设则不显示进度条 */
+  budget: number | null
   onBack: () => void
   onExport: () => void
   onAdd: () => void
@@ -57,6 +66,7 @@ export function TripDetail({
   onRefresh: () => Promise<void>
 }) {
   const [detailCategory, setDetailCategory] = useState<string>('')
+  const [sortBy, setSortBy] = useState<ExpenseSortBy>(loadExpenseSortPref)
   const [swipeResetKey, setSwipeResetKey] = useState(0)
   const [settlementOpen, setSettlementOpen] = useState(false)
   const [settlementEnabled, setSettlementEnabled] = useState(loadSettlementEnabled)
@@ -69,13 +79,20 @@ export function TripDetail({
     cardOpen: boolean
   } | null>(null)
 
-  const filteredList = useMemo(
-    () =>
-      expenses.filter(
-        (expense) => !detailCategory || expense.category === detailCategory,
-      ),
-    [detailCategory, expenses],
-  )
+  /** 仅明细列表：先分类筛选，再按偏好倒序；汇总仍用原始 expenses */
+  const filteredList = useMemo(() => {
+    const filtered = expenses.filter(
+      (expense) => !detailCategory || expense.category === detailCategory,
+    )
+    return sortExpensesBy(filtered, sortBy)
+  }, [detailCategory, expenses, sortBy])
+
+  function toggleSortBy() {
+    const next: ExpenseSortBy = sortBy === 'expense' ? 'created' : 'expense'
+    setSortBy(next)
+    saveExpenseSortPref(next)
+    setSwipeResetKey((key) => key + 1)
+  }
 
   const itemIds = useMemo(
     () => filteredList.map((expense) => expense.id),
@@ -240,35 +257,55 @@ export function TripDetail({
               <h2 className="text-xl font-extralight tracking-wide text-[#4a5568]">
                 {tripName}
               </h2>
-              <div
-                ref={categoryTabsRef}
-                className="scrollbar-hide relative flex gap-4 overflow-x-auto pb-1.5"
-              >
-                {['全部', ...CATEGORIES].map((category) => {
-                  const value = category === '全部' ? '' : category
-                  const selected = detailCategory === value
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      data-category-selected={selected ? 'true' : 'false'}
-                      className={`relative z-[1] min-h-9 shrink-0 pb-1.5 text-sm font-light whitespace-nowrap transition-colors duration-[450ms] ease-in-out ${
-                        selected ? 'text-[#4a5568]' : 'text-[#9ca3af]'
-                      }`}
-                      onClick={() => switchCategory(value)}
-                    >
-                      {category}
-                    </button>
-                  )
-                })}
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute bottom-0 h-0.5 rounded-full bg-[#4a5568] transition-all duration-[450ms] ease-in-out"
-                  style={{
-                    left: categoryBar.left,
-                    width: categoryBar.width,
-                  }}
-                />
+              <div className="flex items-end gap-2">
+                <div
+                  ref={categoryTabsRef}
+                  className="scrollbar-hide relative min-w-0 flex-1 flex gap-4 overflow-x-auto pb-1.5"
+                >
+                  {['全部', ...CATEGORIES].map((category) => {
+                    const value = category === '全部' ? '' : category
+                    const selected = detailCategory === value
+                    return (
+                      <button
+                        key={category}
+                        type="button"
+                        data-category-selected={selected ? 'true' : 'false'}
+                        className={`relative z-[1] min-h-9 shrink-0 pb-1.5 text-sm font-light whitespace-nowrap transition-colors duration-[450ms] ease-in-out ${
+                          selected ? 'text-[#4a5568]' : 'text-[#9ca3af]'
+                        }`}
+                        onClick={() => switchCategory(value)}
+                      >
+                        {category}
+                      </button>
+                    )
+                  })}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-0 h-0.5 rounded-full bg-[#4a5568] transition-all duration-[450ms] ease-in-out"
+                    style={{
+                      left: categoryBar.left,
+                      width: categoryBar.width,
+                    }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  aria-label={
+                    sortBy === 'expense'
+                      ? '当前按消费时间，点击改为按记录时间'
+                      : '当前按记录时间，点击改为按消费时间'
+                  }
+                  className="mb-1.5 flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1 text-[11px] font-light text-[#9ca3af] transition-opacity active:opacity-60"
+                  onClick={toggleSortBy}
+                >
+                  <SortArrowIcon flipped={sortBy === 'created'} />
+                  <span
+                    key={sortBy}
+                    className="soft-enter whitespace-nowrap tabular-nums"
+                  >
+                    {sortBy === 'expense' ? '按消费时间' : '按记录时间'}
+                  </span>
+                </button>
               </div>
             </div>
           </>
@@ -296,6 +333,7 @@ export function TripDetail({
             <Summary
               tripName={tripName}
               expenses={expenses}
+              budget={budget}
               selectedCategory={detailCategory}
               onSelectCategory={switchCategory}
             />
@@ -309,7 +347,10 @@ export function TripDetail({
                 该分类下暂无记录
               </p>
             ) : (
-              <div key={`list-${detailCategory || 'all'}`} className="soft-enter">
+              <div
+                key={`list-${detailCategory || 'all'}-${sortBy}`}
+                className="soft-enter"
+              >
                 <ExpenseList
                   expenses={filteredList}
                   resetKey={swipeResetKey}

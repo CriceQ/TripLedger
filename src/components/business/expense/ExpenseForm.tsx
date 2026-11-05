@@ -402,7 +402,13 @@ export default function ExpenseForm({
     </button>
   ) : null
 
-  const formBlock = <ExpenseFormFields draft={draft} update={update} fillHeight={fillHeight} />
+  const formBlock = (
+    <ExpenseFormFields
+      draft={draft}
+      update={update}
+      fillHeight={fillHeight}
+    />
+  )
 
   const submitButton = (
     <button

@@ -25,7 +25,7 @@ import {
   toDraftFromPending,
 } from '@/api/pendingExpenses'
 import { isRequestAborted, pb, withTimeout } from '@/api/pocketbase'
-import { ensureTrip, ensureTrips } from '@/api/trips'
+import { ensureTrip, ensureTrips, fetchTrips, normalizeTripBudget } from '@/api/trips'
 import type { TabId } from '@/components/layout/BottomNav'
 import { showToast } from '@/components/ui/Toast'
 import { exportExpensesToExcel, parseSpreadsheetFile } from '@/excel'
@@ -53,6 +53,8 @@ type UseExpensesControllerArgs = {
   formRef: RefObject<HTMLDivElement | null>
   chooseTrip: (name: string | null) => void
   setSavedTrips: Dispatch<SetStateAction<string[]>>
+  setTripBudgets: Dispatch<SetStateAction<Record<string, number | null>>>
+  setTripCreated: Dispatch<SetStateAction<Record<string, string>>>
   readNavState: () => NavState | null
   setLoading: Dispatch<SetStateAction<boolean>>
   setLoadError: Dispatch<SetStateAction<string>>
@@ -75,6 +77,8 @@ export function useExpensesController({
   formRef,
   chooseTrip,
   setSavedTrips,
+  setTripBudgets,
+  setTripCreated,
   readNavState,
   setLoading,
   setLoadError,
@@ -134,6 +138,8 @@ export function useExpensesController({
       setExpensesLoading(true)
       setLoadError('')
       setSavedTrips([])
+      setTripBudgets({})
+      setTripCreated({})
       try {
         const localTrips = takeLocalTripNamesForMigration()
         // 15000ms：首屏账单拉取的超时上限，比账本初始化更宽，因为列表可能更大。
@@ -159,13 +165,38 @@ export function useExpensesController({
         const seed = [...new Set([...localTrips, ...expenseTrips])]
         if (seed.length === 0) {
           setSavedTrips([])
+          setTripBudgets({})
+          setTripCreated({})
         } else {
           try {
             const trips = await ensureTrips(seed, spaceId)
             if (!cancelled) setSavedTrips(trips)
+            try {
+              const rows = await fetchTrips(spaceId)
+              if (!cancelled) {
+                const map: Record<string, number | null> = {}
+                const createdMap: Record<string, string> = {}
+                for (const name of trips) {
+                  map[name] = null
+                  createdMap[name] = ''
+                }
+                for (const row of rows) {
+                  map[row.name] = normalizeTripBudget(row.budget)
+                  createdMap[row.name] = row.created
+                }
+                setTripBudgets(map)
+                setTripCreated(createdMap)
+              }
+            } catch {
+              // 预算字段尚未迁移时忽略，名称列表仍可用
+            }
           } catch {
             // 服务端补齐行程失败时仍用本地名称，胶囊不空白，也不把整页打成加载失败。
-            if (!cancelled) setSavedTrips(seed)
+            if (!cancelled) {
+              setSavedTrips(seed)
+              setTripBudgets({})
+              setTripCreated({})
+            }
           }
         }
 
@@ -260,13 +291,28 @@ export function useExpensesController({
               if (recordSpace && recordSpace !== spaceId) return
               const name = String(event.record.name ?? '').trim()
               if (!name) return
+              if (event.action === 'delete') {
+                setSavedTrips((current) => current.filter((item) => item !== name))
+                setTripBudgets((current) => {
+                  const { [name]: _removed, ...rest } = current
+                  return rest
+                })
+                setTripCreated((current) => {
+                  const { [name]: _removed, ...rest } = current
+                  return rest
+                })
+                return
+              }
+              const budget = normalizeTripBudget(event.record.budget)
+              const createdAt = String(event.record.created ?? '').trim()
               setSavedTrips((current) => {
-                if (event.action === 'delete') {
-                  return current.filter((item) => item !== name)
-                }
                 if (current.includes(name)) return current
                 return [...current, name].sort((a, b) => a.localeCompare(b, 'zh'))
               })
+              setTripBudgets((current) => ({ ...current, [name]: budget }))
+              if (createdAt) {
+                setTripCreated((current) => ({ ...current, [name]: createdAt }))
+              }
             },
             { filter: `space = "${spaceId}"` },
           )

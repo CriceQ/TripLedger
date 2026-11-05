@@ -11,6 +11,9 @@ import { DROPDOWN_PANEL } from '@/components/ui/dropdownStyles'
 import { showToast } from '@/components/ui/Toast'
 import WheelSelect from '@/components/ui/WheelSelect'
 import { registerModalDismiss } from '@/hooks/modalDismissGate'
+import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
+import { useBaseCurrency } from '@/hooks/useFx'
+import { currencyLabel } from '@/utils/currencyDisplay'
 import { compareTripNamesByPeriodDesc } from '@/utils/tripCover'
 
 const lineField =
@@ -20,7 +23,17 @@ type TripPillsProps = {
   trips: readonly string[]
   value: string | null
   onChange: (name: string) => void
-  onCreateTrip?: (name: string) => void
+  onCreateTrip?: (name: string, budget?: number | null) => void
+}
+
+/** @description 预算输入：空 → null；非法 → 抛给调用方用 toast */
+function parseBudgetInput(raw: string): number | null | 'invalid' {
+  const text = raw.trim()
+  if (!text) return null
+  const n = Number(text.replace(/,/g, ''))
+  if (!Number.isFinite(n) || n < 0) return 'invalid'
+  if (n === 0) return null
+  return n
 }
 
 /**
@@ -141,11 +154,15 @@ function CloseIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
  * @returns 横滑胶囊或搜索框，以及新建行程弹窗
  */
 export default function TripPills({ trips, value, onChange, onCreateTrip }: TripPillsProps) {
+  const currencyMode = useCurrencyDisplayMode()
+  const baseCurrency = useBaseCurrency()
+  const budgetUnit = currencyLabel(baseCurrency, currencyMode)
   const [creating, setCreating] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [city, setCity] = useState('')
   const [cityOpen, setCityOpen] = useState(false)
+  const [budgetText, setBudgetText] = useState('')
   const [year, setYear] = useState(() => currentYearMonth().year)
   const [month, setMonth] = useState(() => currentYearMonth().month)
   /** 同城多行程时的选择弹窗：存城市名 */
@@ -271,6 +288,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
     setYear(current.year)
     setMonth(current.month)
     setCity('')
+    setBudgetText('')
     setCityOpen(false)
     setCreating(true)
   }
@@ -278,6 +296,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
   function closeCreate() {
     setCreating(false)
     setCity('')
+    setBudgetText('')
     setCityOpen(false)
   }
 
@@ -288,8 +307,13 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
       showToast('请输入城市名')
       return
     }
+    const budget = parseBudgetInput(budgetText)
+    if (budget === 'invalid') {
+      showToast('请输入有效的预算金额')
+      return
+    }
     const name = `${place}${year}年${Number(month)}月`
-    onCreateTrip?.(name) // 父组件未传创建回调时只切换选中，不报错
+    onCreateTrip?.(name, budget) // 父组件未传创建回调时只切换选中，不报错
     closeCreate()
     selectTrip(name)
   }
@@ -556,6 +580,29 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
               />
             </div>
           </div>
+          <label className="relative z-0 mt-5 block">
+            <span className="mb-1.5 block text-xs font-light text-[#787774]">
+              行程预算（选填 · {budgetUnit}）
+            </span>
+            <div className="relative">
+              <input
+                className={`${lineField} pr-12`}
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="any"
+                placeholder="按基准币种填写"
+                value={budgetText}
+                onChange={(event) => setBudgetText(event.target.value)}
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-1.5 right-0 text-sm font-light tabular-nums text-[#94a3b8]"
+              >
+                {budgetUnit}
+              </span>
+            </div>
+          </label>
         </div>
       </CenterModal>
     </>

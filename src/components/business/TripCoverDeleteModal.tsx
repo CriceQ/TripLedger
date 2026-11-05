@@ -27,7 +27,7 @@ export default function TripCoverDeleteModal({
     >
       <p className="px-5 py-4 text-center text-sm font-light text-[#787774]">
         {deleteCount > 0
-          ? `将同时删除该行程下的 ${deleteCount} 笔账单，确定继续？`
+          ? '该行程下的所有账单将被清空，确认删除？'
           : '确定删除这个空行程吗？'}
       </p>
     </CenterModal>

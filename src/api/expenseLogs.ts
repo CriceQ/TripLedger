@@ -7,6 +7,7 @@
 import type { RecordModel } from 'pocketbase'
 import { pb } from '@/api/pocketbase'
 import type { ExpenseDraft } from '@/api/expenses'
+import { formatExpenseTime } from '@/utils/formatRecordTime'
 
 export type ExpenseLogAction = 'create' | 'update'
 
@@ -228,17 +229,8 @@ export function listExpenseLogChanges(details: ExpenseLogDetails): ExpenseLogCha
 }
 
 /**
- * @description 日志时间：`YYYY-MM-DD HH:mm`
+ * @description 日志时间：当年 `MM-DD HH:mm`，跨年 `YYYY-MM-DD HH:mm`
  */
 export function formatExpenseLogTime(isoString: string): string {
-  const raw = isoString.trim()
-  if (!raw) return ''
-  const date = new Date(raw.includes('T') ? raw : raw.replace(' ', 'T'))
-  if (Number.isNaN(date.getTime())) return raw
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  const h = String(date.getHours()).padStart(2, '0')
-  const min = String(date.getMinutes()).padStart(2, '0')
-  return `${y}-${m}-${d} ${h}:${min}`
+  return formatExpenseTime(isoString)
 }

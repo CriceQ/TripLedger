@@ -14,13 +14,32 @@ const DEFAULT_CURRENCY_KEY = 'shilv.defaultCurrency'
 const SETTLEMENT_ENABLED_KEY = 'shilv.settlementEnabled'
 /** 足迹明细默认统计图：list 文字 / pie 环形 / line 折线 */
 const DEFAULT_CHART_TYPE_KEY = 'shilv.defaultChartType'
+/** 行程明细列表排序：消费时间 / 记录时间 */
+const EXPENSE_SORT_PREF_KEY = 'expense_sort_pref'
+/** 足迹行程封面排序：行程年月 / 创建时间 */
+const TRIP_SORT_PREF_KEY = 'trip_sort_pref'
 /** 「保护我的账单」本地缓存（权威在云端 users.protectMyExpenses） */
 const PROTECT_MY_EXPENSES_KEY = 'shilv.protectMyExpenses'
 /** 币种显示：国际代码 / 货币符号；默认 code */
 const CURRENCY_DISPLAY_MODE_KEY = 'currency_display_mode'
+/** 折算用的基准币种（通常为本国货币） */
+const BASE_CURRENCY_KEY = 'shilv.baseCurrency'
+/** 汇率表：1 外币 = N 基准币；键为外币代码 */
+const EXCHANGE_RATES_KEY = 'shilv.exchangeRates'
+/** 全局汇率拉取元信息：当日缓存是否仍有效 */
+const EXCHANGE_RATES_META_KEY = 'shilv.exchangeRatesMeta'
 
 /** 明细页统计图样式（与 Summary viewMode 一致） */
 export type SummaryChartType = 'list' | 'pie' | 'line'
+
+/** 行程明细账单列表排序偏好 */
+export type ExpenseSortBy = 'expense' | 'created'
+
+/** 足迹行程封面排序偏好 */
+export type TripSortBy = 'tripDate' | 'created'
+
+const EXPENSE_SORT_OPTIONS: readonly ExpenseSortBy[] = ['expense', 'created']
+const TRIP_SORT_OPTIONS: readonly TripSortBy[] = ['tripDate', 'created']
 
 /** 币种展示偏好（与 utils/currencyDisplay 一致） */
 export type CurrencyDisplayMode = 'code' | 'symbol'
@@ -28,6 +47,22 @@ export type CurrencyDisplayMode = 'code' | 'symbol'
 const CURRENCY_DISPLAY_MODES: readonly CurrencyDisplayMode[] = ['code', 'symbol']
 
 const currencyDisplayListeners = new Set<() => void>()
+const fxListeners = new Set<() => void>()
+
+/** useSyncExternalStore 要求 getSnapshot 引用稳定；每次 new {} 会白屏死循环 */
+const EMPTY_EXCHANGE_RATES: Record<string, number> = Object.freeze({})
+const EMPTY_EXCHANGE_RATES_META: { day: string; base: string } = Object.freeze({
+  day: '',
+  base: '',
+})
+let cachedExchangeRatesRaw: string | null = null
+let cachedExchangeRates: Record<string, number> = EMPTY_EXCHANGE_RATES
+let cachedExchangeRatesMetaRaw: string | null = null
+let cachedExchangeRatesMeta: { day: string; base: string } = EMPTY_EXCHANGE_RATES_META
+
+function notifyFxListeners() {
+  fxListeners.forEach((listener) => listener())
+}
 
 const SUMMARY_CHART_TYPES: readonly SummaryChartType[] = ['list', 'pie', 'line']
 
@@ -266,6 +301,44 @@ export function saveDefaultChartType(type: SummaryChartType): void {
 }
 
 /**
+ * @description 读取行程明细列表排序偏好。非法值回落按消费时间。
+ */
+export function loadExpenseSortPref(): ExpenseSortBy {
+  const raw = localStorage.getItem(EXPENSE_SORT_PREF_KEY)?.trim() ?? ''
+  if ((EXPENSE_SORT_OPTIONS as readonly string[]).includes(raw)) {
+    return raw as ExpenseSortBy
+  }
+  return 'expense'
+}
+
+/**
+ * @description 持久化行程明细列表排序偏好。
+ */
+export function saveExpenseSortPref(sortBy: ExpenseSortBy): void {
+  if (!(EXPENSE_SORT_OPTIONS as readonly string[]).includes(sortBy)) return
+  localStorage.setItem(EXPENSE_SORT_PREF_KEY, sortBy)
+}
+
+/**
+ * @description 读取足迹行程排序偏好。非法值回落按行程年月。
+ */
+export function loadTripSortPref(): TripSortBy {
+  const raw = localStorage.getItem(TRIP_SORT_PREF_KEY)?.trim() ?? ''
+  if ((TRIP_SORT_OPTIONS as readonly string[]).includes(raw)) {
+    return raw as TripSortBy
+  }
+  return 'tripDate'
+}
+
+/**
+ * @description 持久化足迹行程排序偏好。
+ */
+export function saveTripSortPref(sortBy: TripSortBy): void {
+  if (!(TRIP_SORT_OPTIONS as readonly string[]).includes(sortBy)) return
+  localStorage.setItem(TRIP_SORT_PREF_KEY, sortBy)
+}
+
+/**
  * @description 「保护我的账单」本地缓存。默认关闭。
  */
 export function loadProtectMyExpenses(): boolean {
@@ -306,5 +379,170 @@ export function subscribeCurrencyDisplayMode(onStoreChange: () => void): () => v
   currencyDisplayListeners.add(onStoreChange)
   return () => {
     currencyDisplayListeners.delete(onStoreChange)
+  }
+}
+
+/**
+ * @description 读取基准币种。未设置时回落默认记账币种。
+ */
+export function loadBaseCurrency(): string {
+  const raw = localStorage.getItem(BASE_CURRENCY_KEY)?.trim() ?? ''
+  if ((CURRENCIES as readonly string[]).includes(raw)) return raw
+  return loadDefaultCurrency()
+}
+
+/**
+ * @description 持久化基准币种，并通知折算订阅方。
+ */
+export function saveBaseCurrency(currency: string): void {
+  const next = currency.trim()
+  if (!(CURRENCIES as readonly string[]).includes(next)) return
+  localStorage.setItem(BASE_CURRENCY_KEY, next)
+  notifyFxListeners()
+}
+
+/**
+ * @description 读取汇率表（1 外币 = N 基准币）。损坏数据回落空对象。
+ * 同一 raw 字符串复用同一对象引用，满足 useSyncExternalStore 快照稳定。
+ */
+export function loadExchangeRates(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(EXCHANGE_RATES_KEY)
+    if (!raw) {
+      cachedExchangeRatesRaw = null
+      cachedExchangeRates = EMPTY_EXCHANGE_RATES
+      return cachedExchangeRates
+    }
+    if (raw === cachedExchangeRatesRaw) return cachedExchangeRates
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      cachedExchangeRatesRaw = raw
+      cachedExchangeRates = EMPTY_EXCHANGE_RATES
+      return cachedExchangeRates
+    }
+    const out: Record<string, number> = {}
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      const code = key.trim().toUpperCase()
+      const n = typeof value === 'number' ? value : Number(value)
+      if (!(CURRENCIES as readonly string[]).includes(code)) continue
+      if (!Number.isFinite(n) || n <= 0) continue
+      out[code] = n
+    }
+    cachedExchangeRatesRaw = raw
+    cachedExchangeRates = Object.keys(out).length === 0 ? EMPTY_EXCHANGE_RATES : out
+    return cachedExchangeRates
+  } catch {
+    cachedExchangeRatesRaw = null
+    cachedExchangeRates = EMPTY_EXCHANGE_RATES
+    return cachedExchangeRates
+  }
+}
+
+/**
+ * @description 写入整表汇率并通知订阅方。
+ */
+export function saveExchangeRates(rates: Record<string, number>): void {
+  const cleaned: Record<string, number> = {}
+  for (const [key, value] of Object.entries(rates)) {
+    const code = key.trim().toUpperCase()
+    if (!(CURRENCIES as readonly string[]).includes(code)) continue
+    if (!Number.isFinite(value) || value <= 0) continue
+    cleaned[code] = value
+  }
+  const raw = JSON.stringify(cleaned)
+  localStorage.setItem(EXCHANGE_RATES_KEY, raw)
+  cachedExchangeRatesRaw = raw
+  cachedExchangeRates =
+    Object.keys(cleaned).length === 0 ? EMPTY_EXCHANGE_RATES : cleaned
+  notifyFxListeners()
+}
+
+export type ExchangeRatesMeta = {
+  /** 拉取成功时的本地日 YYYY-MM-DD */
+  day: string
+  /** 当时使用的基准币种 */
+  base: string
+}
+
+/**
+ * @description 读取全局汇率缓存元信息（损坏则空；快照引用稳定）。
+ */
+export function loadExchangeRatesMeta(): ExchangeRatesMeta {
+  try {
+    const raw = localStorage.getItem(EXCHANGE_RATES_META_KEY)
+    if (!raw) {
+      cachedExchangeRatesMetaRaw = null
+      cachedExchangeRatesMeta = EMPTY_EXCHANGE_RATES_META
+      return cachedExchangeRatesMeta
+    }
+    if (raw === cachedExchangeRatesMetaRaw) return cachedExchangeRatesMeta
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      cachedExchangeRatesMetaRaw = raw
+      cachedExchangeRatesMeta = EMPTY_EXCHANGE_RATES_META
+      return cachedExchangeRatesMeta
+    }
+    const obj = parsed as Record<string, unknown>
+    const next = {
+      day: typeof obj.day === 'string' ? obj.day : '',
+      base: typeof obj.base === 'string' ? obj.base.trim().toUpperCase() : '',
+    }
+    cachedExchangeRatesMetaRaw = raw
+    cachedExchangeRatesMeta =
+      !next.day && !next.base ? EMPTY_EXCHANGE_RATES_META : next
+    return cachedExchangeRatesMeta
+  } catch {
+    cachedExchangeRatesMetaRaw = null
+    cachedExchangeRatesMeta = EMPTY_EXCHANGE_RATES_META
+    return cachedExchangeRatesMeta
+  }
+}
+
+/**
+ * @description 写入汇率拉取元信息并通知订阅方。
+ */
+export function saveExchangeRatesMeta(meta: ExchangeRatesMeta): void {
+  const payload = {
+    day: meta.day,
+    base: meta.base.trim().toUpperCase(),
+  }
+  const raw = JSON.stringify(payload)
+  localStorage.setItem(EXCHANGE_RATES_META_KEY, raw)
+  cachedExchangeRatesMetaRaw = raw
+  cachedExchangeRatesMeta =
+    !payload.day && !payload.base ? EMPTY_EXCHANGE_RATES_META : payload
+  notifyFxListeners()
+}
+
+/**
+ * @description 更新单一外币相对基准的汇率（1 foreign = rate base）。
+ */
+export function saveExchangeRate(foreignCurrency: string, rate: number): void {
+  const code = foreignCurrency.trim().toUpperCase()
+  if (!(CURRENCIES as readonly string[]).includes(code)) return
+  if (!Number.isFinite(rate) || rate <= 0) return
+  const next = { ...loadExchangeRates(), [code]: rate }
+  saveExchangeRates(next)
+}
+
+/**
+ * @description 清除某一外币汇率。
+ */
+export function clearExchangeRate(foreignCurrency: string): void {
+  const code = foreignCurrency.trim().toUpperCase()
+  const current = loadExchangeRates()
+  if (!(code in current)) return
+  const next = { ...current }
+  delete next[code]
+  saveExchangeRates(next)
+}
+
+/**
+ * @description 订阅基准币种 / 汇率变化（供 useSyncExternalStore）。
+ */
+export function subscribeFx(onStoreChange: () => void): () => void {
+  fxListeners.add(onStoreChange)
+  return () => {
+    fxListeners.delete(onStoreChange)
   }
 }

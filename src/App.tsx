@@ -35,7 +35,7 @@ import {
   saveCurrentSpaceId,
   type SpaceInfo,
 } from '@/api/spaces'
-import { ensureTrips } from '@/api/trips'
+import { ensureTrips, fetchTrips, normalizeTripBudget } from '@/api/trips'
 import CenterModal from '@/components/ui/CenterModal'
 import DevEnvWatermark from '@/components/layout/DevEnvWatermark'
 import Login from '@/pages/Login'
@@ -48,6 +48,7 @@ import { useExpensesController } from '@/hooks/useExpensesController'
 import { useInviteJoinFlow } from '@/hooks/useInviteJoinFlow'
 import { useTripsController } from '@/hooks/useTripsController'
 import { sortExpenses, buildTripOverview } from '@/utils/tripOverview'
+import { ensureGlobalExchangeRates } from '@/utils/fetchExchangeRate'
 import {
   clearInviteCodeFromUrl,
   readInviteCodeFromLocation,
@@ -74,9 +75,15 @@ function MainApp({
 
   const nav = useAppNavigation()
 
-  // expenses ↔ trips 互相依赖：用 ref 在同一次渲染里接上 chooseTrip / setSavedTrips。
+  // expenses ↔ trips 互相依赖：用 ref 在同一次渲染里接上 chooseTrip / setSavedTrips / setTripBudgets。
   const chooseTripRef = useRef<(name: string | null) => void>(() => {})
   const setSavedTripsRef = useRef<Dispatch<SetStateAction<string[]>>>((_) => {})
+  const setTripBudgetsRef = useRef<
+    Dispatch<SetStateAction<Record<string, number | null>>>
+  >((_) => {})
+  const setTripCreatedRef = useRef<Dispatch<SetStateAction<Record<string, string>>>>(
+    (_) => {},
+  )
 
   const expensesCtrl = useExpensesController({
     currentSpaceId,
@@ -92,6 +99,8 @@ function MainApp({
     formRef: nav.formRef,
     chooseTrip: (name) => chooseTripRef.current(name),
     setSavedTrips: (value) => setSavedTripsRef.current(value),
+    setTripBudgets: (value) => setTripBudgetsRef.current(value),
+    setTripCreated: (value) => setTripCreatedRef.current(value),
     readNavState: nav.readNavState,
     setLoading,
     setLoadError,
@@ -109,6 +118,13 @@ function MainApp({
 
   chooseTripRef.current = tripsCtrl.chooseTrip
   setSavedTripsRef.current = tripsCtrl.setSavedTrips
+  setTripBudgetsRef.current = tripsCtrl.setTripBudgets
+  setTripCreatedRef.current = tripsCtrl.setTripCreated
+
+  // 启动时静默拉全局汇率（当日缓存则跳过）
+  useEffect(() => {
+    void ensureGlobalExchangeRates(false)
+  }, [])
 
   // 依赖 [bootNonce, onSessionExpired]：重试递增 bootNonce 会重跑；会话失效回调变了也要重绑。
   useEffect(() => {
@@ -275,9 +291,29 @@ function MainApp({
     const expenseTrips = expenseList.map((expense) => expense.tripName.trim()).filter(Boolean)
     try {
       tripsCtrl.setSavedTrips(await ensureTrips(expenseTrips, nextSpaceId))
+      try {
+        const rows = await fetchTrips(nextSpaceId)
+        const map: Record<string, number | null> = {}
+        const createdMap: Record<string, string> = {}
+        for (const name of expenseTrips) {
+          map[name] = null
+          createdMap[name] = ''
+        }
+        for (const row of rows) {
+          map[row.name] = normalizeTripBudget(row.budget)
+          createdMap[row.name] = row.created
+        }
+        tripsCtrl.setTripBudgets(map)
+        tripsCtrl.setTripCreated(createdMap)
+      } catch {
+        tripsCtrl.setTripBudgets({})
+        tripsCtrl.setTripCreated({})
+      }
     } catch {
       // 行程记录写失败时，用账单里的行程名去重兜底，足迹封面仍能列出来。
       tripsCtrl.setSavedTrips([...new Set(expenseTrips)])
+      tripsCtrl.setTripBudgets({})
+      tripsCtrl.setTripCreated({})
     }
   }
 
@@ -452,9 +488,11 @@ function MainApp({
         formRef={nav.formRef}
         onLogout={handleLogout}
         onSelectTrip={(name) => tripsCtrl.chooseTrip(name)}
-        onCreateTrip={(name) => {
-          void tripsCtrl.handleCreateTrip(name)
+        onCreateTrip={(name, budget) => {
+          void tripsCtrl.handleCreateTrip(name, budget)
         }}
+        tripBudgets={tripsCtrl.tripBudgets}
+        tripCreated={tripsCtrl.tripCreated}
         onAddExpense={(draft) => expensesCtrl.addExpense(draft)}
         onCancelListForm={nav.handleCancelListForm}
         onUpdateExpense={(draft) => {

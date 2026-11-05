@@ -132,10 +132,14 @@ function toPayload(draft: ExpenseDraft, spaceId: string, createdById?: string) {
  * 拉取某账本全部账单。使用 getFullList + batch:100，避免一次性超大响应在移动 WebView 上 OOM；
  * requestKey 按 space 隔离，减少并发切换账本时的串结果。
  * @param spaceId 账本 id；空则直接返回 []（防未选账本误拉全库）
+ * @param opts.requestKey 传 `null` 关闭 autoCancel（下拉刷新用）
  * @returns 按日期/时间倒序的 Expense 列表
  * @throws PB 网络或权限错误（调用方需结合 isRequestAborted 处理）
  */
-export async function fetchExpenses(spaceId: string): Promise<Expense[]> {
+export async function fetchExpenses(
+  spaceId: string,
+  opts?: { requestKey?: string | null },
+): Promise<Expense[]> {
   const id = spaceId.trim()
   if (!id) return []
   // 分页批量拉取，比单次巨型 getFullList 在手机 WebView 上更稳
@@ -147,7 +151,7 @@ export async function fetchExpenses(spaceId: string): Promise<Expense[]> {
     expand: 'createdBy',
     fields:
       '*,expand.createdBy.id,expand.createdBy.name,expand.createdBy.email,expand.createdBy.protectMyExpenses',
-    requestKey: `expenses:${id}`,
+    requestKey: opts && 'requestKey' in opts ? opts.requestKey : `expenses:${id}`,
   })
   return records.map(toExpense)
 }

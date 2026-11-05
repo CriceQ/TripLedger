@@ -75,7 +75,11 @@ type MainShellProps = {
   formRef: RefObject<HTMLDivElement | null>
   onLogout: () => void
   onSelectTrip: (name: string) => void
-  onCreateTrip: (name: string) => void
+  onCreateTrip: (name: string, budget?: number | null) => void
+  /** 行程名 → 预算；详情 Summary 进度条用 */
+  tripBudgets: Record<string, number | null>
+  /** 行程名 → 服务端创建时间（足迹按创建时间排序） */
+  tripCreated: Record<string, string>
   onAddExpense: (draft: ExpenseDraft) => void | boolean | Promise<void | boolean>
   onCancelListForm: () => void
   onUpdateExpense: (draft: ExpenseDraft) => void
@@ -92,7 +96,11 @@ type MainShellProps = {
   /** 记账页统计条：切到足迹并打开该行程详情。 */
   onNavigateToTripDetail: (tripName: string) => void
   onTabChange: (tab: TabId) => void
-  onRenameTrip: (oldName: string, newName: string) => Promise<void>
+  onRenameTrip: (
+    oldName: string,
+    newName: string,
+    budget?: number | null,
+  ) => Promise<void>
   onDeleteTrip: (name: string) => Promise<void>
   onDeleteTrips: (names: string[]) => Promise<void>
   onRefreshTrips: () => Promise<void>
@@ -126,6 +134,8 @@ export function MainShell({
   onLogout,
   onSelectTrip,
   onCreateTrip,
+  tripBudgets,
+  tripCreated,
   onAddExpense,
   onCancelListForm,
   onUpdateExpense,
@@ -309,6 +319,7 @@ export function MainShell({
                     <TripDetail
                       tripName={selectedTrip}
                       expenses={listedExpenses}
+                      budget={tripBudgets[selectedTrip] ?? null}
                       onBack={onCloseTrip}
                       onExport={onExportListed}
                       onAdd={onAddToTrip}
@@ -350,6 +361,8 @@ export function MainShell({
                           <TripCovers
                             trips={tripChoices}
                             expenses={expenses}
+                            tripBudgets={tripBudgets}
+                            tripCreated={tripCreated}
                             onSelect={onOpenTrip}
                             onGoEntry={() => onTabChange('entry')}
                             onRenameTrip={onRenameTrip}

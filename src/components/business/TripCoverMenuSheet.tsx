@@ -8,7 +8,7 @@ type TripCoverMenuSheetProps = {
   onDelete: () => void
 }
 
-/** 长按封面后的操作菜单：编辑行程或删除行程。 */
+/** 卡片「…」单卡管理菜单：编辑行程或删除此行程。 */
 export default function TripCoverMenuSheet({
   tripName,
   onClose,
@@ -28,7 +28,7 @@ export default function TripCoverMenuSheet({
           },
         },
         {
-          label: '删除行程',
+          label: '删除此行程',
           danger: true,
           onClick: () => {
             onDelete()

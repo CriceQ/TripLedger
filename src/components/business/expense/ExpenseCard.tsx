@@ -4,7 +4,10 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { Expense } from '@/types'
-import { formatRecordTime } from '@/utils/formatRecordTime'
+import {
+  formatExpenseTime,
+  isConsumeCloseToCreated,
+} from '@/utils/formatRecordTime'
 import { getAmountColor, getAmountWashBackground } from '@/utils/getAmountColor'
 import { categoryDotColor } from '@/components/business/Summary'
 import CreatorBadge from '@/components/business/expense/CreatorBadge'
@@ -19,6 +22,8 @@ import {
 import { suppressGhostClick } from '@/utils/suppressGhostClick'
 import { currencyLabel } from '@/utils/currencyDisplay'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
+import { useBaseCurrency, useExchangeRates } from '@/hooks/useFx'
+import { convertToBase, formatBaseApprox } from '@/utils/fx'
 
 /**
  * @description
@@ -39,6 +44,24 @@ function TinyLockIcon() {
     >
       <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
       <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
+  )
+}
+
+function CalendarTinyIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-3 w-3 shrink-0 text-[#94a3b8]"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M8 3v4M16 3v4M3 10h18" />
     </svg>
   )
 }
@@ -75,11 +98,19 @@ const ExpenseCard = memo(function ExpenseCard({
   const movedRef = useRef(false)
   const longPressedRef = useRef(false)
   const holdTimerRef = useRef<number | null>(null)
-  const when = [expense.date, expense.time].filter(Boolean).join(' ')
   const creator = creatorLabel(expense, selfId)
-  const displayTime = expense.updated || expense.created
-  const recordedAt = formatRecordTime(displayTime)
-  const createdMs = Date.parse(expense.created.includes('T') ? expense.created : expense.created.replace(' ', 'T'))
+  const consumeLabel = formatExpenseTime(expense.date, expense.time)
+  const recordedAt = formatExpenseTime(expense.created)
+  const consumeCloseToCreated = isConsumeCloseToCreated(
+    expense.date,
+    expense.time,
+    expense.created,
+  )
+  const createdMs = Date.parse(
+    expense.created.includes('T')
+      ? expense.created
+      : expense.created.replace(' ', 'T'),
+  )
   const updatedMs = Date.parse(
     (expense.updated || expense.created).includes('T')
       ? expense.updated || expense.created
@@ -90,10 +121,24 @@ const ExpenseCard = memo(function ExpenseCard({
     Number.isFinite(createdMs) &&
     Number.isFinite(updatedMs) &&
     updatedMs - createdMs > 1500
+  /** 消费≈创建时隐藏「记录于」；仅编辑过时保留极淡「已编辑」 */
+  const showRecordedAt = Boolean(recordedAt) && !consumeCloseToCreated
+  const showFooterMeta = showRecordedAt || isEdited
   const amountColor = getAmountColor(expense.amount)
   const categoryDot = amountColor ?? categoryDotColor(expense.category)
   const currencyMode = useCurrencyDisplayMode()
+  const baseCurrency = useBaseCurrency()
+  const rates = useExchangeRates()
   const currencyText = currencyLabel(expense.currency, currencyMode)
+  const converted = convertToBase(
+    expense.amount,
+    expense.currency,
+    baseCurrency,
+    rates,
+  )
+  const showConverted =
+    converted != null &&
+    expense.currency.trim().toUpperCase() !== baseCurrency.trim().toUpperCase()
 
   function clearHoldTimer() {
     if (holdTimerRef.current != null) {
@@ -238,8 +283,9 @@ const ExpenseCard = memo(function ExpenseCard({
       <div className="relative flex items-center justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-            <p className="shrink-0 whitespace-nowrap text-[11px] font-light text-[#c4c0ba]">
-              {when || expense.date}
+            <p className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-medium tabular-nums text-[#64748b]">
+              <CalendarTinyIcon />
+              <span>消费 {consumeLabel || expense.date}</span>
             </p>
             {creator ? <CreatorBadge creator={creator} /> : null}
           </div>
@@ -253,11 +299,19 @@ const ExpenseCard = memo(function ExpenseCard({
             />
             {expense.category}
           </p>
-          {recordedAt ? (
-            <p className="flex min-w-0 items-center gap-1.5 truncate text-[10px] font-light text-[#9b9a97]/80">
-              <span className="truncate">记录于 {recordedAt}</span>
+          {showFooterMeta ? (
+            <p className="flex min-w-0 items-center gap-1 truncate text-[10px] font-light text-[#cbd5e1]">
+              {showRecordedAt ? (
+                <span className="truncate">记录于 {recordedAt}</span>
+              ) : null}
+              {showRecordedAt && isEdited ? (
+                <span
+                  aria-hidden="true"
+                  className="h-0.5 w-0.5 shrink-0 rounded-full bg-[#d4d4cf]"
+                />
+              ) : null}
               {isEdited ? (
-                <span className="shrink-0 text-[9px] tracking-wide text-[#c4c0ba]">已编辑</span>
+                <span className="shrink-0 tracking-wide text-[#d4d4cf]">已编辑</span>
               ) : null}
             </p>
           ) : null}
@@ -271,6 +325,11 @@ const ExpenseCard = memo(function ExpenseCard({
               {expense.amount}
             </span>
           </p>
+          {showConverted ? (
+            <p className="text-[10px] font-light tabular-nums text-gray-400">
+              {formatBaseApprox(converted, baseCurrency, currencyMode)}
+            </p>
+          ) : null}
           {expense.isPending ? (
             <span className="text-[11px] font-light text-[#c4a484]">待同步</span>
           ) : expense.paymentMethod || showLock ? (

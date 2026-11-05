@@ -45,7 +45,7 @@ export type Expense = {
   createdByProtectMyExpenses: boolean
   /** PocketBase 自动日期字段 `created`（ISO）。缺失时为空串。 */
   created: string
-  /** PocketBase 自动日期字段 `updated`（ISO）。用于「记录于 / 已编辑」。 */
+  /** PocketBase 自动日期字段 `updated`（ISO）。用于判断「已编辑」。 */
   updated: string
   /** 仅本地：离线或保存失败后，等待上传的标记。 */
   isPending?: boolean

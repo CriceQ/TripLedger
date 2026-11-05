@@ -1,10 +1,12 @@
 /**
  * @file 单张行程封面
  * @description 空行程用虚线卡；有账时叠照片、底部白雾和合计。长按进多选；「…」打开单卡菜单。
+ * 有预算时在金额下方显示胶囊标签（已用 % / 已超支金额），无外框进度环。
  */
 import { useEffect, useState } from 'react'
 import { useLongPress } from '@/hooks/useLongPress'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
+import { useBaseCurrency, useExchangeRates } from '@/hooks/useFx'
 import { SelectCheckCircle } from '@/components/ui/SelectModeChrome'
 import {
   bingScenicUrl,
@@ -17,6 +19,7 @@ import {
   currencyLabel,
   formatAmountWithCurrency,
 } from '@/utils/currencyDisplay'
+import { formatBaseApprox, sumToBase } from '@/utils/fx'
 
 function MoreIcon() {
   return (
@@ -48,6 +51,8 @@ export default function TripCard({
     period: string
     count: number
     totals: { currency: string; amount: number }[]
+    /** 正数预算（基准币）；无预算不显示胶囊标签 */
+    budget: number | null
     hasPending: boolean
   }
   empty: boolean
@@ -60,8 +65,37 @@ export default function TripCard({
 }) {
   const longPress = useLongPress(onEnterSelect, !selectMode, { fireOnRelease: false })
   const currencyMode = useCurrencyDisplayMode()
+  const baseCurrency = useBaseCurrency()
+  const rates = useExchangeRates()
   const primary = card.totals[0]
   const secondary = card.totals.slice(1)
+  const hasForeignTotal = card.totals.some(
+    (row) => row.currency.trim().toUpperCase() !== baseCurrency.trim().toUpperCase(),
+  )
+  const convertedTotal =
+    card.totals.length > 0 ? sumToBase(card.totals, baseCurrency, rates) : null
+  /** 足迹卡仅在有外币且能完整折算时淡显基准合计 */
+  const baseTotalHint =
+    hasForeignTotal && convertedTotal != null ? convertedTotal : null
+  const budget = card.budget != null && card.budget > 0 ? card.budget : null
+  /** 预算按折算后的基准币总额对比 */
+  const budgetRatio =
+    budget != null && convertedTotal != null ? convertedTotal / budget : null
+  const budgetOver = budgetRatio != null && budgetRatio > 1
+  const budgetUsedPct =
+    budgetRatio == null ? 0 : Math.min(999, Math.round(budgetRatio * 100))
+  const budgetPillText =
+    budget == null
+      ? ''
+      : budgetRatio == null
+        ? '已设预算（设置里刷新汇率后显示进度）'
+        : budgetOver
+          ? `已超支 ${formatAmountWithCurrency(
+              convertedTotal! - budget,
+              baseCurrency,
+              currencyMode,
+            )}`
+          : `预算已用 ${budgetUsedPct}%`
   const cityKeyword = extractCityKeyword(card.name)
   const bingSrc = bingScenicUrl(cityKeyword)
   const svgSrc = svgCoverFor(card.name)
@@ -125,9 +159,43 @@ export default function TripCard({
         </span>
       ) : null}
 
+      {/* 「…」独立于主体按钮：拦截指针，避免冒泡触发长按进多选 */}
+      {!selectMode ? (
+        <button
+          type="button"
+          aria-label={`${card.city} 更多操作`}
+          className={`absolute right-3 top-3 z-40 flex items-center justify-center rounded-full p-1.5 transition-colors active:bg-black/10 ${
+            empty
+              ? 'text-[#94a3b8]'
+              : 'text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]'
+          }`}
+          onPointerDown={(event) => {
+            event.stopPropagation()
+          }}
+          onPointerMove={(event) => {
+            event.stopPropagation()
+          }}
+          onPointerUp={(event) => {
+            event.stopPropagation()
+          }}
+          onPointerCancel={(event) => {
+            event.stopPropagation()
+          }}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            onMore()
+          }}
+        >
+          <MoreIcon />
+        </button>
+      ) : null}
+
       <button
         type="button"
-        className="relative z-20 flex h-full min-h-[140px] w-full flex-col justify-between p-5 text-left"
+        className={`relative z-20 flex h-full min-h-[140px] w-full flex-col justify-between p-5 text-left ${
+          selectMode ? '' : 'pr-12'
+        }`}
         onClick={(event) => {
           if (longPress.suppressClickAfterLongPress(event)) return
           if (selectMode) {
@@ -160,30 +228,6 @@ export default function TripCard({
                 {card.period || '—'}
               </p>
             ) : null}
-            {!selectMode ? (
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label={`${card.city} 更多操作`}
-                className={`flex items-center justify-center rounded-full p-1.5 transition-colors active:bg-black/10 ${
-                  empty ? 'text-[#94a3b8]' : 'text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]'
-                }`}
-                onClick={(event) => {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  if (longPress.suppressClickAfterLongPress(event)) return
-                  onMore()
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' && event.key !== ' ') return
-                  event.preventDefault()
-                  event.stopPropagation()
-                  onMore()
-                }}
-              >
-                <MoreIcon />
-              </span>
-            ) : null}
           </div>
         </div>
 
@@ -211,11 +255,29 @@ export default function TripCard({
                         .join(' · ')}
                     </p>
                   ) : null}
+                  {budgetPillText ? (
+                    <span
+                      className={`mt-2 inline-flex max-w-full truncate rounded-full px-2.5 py-1 text-[11px] font-medium tabular-nums leading-none ${
+                        budgetOver
+                          ? 'bg-[#fee2e2]/95 text-[#ef4444]'
+                          : 'bg-[#e8eef5]/95 text-[#475569]'
+                      }`}
+                    >
+                      {budgetPillText}
+                    </span>
+                  ) : null}
+                  {baseTotalHint != null ? (
+                    <p className="mt-1.5 text-[10px] font-light tabular-nums text-gray-400">
+                      {formatBaseApprox(baseTotalHint, baseCurrency, currencyMode)}
+                    </p>
+                  ) : null}
                 </>
               ) : null}
             </div>
             {!selectMode ? (
-              <span className="shrink-0 text-xs font-medium text-[#4b5563]">查看明细 →</span>
+              <span className="shrink-0 self-end pb-0.5 text-xs font-medium text-[#4b5563]">
+                查看明细 →
+              </span>
             ) : null}
           </div>
         )}

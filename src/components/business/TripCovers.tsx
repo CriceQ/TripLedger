@@ -2,6 +2,7 @@
  * @file 行程封面卡片（必应风景图 + 本地 SVG 兜底）
  * @description
  * 每张卡展示城市、周期和分币种合计；长按进多选；「…」打开编辑或删除。
+ * 支持按行程年月 / 创建时间双排序，偏好写入 localStorage。
  */
 import { useEffect, useMemo, useState } from 'react'
 import type { Expense } from '@/types'
@@ -9,6 +10,7 @@ import TripCard from '@/components/business/TripCard'
 import TripCoverDeleteModal from '@/components/business/TripCoverDeleteModal'
 import TripCoverEditModal from '@/components/business/TripCoverEditModal'
 import TripCoverMenuSheet from '@/components/business/TripCoverMenuSheet'
+import { SortArrowIcon } from '@/components/layout/icons'
 import {
   BatchDeleteConfirmModal,
   SelectModeDeleteBar,
@@ -16,6 +18,11 @@ import {
 } from '@/components/ui/SelectModeChrome'
 import { showToast } from '@/components/ui/Toast'
 import { useListSelectMode } from '@/hooks/useListSelectMode'
+import {
+  loadTripSortPref,
+  saveTripSortPref,
+  type TripSortBy,
+} from '@/storage'
 import {
   compareTripNamesByPeriodDesc,
   currencyTotals,
@@ -33,13 +40,29 @@ type TripSource = {
 type TripCoversProps = {
   trips: TripSource[]
   expenses: Expense[]
+  tripBudgets: Record<string, number | null>
+  /** 行程名 → 服务端创建时间 ISO */
+  tripCreated: Record<string, string>
   onSelect: (tripName: string) => void
   onGoEntry?: () => void
-  onRenameTrip: (oldName: string, newName: string) => Promise<void>
+  onRenameTrip: (
+    oldName: string,
+    newName: string,
+    budget?: number | null,
+  ) => Promise<void>
   onDeleteTrip: (name: string) => Promise<void>
   onDeleteTrips: (names: string[]) => Promise<void>
   /** 通知外层隐藏页头 / 禁用下拉刷新 */
   onSelectModeChange?: (active: boolean) => void
+}
+
+function parseBudgetInput(raw: string): number | null | 'invalid' {
+  const text = raw.trim()
+  if (!text) return null
+  const n = Number(text.replace(/,/g, ''))
+  if (!Number.isFinite(n) || n < 0) return 'invalid'
+  if (n === 0) return null
+  return n
 }
 
 /**
@@ -48,6 +71,8 @@ type TripCoversProps = {
 export default function TripCovers({
   trips,
   expenses,
+  tripBudgets,
+  tripCreated,
   onSelect,
   onGoEntry,
   onRenameTrip,
@@ -61,38 +86,67 @@ export default function TripCovers({
   const [city, setCity] = useState('')
   const [year, setYear] = useState('')
   const [month, setMonth] = useState('')
+  const [budgetText, setBudgetText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [tripSortBy, setTripSortBy] = useState<TripSortBy>(loadTripSortPref)
 
-  const cards = useMemo(
-    () =>
-      trips
-        .map((trip) => {
-          const rows = expenses.filter((expense) => expense.tripName.trim() === trip.name)
-          const totals = currencyTotals(rows)
-          const hasPending = rows.some((expense) => Boolean(expense.isPending))
-          const { city: cityLabel, period } = splitTripName(trip.name)
-          const latest = latestDate(
-            rows.map((expense) => expense.date).filter(Boolean).length > 0
-              ? rows.map((expense) => expense.date)
-              : trip.dates,
-          )
-          return {
-            name: trip.name,
-            city: cityLabel,
-            period: period || periodFromIso(latest),
-            count: rows.length,
-            totals,
-            hasPending,
-            latest,
+  const cards = useMemo(() => {
+    function resolveCreated(tripName: string, rows: Expense[]): string {
+      const fromTrip = (tripCreated[tripName] ?? '').trim()
+      if (fromTrip) return fromTrip
+      // 无行程表 created 时：用该行程账单里最早的记录时间兜底，避免排序键全空
+      let earliest = ''
+      for (const row of rows) {
+        const c = (row.created || '').trim()
+        if (!c) continue
+        if (!earliest || c < earliest) earliest = c
+      }
+      return earliest
+    }
+
+    return trips
+      .map((trip) => {
+        const rows = expenses.filter((expense) => expense.tripName.trim() === trip.name)
+        const totals = currencyTotals(rows)
+        const hasPending = rows.some((expense) => Boolean(expense.isPending))
+        const { city: cityLabel, period } = splitTripName(trip.name)
+        const latest = latestDate(
+          rows.map((expense) => expense.date).filter(Boolean).length > 0
+            ? rows.map((expense) => expense.date)
+            : trip.dates,
+        )
+        return {
+          name: trip.name,
+          city: cityLabel,
+          period: period || periodFromIso(latest),
+          count: rows.length,
+          totals,
+          budget: tripBudgets[trip.name] ?? null,
+          hasPending,
+          latest,
+          created: resolveCreated(trip.name, rows),
+        }
+      })
+      .sort((a, b) => {
+        if (tripSortBy === 'created') {
+          const ac = a.created.trim()
+          const bc = b.created.trim()
+          if (ac !== bc) {
+            if (!ac) return 1
+            if (!bc) return -1
+            return ac < bc ? 1 : -1
           }
-        })
-        .sort(
-          (a, b) =>
-            (b.latest || '9999-99-99').localeCompare(a.latest || '9999-99-99') ||
-            compareTripNamesByPeriodDesc(a.name, b.name),
-        ),
-    [trips, expenses],
-  )
+          return compareTripNamesByPeriodDesc(a.name, b.name)
+        }
+        return compareTripNamesByPeriodDesc(a.name, b.name)
+      })
+  }, [trips, expenses, tripBudgets, tripCreated, tripSortBy])
+
+  function toggleTripSort() {
+    const next: TripSortBy = tripSortBy === 'tripDate' ? 'created' : 'tripDate'
+    setTripSortBy(next)
+    saveTripSortPref(next)
+  }
 
   const itemIds = useMemo(() => cards.map((card) => card.name), [cards])
 
@@ -119,6 +173,8 @@ export default function TripCovers({
     setCity(parts.city)
     setYear(parts.year)
     setMonth(parts.month)
+    const existing = tripBudgets[name]
+    setBudgetText(existing != null && existing > 0 ? String(existing) : '')
     setSheetTrip(null)
     setEditingTrip(name)
   }
@@ -130,10 +186,15 @@ export default function TripCovers({
       showToast('请输入城市名')
       return
     }
+    const budget = parseBudgetInput(budgetText)
+    if (budget === 'invalid') {
+      showToast('请输入有效的预算金额')
+      return
+    }
     const next = `${place}${year}年${Number(month)}月`
     setBusy(true)
     try {
-      await onRenameTrip(editingTrip, next)
+      await onRenameTrip(editingTrip, next, budget)
       setEditingTrip(null)
       showToast('行程已更新')
     } catch (error) {
@@ -203,9 +264,38 @@ export default function TripCovers({
             withSafeArea
           />
         </div>
-      ) : null}
+      ) : (
+        <div className="mb-3 flex items-center justify-between gap-3 px-0.5">
+          <p className="min-w-0 truncate text-[11px] font-light text-[#9ca3af]">
+            共 {cards.length} 本
+          </p>
+          <button
+            type="button"
+            aria-label={
+              tripSortBy === 'tripDate'
+                ? '当前按行程时间，点击改为按创建时间'
+                : '当前按创建时间，点击改为按行程时间'
+            }
+            className="flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1 text-[11px] font-light text-[#9ca3af] transition-opacity active:opacity-60"
+            onClick={toggleTripSort}
+          >
+            <SortArrowIcon flipped={tripSortBy === 'created'} />
+            <span
+              key={tripSortBy}
+              className="soft-enter whitespace-nowrap"
+            >
+              {tripSortBy === 'tripDate' ? '按行程时间' : '按创建时间'}
+            </span>
+          </button>
+        </div>
+      )}
 
-      <div className={`relative z-0 grid grid-cols-1 gap-4 ${select.selectMode ? 'pb-40' : ''}`}>
+      <div
+        key={`trips-${tripSortBy}`}
+        className={`soft-enter relative z-0 grid grid-cols-1 gap-4 ${
+          select.selectMode ? 'pb-40' : ''
+        }`}
+      >
         {cards.map((card) => (
           <TripCard
             key={card.name}
@@ -270,9 +360,11 @@ export default function TripCovers({
         city={city}
         year={year}
         month={month}
+        budgetText={budgetText}
         onCityChange={setCity}
         onYearChange={setYear}
         onMonthChange={setMonth}
+        onBudgetChange={setBudgetText}
         onClose={() => setEditingTrip(null)}
         onConfirm={() => {
           void confirmEdit()

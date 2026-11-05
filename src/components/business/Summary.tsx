@@ -29,10 +29,12 @@ import {
   shareSummaryImageDataUrl,
 } from '@/lib/shareSummaryCard'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
+import { useBaseCurrency, useExchangeRates } from '@/hooks/useFx'
 import {
   currencyLabel,
   formatAmountWithCurrency,
 } from '@/utils/currencyDisplay'
+import { formatBaseApprox, sumToBase } from '@/utils/fx'
 
 const LINE_STROKE = '#64b5f6'
 const AREA_GRADIENT_ID = 'summaryCategoryArea'
@@ -196,8 +198,25 @@ function ViewModeIcon({ mode }: { mode: ViewMode }) {
 type SummaryProps = {
   tripName: string
   expenses: Expense[]
+  /** 正数预算（基准币）；无预算不展示进度条 */
+  budget?: number | null
   selectedCategory: string
   onSelectCategory: (category: string) => void
+}
+
+/** 预算进度：≤80% 主题灰蓝，≤100% 橙，超支红 */
+function budgetBarTone(ratio: number): {
+  bar: string
+  text: string
+  over: boolean
+} {
+  if (ratio > 1) {
+    return { bar: '#ef4444', text: '#dc2626', over: true }
+  }
+  if (ratio > 0.8) {
+    return { bar: '#f59e0b', text: '#b45309', over: false }
+  }
+  return { bar: '#4a5568', text: '#64748b', over: false }
 }
 
 const LONG_PRESS_MS = 600
@@ -206,12 +225,15 @@ const MOVE_CANCEL_PX = 12
 export default function Summary({
   tripName: _tripName,
   expenses,
+  budget = null,
   selectedCategory,
   onSelectCategory,
 }: SummaryProps) {
   // 仅作初始值；页内 cycle 不写 localStorage，退出再进仍用设置默认
   const [viewMode, setViewMode] = useState<ViewMode>(() => loadDefaultChartType())
   const currencyMode = useCurrencyDisplayMode()
+  const baseCurrency = useBaseCurrency()
+  const rates = useExchangeRates()
   const [pressing, setPressing] = useState(false)
   const [previewImage, setPreviewImage] = useState<string | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
@@ -232,6 +254,39 @@ export default function Summary({
   const currency = currencyLabel(primary?.currency ?? 'CNY', currencyMode)
   const categories = primary?.byCategory ?? []
   const isAll = !selectedCategory
+
+  /** 预算进度：整趟行程按汇率折算到基准币后再比预算 */
+  const budgetMeta = useMemo(() => {
+    if (!isAll || budget == null || !(budget > 0)) return null
+    const spentBase = sumToBase(expenses, baseCurrency, rates)
+    if (spentBase == null) {
+      return {
+        ratio: 0,
+        tone: budgetBarTone(0),
+        remaining: budget,
+        pct: 0,
+        fillPct: 0,
+        pendingRates: true as const,
+      }
+    }
+    const ratio = spentBase / budget
+    const tone = budgetBarTone(ratio)
+    const remaining = budget - spentBase
+    const pct = Math.min(999, Math.round(ratio * 100))
+    const fillPct = Math.min(100, Math.max(0, ratio * 100))
+    return { ratio, tone, remaining, pct, fillPct, pendingRates: false as const }
+  }, [budget, isAll, expenses, baseCurrency, rates])
+
+  /** 有外币且汇率齐全时，底部显示折算合计 */
+  const baseTotalHint = useMemo(() => {
+    const hasForeign = visible.some(
+      (row) => row.currency.trim().toUpperCase() !== baseCurrency.trim().toUpperCase(),
+    )
+    if (!hasForeign) return null
+    const total = sumToBase(visible, baseCurrency, rates)
+    if (total == null) return null
+    return formatBaseApprox(total, baseCurrency, currencyMode)
+  }, [visible, baseCurrency, rates, currencyMode])
 
   // 切到具体分类时图表无意义，强制回到文字列表，并隐藏切换钮
   useEffect(() => {
@@ -392,24 +447,64 @@ export default function Summary({
 
       {/* key 强制重挂载 + soft-enter：文字/环/折线切换统一轻浮上场 */}
       <div key={viewMode} className="soft-enter">
-        {viewMode === 'pie' ? (
+        {/* 金额：list 大号；pie/line 小号，避免抢图表视线 */}
+        {showHero ? (
           <div className="mt-2 flex items-baseline gap-1.5">
-            <p className="text-[22px] font-medium leading-none tabular-nums tracking-tight text-[#1e293b]">
-              {amount.toFixed(0)}
+            <p className="text-4xl font-medium tracking-tight tabular-nums text-[#1e293b]">
+              {amount.toFixed(2)}
+            </p>
+            <p className="text-[11px] font-light text-[#9ca3af]">{currency}</p>
+          </div>
+        ) : viewMode === 'pie' || viewMode === 'line' ? (
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <p className="text-xl font-medium leading-none tabular-nums tracking-tight text-[#1e293b]">
+              {amount.toFixed(viewMode === 'pie' ? 0 : 2)}
             </p>
             <p className="text-[11px] font-light leading-none text-[#c4c0ba]">{currency}</p>
           </div>
         ) : null}
 
+        {/* 预算条：挂在金额下、图表上，三种视图常驻 */}
+        {budgetMeta ? (
+          <div className={`space-y-1 ${showHero ? 'mt-2.5' : 'mt-2'}`}>
+            <div
+              className={`w-full overflow-hidden rounded-full bg-[#eceae6] ${
+                showHero ? 'h-[3px]' : 'h-0.5'
+              }`}
+            >
+              <div
+                className="h-full rounded-full transition-[width] duration-300 ease-out"
+                style={{
+                  width: `${budgetMeta.fillPct}%`,
+                  backgroundColor: budgetMeta.tone.bar,
+                }}
+              />
+            </div>
+            <p
+              className={`font-light tabular-nums ${
+                showHero ? 'text-[11px]' : 'text-[10px]'
+              }`}
+              style={{ color: budgetMeta.tone.text }}
+            >
+              {budgetMeta.pendingRates
+                ? '暂无汇率，可到设置里刷新后查看预算进度'
+                : budgetMeta.tone.over
+                  ? `已超支 ${formatAmountWithCurrency(
+                      Math.abs(budgetMeta.remaining),
+                      baseCurrency,
+                      currencyMode,
+                    )}`
+                  : `已用预算 ${budgetMeta.pct}% · 剩余 ${formatAmountWithCurrency(
+                      budgetMeta.remaining,
+                      baseCurrency,
+                      currencyMode,
+                    )}`}
+            </p>
+          </div>
+        ) : null}
+
         {showHero ? (
           <>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <p className="text-4xl font-medium tracking-tight tabular-nums text-[#1e293b]">
-                {amount.toFixed(2)}
-              </p>
-              <p className="text-[11px] font-light text-[#9ca3af]">{currency}</p>
-            </div>
-
             {summaries.length > 1 ? (
               <div className="mt-1.5 space-y-0.5">
                 {summaries.slice(1).map((summary) => (
@@ -567,6 +662,12 @@ export default function Summary({
               </ResponsiveContainer>
             )}
           </div>
+        ) : null}
+
+        {baseTotalHint ? (
+          <p className="mt-3 text-[10px] font-light tabular-nums text-gray-400">
+            折合{currencyLabel(baseCurrency, currencyMode)}共计 {baseTotalHint}
+          </p>
         ) : null}
       </div>
     </section>
