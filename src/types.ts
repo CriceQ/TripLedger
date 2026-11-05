@@ -29,6 +29,11 @@ export type Expense = {
   paymentMethod: string
   receipt: string
   note: string
+  /**
+   * 分类专属扩展（交通：出发地/目的地/车次；住宿：酒店/入住退房等）。
+   * 无扩展时可为 undefined；值统一存字符串。
+   */
+  metadata?: Record<string, string>
   /** 记下这笔账的人在 PocketBase users 表中的 id。 */
   createdById: string
   /** 来自 expand.createdBy 的显示名。没有 expand 时可能是空串。 */

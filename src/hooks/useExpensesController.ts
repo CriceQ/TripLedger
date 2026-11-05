@@ -243,7 +243,11 @@ export function useExpensesController({
   /**
    * 在线保存走不通时，把草稿放进本地 pending 并立刻插进列表，返回 true 表示界面可以当「已收下」。
    */
-  function stashExpenseLocally(draft: ExpenseDraft, spaceId: string): boolean {
+  function stashExpenseLocally(
+    draft: ExpenseDraft,
+    spaceId: string,
+    toastMessage = '当前无网络，已暂存至本地',
+  ): boolean {
     const selfId = String(pb.authStore.record?.id ?? '')
     // record 为空或没有昵称时作者显示「我」，避免暂存账单的创建者是空白。
     const selfName =
@@ -265,7 +269,7 @@ export function useExpensesController({
         return current.includes(name) ? current : [name, ...current]
       })
     }
-    showToast('当前无网络，已暂存至本地')
+    showToast(toastMessage)
     return true
   }
 
@@ -308,7 +312,19 @@ export function useExpensesController({
         onSessionExpired()
         return false
       }
-      // 登录失效已在上面返回。走到这里的是超时、断网或弱网，先落本地，避免刚填的账单丢失。
+      // 登录失效已在上面返回。超时/断网/服务端校验失败都会到这里：先落本地防丢单。
+      // 非网络类错误带上真实原因，避免一律显示「无网络」误导排查。
+      const looksNetwork =
+        /timeout|超时|network|failed to fetch|load failed|abort|ECONN|ENOTFOUND|offline/i.test(
+          message,
+        )
+      if (!looksNetwork && message.trim()) {
+        return stashExpenseLocally(
+          draft,
+          spaceId,
+          `云端保存失败：${message.slice(0, 80)}，已暂存本地`,
+        )
+      }
       return stashExpenseLocally(draft, spaceId)
     }
   }

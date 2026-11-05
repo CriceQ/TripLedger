@@ -28,6 +28,13 @@ import {
   type ExpenseDraft,
   type FormDraft,
 } from './expenseFormHelpers'
+import {
+  composeItemFromMetadata,
+  metadataForCategory,
+  parseExpenseMetadata,
+  usesCategoryExtraFields,
+  validateCategoryTitle,
+} from '@/lib/expenseMetadata'
 
 type TripChoice = {
   name: string
@@ -80,6 +87,7 @@ function emptyCreateDraft(
     paymentMethod: '',
     receipt: '',
     note: '',
+    metadata: {},
   }
 }
 
@@ -111,6 +119,7 @@ export default function ExpenseForm({
         paymentMethod: initial.paymentMethod ?? '',
         receipt: preservedReceipt(initial),
         note: initial.note ?? '',
+        metadata: parseExpenseMetadata(initial.metadata),
       }
     }
     return emptyCreateDraft(trips, startingTrip)
@@ -171,10 +180,18 @@ export default function ExpenseForm({
   function update(field: keyof FormDraft, value: string) {
     setDraft((current) => {
       if (field === 'category') {
+        // 切换分类：保留已填 metadata，切回对应分类时仍可见；提交时再按分类裁剪
         return { ...current, category: value as Category }
       }
       return { ...current, [field]: value }
     })
+  }
+
+  function updateMeta(key: string, value: string) {
+    setDraft((current) => ({
+      ...current,
+      metadata: { ...(current.metadata ?? {}), [key]: value },
+    }))
   }
 
   function resetCreateForm() {
@@ -200,18 +217,31 @@ export default function ExpenseForm({
     }
 
     const amount = Number(draft.amount)
-    const item = draft.item.trim()
     const categoryMissing = !(CATEGORIES as readonly string[]).includes(draft.category)
     if (
       categoryMissing ||
-      item === '' ||
       draft.date.trim() === '' ||
       !Number.isFinite(amount) ||
       amount <= 0
     ) {
-      showToast('请选择类别，并填写日期、项目和大于 0 的金额')
+      showToast('请选择类别，并填写日期和大于 0 的金额')
       return
     }
+
+    const titleError = validateCategoryTitle(
+      draft.category,
+      draft.metadata,
+      draft.item,
+    )
+    if (titleError) {
+      showToast(titleError)
+      return
+    }
+
+    // 交通/住宿：列表标题由专属字段拼出；其它分类仍用说明框
+    const item = usesCategoryExtraFields(draft.category)
+      ? composeItemFromMetadata(draft.category, draft.metadata)
+      : draft.item.trim()
 
     const payload: ExpenseDraft = {
       date: draft.date,
@@ -225,6 +255,7 @@ export default function ExpenseForm({
       paymentMethod: draft.paymentMethod,
       receipt: preservedReceipt(initial),
       note: draft.note.trim(),
+      metadata: metadataForCategory(draft.category, draft.metadata),
     }
 
     setSubmitting(true)
@@ -298,7 +329,12 @@ export default function ExpenseForm({
   ) : null
 
   const formBlock = (
-    <ExpenseFormFields draft={draft} update={update} fillHeight={fillHeight} />
+    <ExpenseFormFields
+      draft={draft}
+      update={update}
+      onMetaChange={updateMeta}
+      fillHeight={fillHeight}
+    />
   )
 
   const submitButton = (

@@ -1,14 +1,19 @@
 /**
  * @file 记账表单字段（金额、类别、明细）
  * @description
- * 金额 → 纯文字类别（选中底横线）→ 白卡（说明固定两行 + 四宫格）。
- * 说明框高度写死，禁止 flex 撑高遮挡底部字段。
+ * 金额 → 类别 → 白卡。
+ * 交通/住宿隐藏通用说明大框，只显示专属字段；其它分类相反。两者用 grid 行高过渡切换。
  */
 import { CATEGORIES, PAYMENT_METHODS } from '@/types'
 import DatePicker from '@/components/ui/DatePicker'
 import LineSelect from '@/components/ui/LineSelect'
 import TimePicker from '@/components/ui/TimePicker'
 import CurrencyTrigger from '@/components/business/expense/CurrencyTrigger'
+import CategoryExtraFields from '@/components/business/expense/CategoryExtraFields'
+import {
+  itemPlaceholderFor,
+  usesCategoryExtraFields,
+} from '@/lib/expenseMetadata'
 import { type FormDraft } from '@/components/business/expense/expenseFormHelpers'
 
 /** 卡内属性格：浅灰胶囊；子控件拉满，避免右侧空白点不中 */
@@ -24,13 +29,17 @@ const noteCell =
 export default function ExpenseFormFields({
   draft,
   update,
+  onMetaChange,
 }: {
   draft: FormDraft
   update: (field: keyof FormDraft, value: string) => void
+  onMetaChange: (key: string, value: string) => void
   /** 兼容旧调用；不再纵向撑满 */
   fillHeight?: boolean
 }) {
   const amountFilled = draft.amount.trim().length > 0
+  const showExtra = usesCategoryExtraFields(draft.category)
+  const showItem = !showExtra
 
   return (
     <div className="flex flex-col gap-3">
@@ -86,20 +95,36 @@ export default function ExpenseFormFields({
         })}
       </div>
 
-      {/* 白卡独立：细边框 + 柔阴影；正文大字深色，属性格浅灰胶囊 */}
+      {/* 白卡：说明大框 ⇄ 专属字段互斥展开 */}
       <div className="flex flex-col gap-3 rounded-3xl border border-[#e2e8f0] bg-white p-4 shadow-[0_4px_24px_rgba(15,23,42,0.05)]">
-        <textarea
-          className="h-20 min-h-[80px] max-h-[80px] w-full shrink-0 scroll-mb-28 resize-none rounded-xl border-0 bg-[#f8fafc] px-3.5 py-3 text-lg font-normal leading-relaxed text-[#1e293b] outline-none placeholder:font-light placeholder:text-[#cbd5e1] focus:outline-none"
-          value={draft.item}
-          onChange={(event) => update('item', event.target.value)}
-          onFocus={(event) => {
-            event.currentTarget.scrollIntoView({
-              block: 'nearest',
-              behavior: 'smooth',
-            })
-          }}
-          placeholder="吃了什么、买了什么…"
-          rows={2}
+        <div
+          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+            showItem ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+          }`}
+          aria-hidden={!showItem}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <textarea
+              className="h-20 min-h-[80px] max-h-[80px] w-full scroll-mb-28 resize-none rounded-xl border-0 bg-[#f8fafc] px-3.5 py-3 text-lg font-normal leading-relaxed text-[#1e293b] outline-none placeholder:font-light placeholder:text-[#cbd5e1] focus:outline-none"
+              value={draft.item}
+              onChange={(event) => update('item', event.target.value)}
+              onFocus={(event) => {
+                event.currentTarget.scrollIntoView({
+                  block: 'nearest',
+                  behavior: 'smooth',
+                })
+              }}
+              placeholder={itemPlaceholderFor(draft.category)}
+              rows={2}
+              tabIndex={showItem ? 0 : -1}
+            />
+          </div>
+        </div>
+
+        <CategoryExtraFields
+          category={draft.category}
+          metadata={draft.metadata ?? {}}
+          onMetaChange={onMetaChange}
         />
 
         <div className="grid shrink-0 grid-cols-2 gap-2.5">

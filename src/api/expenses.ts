@@ -8,6 +8,7 @@ import type { RecordModel } from 'pocketbase'
 import type { Category, Expense } from '@/types'
 import { CATEGORIES } from '@/types'
 import { pb } from '@/api/pocketbase'
+import { parseExpenseMetadata } from '@/lib/expenseMetadata'
 
 /** 新建/编辑表单提交体：不含服务端生成的 id 与创建人字段 */
 export type ExpenseDraft = Omit<
@@ -62,6 +63,10 @@ export function toExpense(record: RecordModel): Expense {
     paymentMethod: String(record.paymentMethod ?? ''),
     receipt: String(record.receipt ?? ''),
     note: String(record.note ?? ''),
+    metadata: (() => {
+      const parsed = parseExpenseMetadata(record.metadata)
+      return Object.keys(parsed).length > 0 ? parsed : undefined
+    })(),
     createdById: createdBy.id,
     createdByName: createdBy.name,
     created: String(record.created ?? '').trim(),
@@ -89,6 +94,12 @@ function toPayload(draft: ExpenseDraft, spaceId: string, createdById?: string) {
     receipt: draft.receipt,
     note: draft.note,
     space: spaceId,
+  }
+  // 有专属字段才写入；无则显式 null，更新时清掉旧分类残留
+  if (draft.metadata && Object.keys(draft.metadata).length > 0) {
+    payload.metadata = draft.metadata
+  } else {
+    payload.metadata = null
   }
   if (createdById) {
     payload.createdBy = createdById

@@ -57,7 +57,11 @@ export function isExpense(value: unknown): value is StoredExpense {
     typeof record.paymentMethod === 'string' &&
     typeof record.receipt === 'string' &&
     typeof record.note === 'string' &&
-    (record.tripName === undefined || typeof record.tripName === 'string')
+    (record.tripName === undefined || typeof record.tripName === 'string') &&
+    (record.metadata === undefined ||
+      (typeof record.metadata === 'object' &&
+        record.metadata !== null &&
+        !Array.isArray(record.metadata)))
   )
 }
 

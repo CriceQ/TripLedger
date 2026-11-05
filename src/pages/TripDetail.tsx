@@ -136,7 +136,7 @@ export function TripDetail({
 
   return (
     <div
-      className="flex min-h-full flex-1 flex-col gap-5 px-6 pb-2"
+      className="flex min-h-full flex-1 flex-col gap-5 px-6 pb-4"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >

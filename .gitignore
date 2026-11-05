@@ -12,8 +12,9 @@ dist
 dist-ssr
 *.local
 
-# Secrets & local env
+# Secrets & local env（真实配置只放私有云盘，见 docs/SECURITY.md）
 .env
+.env.local
 .env.*
 !.env.example
 **/*.pem
@@ -26,7 +27,9 @@ dist-ssr
 # Android local SDK / signing
 android/local.properties
 android/.gradle
+android/app/build/
 android/app/build
+android/build/
 android/build
 android/captures
 android/*.iml
@@ -34,6 +37,7 @@ android/*.iml
 # Build artifacts & debug dumps
 *.apk
 *.aab
+dist-apk/
 releases/
 debug-screen*.png
 *.xlsx

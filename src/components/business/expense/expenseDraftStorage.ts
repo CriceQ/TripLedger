@@ -5,6 +5,10 @@
  */
 import { CATEGORIES, CURRENCIES, type Category } from '@/types'
 import { type FormDraft } from '@/components/business/expense/expenseFormHelpers'
+import {
+  hasMeaningfulMetadata,
+  parseExpenseMetadata,
+} from '@/lib/expenseMetadata'
 
 /** 用户设备已写入的 key，勿改名。 */
 export const EXPENSE_DRAFT_KEY = 'expense_draft'
@@ -20,6 +24,7 @@ export function isExpenseDraftMeaningful(draft: FormDraft): boolean {
     draft.time.trim() !== '' ||
     draft.paymentMethod.trim() !== '' ||
     draft.location.trim() !== '' ||
+    hasMeaningfulMetadata(draft.metadata) ||
     (CATEGORIES as readonly string[]).includes(draft.category)
   )
 }
@@ -56,6 +61,7 @@ export function loadExpenseDraft(): FormDraft | null {
         typeof parsed.paymentMethod === 'string' ? parsed.paymentMethod : '',
       receipt: typeof parsed.receipt === 'string' ? parsed.receipt : '',
       note: typeof parsed.note === 'string' ? parsed.note : '',
+      metadata: parseExpenseMetadata(parsed.metadata),
     }
 
     return isExpenseDraftMeaningful(draft) ? draft : null

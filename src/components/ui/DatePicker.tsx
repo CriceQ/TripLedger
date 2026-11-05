@@ -3,11 +3,12 @@
  * @description
  * 表单选一天：触发条显示已存 ISO 日期，弹层 portal 到 body 居中。
  * 点日历只更新临时选中态；底部「取消 / 确定」才写回或关闭。
- * 点标题打开年月滚轮；Escape 先关滚轮再关弹层。
+ * 顶部只显示「YYYY年MM月」；滚轮改年月立刻同步日历；网格支持左右滑切换月份。
  */
 import { WheelPicker, WheelPickerWrapper } from '@ncdai/react-wheel-picker'
 import '@ncdai/react-wheel-picker/style.css'
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import type { TouchEvent as ReactTouchEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
   WHEEL_ITEM_HEIGHT,
@@ -25,6 +26,61 @@ type DatePickerProps = {
 }
 
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
+
+/** 固定 6 行 × 7 列，避免 5/6 行切换时弹窗高度跳动 */
+const CALENDAR_CELLS = 42
+/**
+ * 行高锁定：6 × min-h-11(44) + 5 × gap-y-3(12) = 324，换月不抖。
+ * 周一为第 0 列；5 / 6 列为周六 / 周日。
+ */
+const CALENDAR_GRID_HEIGHT_CLASS = 'h-[324px] gap-y-3'
+const WEEKEND_COL = new Set([5, 6])
+
+/** 横向滑动阈值（px）；且横向须 ≥ 纵向 × 该系数，才算切月 */
+const SWIPE_MIN_DX = 50
+const SWIPE_AXIS_RATIO = 1.5
+
+type CalendarCell = {
+  day: number
+  inMonth: boolean
+  year: number
+  month: number
+}
+
+/**
+ * @description 始终生成 42 格：上月尾 + 当月 + 下月头，撑满 6 行。
+ */
+function buildCalendarCells(year: number, month: number): CalendarCell[] {
+  const dayCount = new Date(year, month, 0).getDate()
+  const leading = (new Date(year, month - 1, 1).getDay() + 6) % 7
+  const prev = shiftMonth(year, month, -1)
+  const next = shiftMonth(year, month, 1)
+  const prevDayCount = new Date(prev.year, prev.month, 0).getDate()
+
+  const cells: CalendarCell[] = []
+  for (let index = 0; index < leading; index++) {
+    cells.push({
+      day: prevDayCount - leading + 1 + index,
+      inMonth: false,
+      year: prev.year,
+      month: prev.month,
+    })
+  }
+  for (let day = 1; day <= dayCount; day++) {
+    cells.push({ day, inMonth: true, year, month })
+  }
+  let nextDay = 1
+  while (cells.length < CALENDAR_CELLS) {
+    cells.push({
+      day: nextDay,
+      inMonth: false,
+      year: next.year,
+      month: next.month,
+    })
+    nextDay += 1
+  }
+  return cells
+}
 
 const MONTH_OPTIONS = Array.from({ length: 12 }, (_, index) => {
   const month = index + 1
@@ -58,12 +114,6 @@ function parseIsoDate(value: string) {
 
 function toIso(year: number, month: number, day: number) {
   return `${year}-${pad(month)}-${pad(day)}`
-}
-
-function formatTitle(iso: string | null) {
-  const parsed = iso ? parseIsoDate(iso) : null
-  if (!parsed) return '选择日期'
-  return `${parsed.year}年${parsed.month}月${parsed.day}日`
 }
 
 function shiftMonth(year: number, month: number, delta: number) {
@@ -113,6 +163,7 @@ export default function DatePicker({
   const [draftMonth, setDraftMonth] = useState(() => String(todayCursor().month))
   /** 弹层内临时选中的 YYYY-MM-DD；空串表示未选 / 已清 */
   const [tempDate, setTempDate] = useState(value)
+  /** 日历当前渲染的年月（viewDate） */
   const [cursor, setCursor] = useState(() =>
     parsed ? clampYearMonth(parsed.year, parsed.month) : todayCursor(),
   )
@@ -120,6 +171,10 @@ export default function DatePicker({
   const yearOptions = useMemo(buildYearOptions, [])
   const currentYear = yearBounds().now
   const tempParsed = parseIsoDate(tempDate)
+
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
+  /** 本次触摸已判定为切月滑动，吞掉随后的日期点击 */
+  const swipeConsumedRef = useRef(false)
 
   useEffect(() => {
     if (!open) {
@@ -140,7 +195,6 @@ export default function DatePicker({
         setMonthPickerOpen(false)
         return
       }
-      // Escape = 取消：丢弃临时态
       closeWithoutCommit()
     }
 
@@ -172,13 +226,27 @@ export default function DatePicker({
     setMonthPickerOpen(true)
   }
 
+  /** 滚轮 / 确定：立刻把日历网格跳到对应年月 */
+  function syncCursorFromDraft(yearStr: string, monthStr: string) {
+    const nextYear = Number(yearStr)
+    const nextMonth = Number(monthStr)
+    if (!Number.isFinite(nextYear) || !Number.isFinite(nextMonth)) return
+    setCursor(clampYearMonth(nextYear, nextMonth))
+  }
+
   function confirmMonthPicker() {
-    const nextYear = Number(draftYear)
-    const nextMonth = Number(draftMonth)
-    if (Number.isFinite(nextYear) && Number.isFinite(nextMonth)) {
-      setCursor(clampYearMonth(nextYear, nextMonth))
-    }
+    syncCursorFromDraft(draftYear, draftMonth)
     setMonthPickerOpen(false)
+  }
+
+  function handleDraftYearChange(next: string) {
+    setDraftYear(next)
+    syncCursorFromDraft(next, draftMonth)
+  }
+
+  function handleDraftMonthChange(next: string) {
+    setDraftMonth(next)
+    syncCursorFromDraft(draftYear, next)
   }
 
   function handleConfirm() {
@@ -186,13 +254,67 @@ export default function DatePicker({
     closeWithoutCommit()
   }
 
+  function goMonth(delta: number) {
+    setCursor((current) => {
+      const next = shiftMonth(current.year, current.month, delta)
+      return clampYearMonth(next.year, next.month)
+    })
+  }
+
+  function onGridTouchStart(event: ReactTouchEvent) {
+    const touch = event.touches[0]
+    if (!touch) return
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY }
+    swipeConsumedRef.current = false
+  }
+
+  function onGridTouchMove(event: ReactTouchEvent) {
+    const start = touchStartRef.current
+    const touch = event.touches[0]
+    if (!start || !touch) return
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (
+      Math.abs(dx) >= SWIPE_MIN_DX &&
+      Math.abs(dx) >= Math.abs(dy) * SWIPE_AXIS_RATIO
+    ) {
+      // 已构成横滑：阻止浏览器跟手滚动干扰
+      if (event.cancelable) event.preventDefault()
+    }
+  }
+
+  function onGridTouchEnd(event: ReactTouchEvent) {
+    const start = touchStartRef.current
+    touchStartRef.current = null
+    const touch = event.changedTouches[0]
+    if (!start || !touch) return
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (Math.abs(dx) < SWIPE_MIN_DX) return
+    if (Math.abs(dx) < Math.abs(dy) * SWIPE_AXIS_RATIO) return
+    swipeConsumedRef.current = true
+    // 左滑 → 下月；右滑 → 上月
+    goMonth(dx < 0 ? 1 : -1)
+  }
+
+  function selectDay(day: number) {
+    if (swipeConsumedRef.current) {
+      swipeConsumedRef.current = false
+      return
+    }
+    setTempDate(toIso(year, month, day))
+  }
+
   const year = cursor.year
   const month = cursor.month
-  const dayCount = new Date(year, month, 0).getDate()
-  const leading = (new Date(year, month - 1, 1).getDay() + 6) % 7
+  const calendarCells = useMemo(
+    () => buildCalendarCells(year, month),
+    [year, month],
+  )
+  // 顶部只显示年月，与网格高亮日解耦；未选日时仍跟当前视图年月
   const headerLabel = monthPickerOpen
     ? `${draftYear}年${draftMonth}月`
-    : formatTitle(tempDate)
+    : `${year}年${month}月`
 
   return (
     <div className="relative block w-full min-w-0">
@@ -256,20 +378,18 @@ export default function DatePicker({
                 role="dialog"
                 aria-modal="true"
                 aria-label="选择日期"
-                className={`relative z-10 w-[90%] max-w-sm max-h-[80vh] overflow-y-auto rounded-2xl border border-[#d4d4cf]/60 bg-white p-4 shadow-[0_8px_24px_rgba(0,0,0,0.08)] transition-opacity duration-300 scrollbar-hide ${
+                className={`relative z-10 w-[90%] max-w-sm max-h-[80vh] overflow-y-auto rounded-2xl border border-[#d4d4cf]/30 bg-[#fcfbf9] p-4 shadow-[0_20px_50px_rgba(0,0,0,0.1)] transition-opacity duration-300 scrollbar-hide ${
                   shown ? 'opacity-100' : 'opacity-0'
                 }`}
                 onClick={(event) => event.stopPropagation()}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-1">
                   <button
                     type="button"
-                    className="flex min-h-11 min-w-11 items-center justify-center text-[#9ca3af] disabled:opacity-30"
+                    className="flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 text-[#9ca3af] transition-colors hover:bg-black/5 active:bg-black/10 disabled:opacity-30"
                     aria-label="上个月"
                     disabled={monthPickerOpen}
-                    onClick={() =>
-                      setCursor((current) => shiftMonth(current.year, current.month, -1))
-                    }
+                    onClick={() => goMonth(-1)}
                   >
                     <svg
                       aria-hidden="true"
@@ -284,7 +404,7 @@ export default function DatePicker({
                   </button>
                   <button
                     type="button"
-                    className="inline-flex min-h-11 max-w-[11rem] items-center gap-1 px-2 text-sm font-light text-[#4a5568]"
+                    className="inline-flex max-w-[12rem] items-center gap-1 rounded-full bg-[#f3f4f6] px-3 py-1.5 text-sm font-light text-[#4a5568] transition-colors active:bg-[#e8eaed]"
                     aria-label="选择年月"
                     aria-expanded={monthPickerOpen}
                     onClick={() =>
@@ -307,12 +427,10 @@ export default function DatePicker({
                   </button>
                   <button
                     type="button"
-                    className="flex min-h-11 min-w-11 items-center justify-center text-[#9ca3af] disabled:opacity-30"
+                    className="flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 text-[#9ca3af] transition-colors hover:bg-black/5 active:bg-black/10 disabled:opacity-30"
                     aria-label="下个月"
                     disabled={monthPickerOpen}
-                    onClick={() =>
-                      setCursor((current) => shiftMonth(current.year, current.month, 1))
-                    }
+                    onClick={() => goMonth(1)}
                   >
                     <svg
                       aria-hidden="true"
@@ -328,18 +446,18 @@ export default function DatePicker({
                 </div>
 
                 {monthPickerOpen ? (
-                  <div className="bg-white pt-1">
+                  <div className="pt-1">
                     <div className="grid grid-cols-2 px-2 pb-1">
                       <p className="text-center text-xs font-light text-[#9ca3af]">年份</p>
                       <p className="text-center text-xs font-light text-[#9ca3af]">月份</p>
                     </div>
-                    <WheelPickerWrapper className="bg-white">
+                    <WheelPickerWrapper className="bg-transparent">
                       <WheelPicker
                         value={draftYear}
                         options={yearOptions}
                         visibleCount={WHEEL_VISIBLE_COUNT}
                         optionItemHeight={WHEEL_ITEM_HEIGHT}
-                        onValueChange={setDraftYear}
+                        onValueChange={handleDraftYearChange}
                         classNames={wheelClassNames}
                       />
                       <WheelPicker
@@ -348,21 +466,21 @@ export default function DatePicker({
                         infinite
                         visibleCount={WHEEL_VISIBLE_COUNT}
                         optionItemHeight={WHEEL_ITEM_HEIGHT}
-                        onValueChange={setDraftMonth}
+                        onValueChange={handleDraftMonthChange}
                         classNames={wheelClassNames}
                       />
                     </WheelPickerWrapper>
-                    <div className="mt-1 flex border-t border-[#d4d4cf]/60">
+                    <div className="mt-1 flex gap-4 border-t border-[#d4d4cf]/40">
                       <button
                         type="button"
-                        className="min-h-11 flex-1 text-base font-light text-[#787774]"
+                        className="min-h-11 flex-1 text-base font-light text-[#7a8a9e]"
                         onClick={() => setMonthPickerOpen(false)}
                       >
                         取消
                       </button>
                       <button
                         type="button"
-                        className="min-h-11 flex-1 text-base font-light text-[#4a5568]"
+                        className="min-h-11 flex-1 text-base font-medium text-[#4a5568]"
                         onClick={confirmMonthPicker}
                       >
                         确定
@@ -371,54 +489,84 @@ export default function DatePicker({
                   </div>
                 ) : (
                   <>
-                    <div className="grid grid-cols-7">
-                      {WEEKDAYS.map((weekday) => (
-                        <span
-                          key={weekday}
-                          className="flex h-8 items-center justify-center text-xs font-light text-[#9ca3af]"
-                        >
-                          {weekday}
-                        </span>
-                      ))}
-                    </div>
-                    <div className="grid grid-cols-7 pb-1">
-                      {Array.from({ length: leading }, (_, index) => (
-                        <span key={`blank-${index}`} />
-                      ))}
-                      {Array.from({ length: dayCount }, (_, index) => {
-                        const day = index + 1
-                        const selected =
-                          tempParsed?.year === year &&
-                          tempParsed.month === month &&
-                          tempParsed.day === day
-                        return (
-                          <button
-                            key={day}
-                            type="button"
-                            className={`flex min-h-11 items-center justify-center text-sm ${
-                              selected
-                                ? 'font-medium text-white'
-                                : 'font-light text-[#787774]'
+                    <div
+                      className="touch-pan-y select-none"
+                      onTouchStart={onGridTouchStart}
+                      onTouchMove={onGridTouchMove}
+                      onTouchEnd={onGridTouchEnd}
+                      onTouchCancel={() => {
+                        touchStartRef.current = null
+                      }}
+                    >
+                      <div className="grid grid-cols-7">
+                        {WEEKDAYS.map((weekday, index) => (
+                          <span
+                            key={weekday}
+                            className={`flex h-8 items-center justify-center text-xs font-light ${
+                              WEEKEND_COL.has(index)
+                                ? 'text-[#d4a0a0]'
+                                : 'text-[#9ca3af]'
                             }`}
-                            onClick={() => setTempDate(toIso(year, month, day))}
                           >
-                            <span
-                              className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                                selected ? 'bg-[#4a5568]' : ''
+                            {weekday}
+                          </span>
+                        ))}
+                      </div>
+                      <div
+                        className={`grid ${CALENDAR_GRID_HEIGHT_CLASS} grid-cols-7 content-start pb-1`}
+                      >
+                        {calendarCells.map((cell, index) => {
+                          const weekend = WEEKEND_COL.has(index % 7)
+                          if (!cell.inMonth) {
+                            return (
+                              <span
+                                key={`pad-${index}`}
+                                className="flex min-h-11 items-center justify-center text-sm font-light text-[#cbd5e1]"
+                                aria-hidden="true"
+                              >
+                                <span className="flex h-9 w-9 items-center justify-center">
+                                  {cell.day}
+                                </span>
+                              </span>
+                            )
+                          }
+                          const selected =
+                            tempParsed?.year === cell.year &&
+                            tempParsed.month === cell.month &&
+                            tempParsed.day === cell.day
+                          return (
+                            <button
+                              key={`day-${cell.day}`}
+                              type="button"
+                              className={`flex min-h-11 items-center justify-center text-sm ${
+                                selected
+                                  ? 'font-medium text-white'
+                                  : weekend
+                                    ? 'font-light text-[#d4a0a0]'
+                                    : 'font-light text-[#4a5568]'
                               }`}
+                              onClick={() => selectDay(cell.day)}
                             >
-                              {day}
-                            </span>
-                          </button>
-                        )
-                      })}
+                              <span
+                                className={`flex h-9 w-9 items-center justify-center rounded-full ${
+                                  selected
+                                    ? 'bg-gradient-to-b from-[#5a6578] to-[#4a5568] shadow-[0_4px_12px_rgba(74,85,104,0.28)] ring-4 ring-[#4a5568]/10'
+                                    : ''
+                                }`}
+                              >
+                                {cell.day}
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
                     </div>
                     {year > currentYear ? (
                       <p className="px-1 pb-1 text-center text-[11px] font-light text-[#9ca3af]">
                         （预订/未来行程）
                       </p>
                     ) : null}
-                    <div className="mt-1 flex items-center justify-end gap-1 border-t border-[#f1f5f9] pt-1">
+                    <div className="mt-1 flex items-center justify-end gap-4 border-t border-[#eceae6] pt-1">
                       <button
                         type="button"
                         className="min-h-11 px-3 text-sm font-light text-[#7a8a9e] transition-opacity active:opacity-60"

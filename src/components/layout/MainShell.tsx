@@ -144,13 +144,17 @@ export function MainShell({
   // 足迹封面列表：顶栏固定 + 列表区下拉刷新，外层禁用整页滚动，避免与 PTR 抢手势
   const isFootprintOverview =
     activeTab === 'list' && !selectedTrip && !editingExpense && !listComposer
+  // 行程详情 / 足迹内编辑·记一笔：二级页，不渲染底栏，避免误触跳 Tab
+  const isSecondaryPage =
+    showTripDetail || Boolean(editingExpense) || listComposer
+  const showBottomNav = !isSecondaryPage && !isKeyboardOpen
 
   return (
     <div className="paper-ledger mx-auto flex h-[100dvh] max-w-lg flex-col overflow-hidden text-[#37352f]">
       {/*
-        全站底距统一为 --bottom-nav-offset（= 底栏 h-16 + 安全区）。
-        旧版非记账页用 7rem，会在足迹/账本末尾多出一大段空洞。
-        键盘打开时底栏隐藏，改为很小的 pb。
+        主 Tab：底距 = --bottom-nav-offset（底栏 h-16 + 安全区）。
+        二级页无底栏：只留安全区 + 少量余量，列表末条不被 Home Indicator 挡住。
+        键盘打开时底栏不渲染，记账页 pb 收得很小。
       */}
       <div
         className={`min-h-0 flex-1 overflow-x-hidden ${
@@ -168,7 +172,9 @@ export function MainShell({
             ? activeTab === 'entry'
               ? 'pb-2'
               : 'pb-6'
-            : 'pb-[var(--bottom-nav-offset)]'
+            : showBottomNav
+              ? 'pb-[var(--bottom-nav-offset)]'
+              : 'pb-[max(2.5rem,calc(env(safe-area-inset-bottom)+1rem),calc(var(--sab,0px)+1rem))]'
         }`}
       >
         <div
@@ -334,11 +340,9 @@ export function MainShell({
           )}
         </div>
       </div>
-      <BottomNav
-        activeTab={activeTab}
-        onChange={onTabChange}
-        hidden={isKeyboardOpen}
-      />
+      {showBottomNav ? (
+        <BottomNav activeTab={activeTab} onChange={onTabChange} />
+      ) : null}
     </div>
   )
 }

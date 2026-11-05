@@ -132,6 +132,7 @@ export function toDraftFromPending(expense: PendingExpense): ExpenseDraft {
     paymentMethod: expense.paymentMethod,
     receipt: expense.receipt,
     note: expense.note,
+    metadata: expense.metadata,
   }
 }
 
