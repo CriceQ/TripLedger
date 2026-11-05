@@ -1,19 +1,16 @@
 /**
- * @file 一键发版：升版本 → 写公告 → 打包 APK → 上传 Gitee Release → 更新 version.json
+ * @file 一键发版：升版本 → 打包 → 先提交推送代码 → 再创建 Gitee Release 上传 APK
+ *
+ * 顺序故意是「先 git push，再开 Release」：
+ * Gitee 发行页的「最后提交信息」取创建 Release 时的 HEAD，
+ * 若先上传再提交，页面会显示上一版的 commit 说明。
  *
  * 用法：
  *   npm run release -- "新增了xxx功能，修复了yyy"
  *   npm run release
- *   node scripts/release.js "修复多选删除按钮定位"
  *
  * 环境变量（写入项目根 .env，勿提交）：
- *   GITEE_TOKEN          必填，私人令牌（projects 权限）
- *   GITEE_OWNER          默认 PencilSilent
- *   GITEE_REPO           默认 trip-ledger
- *   ANDROID_BUILD        release | debug，默认 release；无签名时自动回退 debug
- *   GITEE_TARGET_BRANCH  默认 main
- *
- * 发版成功后会自动：git commit + push origin，并 scp version.json 到更新服务器。
+ *   GITEE_TOKEN / GITEE_OWNER / GITEE_REPO / ANDROID_BUILD / GITEE_TARGET_BRANCH
  */
 import { spawnSync } from 'node:child_process'
 import {
@@ -395,21 +392,49 @@ async function main() {
     console.log(`${c.dim}${section}${c.reset}\n`)
   }
 
-  // 构建前先写入带临时 apkUrl 的清单（构建会拷进 dist）；Gitee 成功后再覆盖为直链
-  const pbApkUrl = `http://120.77.250.125/pb/downloads/TripLedger-${version}-android.apk`
-  writeVersionJson({
+  // 直链可按约定预先写出，便于先提交再上传（发行页挂到本次 commit）
+  const fileName = `TripLedger-${version}-android.apk`
+  const giteeUrl = `https://gitee.com/${owner}/${repo}/releases/download/v${version}/${fileName}`
+  const versionJsonPath = writeVersionJson({
     version,
-    apkUrl: pbApkUrl,
+    apkUrl: giteeUrl,
     releaseNotes,
     notes: rawNotes,
   })
 
   // 3) 打包
   const { apkPath, buildType } = buildAndroidApk()
-  const { dest, fileName } = stageApk(apkPath, version)
+  const { dest } = stageApk(apkPath, version)
   log(c.green, `✓ 已复制到 ${dest}（buildType=${buildType}）`)
 
-  // 4) Gitee Release
+  // 4) 先提交并推送 —— Gitee Release 会引用此刻的 HEAD 说明
+  // Windows + shell:true 会把带空格的 -m 拆碎，commit/push 强制 shell:false
+  const commitMsg = `发布 ${version}：${rawNotes.replace(/\s+/g, ' ').slice(0, 72)}`
+  log(c.cyan, '> git add & commit & push（先于 Release）')
+  run('git', ['add', '-A'], { shell: isWin })
+  const commit = spawnSync('git', ['commit', '-m', commitMsg], {
+    cwd: root,
+    encoding: 'utf8',
+    shell: false,
+  })
+  if (commit.status === 0) {
+    log(c.green, `✓ 已提交：${commitMsg}`)
+  } else {
+    const out = `${commit.stdout || ''}${commit.stderr || ''}`
+    if (!/nothing to commit/i.test(out)) {
+      fail(`git commit 失败：${out.trim().slice(0, 300) || '未知原因'}`)
+    }
+    log(c.dim, '（工作区无新变更，沿用当前 HEAD）')
+  }
+  const push = spawnSync('git', ['push', 'origin', 'HEAD'], {
+    cwd: root,
+    stdio: 'inherit',
+    shell: false,
+  })
+  if (push.status !== 0) fail('git push 失败，已中止上传 Release，避免发行页挂错提交')
+  log(c.green, '✓ 已推送到 origin')
+
+  // 5) 再创建 Gitee Release 并上传 APK（此时 HEAD 已是本版说明）
   const body = releaseNotes.join('\n\n')
   log(c.cyan, `> 创建 Gitee Release v${version}`)
   const release = await giteeCreateRelease({
@@ -424,7 +449,7 @@ async function main() {
   if (!releaseId) fail(`Gitee 未返回 release id：${JSON.stringify(release)}`)
 
   log(c.cyan, `> 上传附件 ${fileName}`)
-  const giteeUrl = await giteeUploadApk({
+  const uploadedUrl = await giteeUploadApk({
     token,
     owner,
     repo,
@@ -433,45 +458,9 @@ async function main() {
     fileName,
     version,
   })
-  log(c.green, `✓ Gitee 直链：${giteeUrl}`)
+  log(c.green, `✓ Gitee 直链：${uploadedUrl || giteeUrl}`)
 
-  // 5) 最终 version.json（优先 Gitee 直链；同时保留 notes）
-  const versionJsonPath = writeVersionJson({
-    version,
-    apkUrl: giteeUrl,
-    releaseNotes,
-    notes: rawNotes,
-  })
-
-  // 6) 提交并推送代码（不含 .env / releases APK）
-  // Windows + shell:true 会把带空格的 -m 参数拆碎，故 commit/push 强制 shell:false
-  const commitMsg = `发布 ${version}：${rawNotes.replace(/\s+/g, ' ').slice(0, 72)}`
-  log(c.cyan, '> git add & commit & push')
-  run('git', ['add', '-A'], { shell: isWin })
-  const commit = spawnSync('git', ['commit', '-m', commitMsg], {
-    cwd: root,
-    encoding: 'utf8',
-    shell: false,
-  })
-  if (commit.status === 0) {
-    log(c.green, `✓ 已提交：${commitMsg}`)
-    const push = spawnSync('git', ['push', 'origin', 'HEAD'], {
-      cwd: root,
-      stdio: 'inherit',
-      shell: false,
-    })
-    if (push.status === 0) log(c.green, '✓ 已推送到 origin')
-    else log(c.yellow, '⚠ git push 失败，请手动推送')
-  } else {
-    const out = `${commit.stdout || ''}${commit.stderr || ''}`
-    if (/nothing to commit/i.test(out)) {
-      log(c.dim, '（工作区无新变更可提交）')
-    } else {
-      log(c.yellow, `⚠ git commit 跳过：${out.trim().slice(0, 200) || '未知原因'}`)
-    }
-  }
-
-  // 7) 同步服务器检查更新清单
+  // 6) 同步服务器检查更新清单
   const sshKey = join(homedir(), '.ssh', 'id_ed25519')
   if (existsSync(sshKey)) {
     log(c.cyan, '> scp version.json → 更新服务器')
@@ -493,11 +482,11 @@ async function main() {
     log(c.yellow, '⚠ 未找到 SSH 密钥，请手动上传 version.json')
   }
 
-  // 8) 摘要
+  // 7) 摘要
   console.log('')
   log(c.green, c.bold + '发版成功！')
   log(c.green, `  版本号     ${version}`)
-  log(c.blue, `  APK 链接   ${giteeUrl}`)
+  log(c.blue, `  APK 链接   ${uploadedUrl || giteeUrl}`)
   log(c.blue, `  清单文件   ${versionJsonPath}`)
   log(c.dim, `  本地 APK   ${dest}`)
 }
