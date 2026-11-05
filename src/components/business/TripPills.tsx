@@ -11,6 +11,7 @@ import { DROPDOWN_PANEL } from '@/components/ui/dropdownStyles'
 import { showToast } from '@/components/ui/Toast'
 import WheelSelect from '@/components/ui/WheelSelect'
 import { registerModalDismiss } from '@/hooks/modalDismissGate'
+import { compareTripNamesByPeriodDesc } from '@/utils/tripCover'
 
 const lineField =
   'w-full min-w-0 border-b border-[#d4d4cf]/80 bg-transparent px-0 py-1.5 font-light text-[#4a5568] focus:outline-none focus:border-b-gray-400'
@@ -43,9 +44,11 @@ function tripPeriodLabel(name: string): string | null {
   return match?.[1] ?? null
 }
 
-/** @description 同城行程列表（按 trips 原序） */
+/** @description 同城行程列表；按名称年月倒序（最新在前） */
 function tripsForCity(trips: readonly string[], city: string): string[] {
-  return trips.filter((name) => tripCityLabel(name) === city)
+  return trips
+    .filter((name) => tripCityLabel(name) === city)
+    .sort(compareTripNamesByPeriodDesc)
 }
 
 /**
@@ -439,9 +442,11 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
       >
         <div className="px-2 pb-3 pt-1">
           {pickCity ? (
-            <p className="mb-1 px-3 text-center text-xs font-light text-[#94a3b8]">
-              {pickCity}
-            </p>
+            <div className="mb-3 flex justify-center px-3">
+              <span className="rounded-full bg-[#e8eef5] px-4 py-1.5 text-xl font-semibold tracking-wide text-[#1e293b]">
+                {pickCity}
+              </span>
+            </div>
           ) : null}
           <ul className="divide-y divide-gray-100">
             {pickSiblings.map((name) => {

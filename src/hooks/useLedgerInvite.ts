@@ -1,10 +1,11 @@
 /**
- * @file 账本邀请码生成、倒计时与复制
+ * @file 账本邀请码生成、倒计时与复制（码 / 链接）
  */
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { INVITE_TTL_SECONDS, refreshInviteCode } from '@/api/spaces'
 import type { LedgerRow } from '@/components/business/ledger/types'
 import { showToast } from '@/components/ui/Toast'
+import { buildInviteJoinUrl } from '@/utils/inviteLink'
 
 type UseLedgerInviteArgs = {
   setActionSpace: Dispatch<SetStateAction<LedgerRow | null>>
@@ -88,6 +89,21 @@ export function useLedgerInvite({ setActionSpace, onBeforeOpen }: UseLedgerInvit
     }
   }
 
+  async function copyInviteLink() {
+    if (inviteExpired) {
+      showToast('邀请码已过期，请先刷新')
+      return
+    }
+    const url = buildInviteJoinUrl(inviteCode)
+    if (!url) return
+    try {
+      await navigator.clipboard.writeText(url)
+      showToast('邀请链接已复制，发给对方即可加入')
+    } catch {
+      showToast(url)
+    }
+  }
+
   return {
     inviteOpen,
     inviteCode,
@@ -97,6 +113,7 @@ export function useLedgerInvite({ setActionSpace, onBeforeOpen }: UseLedgerInvit
     openInvite,
     closeInvite,
     copyInvite,
+    copyInviteLink,
     setInviteOpen,
   }
 }

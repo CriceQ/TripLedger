@@ -5,6 +5,7 @@
  * 正则只剥末尾年月，避免误伤城市名中的数字。
  */
 import CenterModal from '@/components/ui/CenterModal'
+import { compareTripNamesByPeriodDesc } from '@/utils/tripCover'
 
 type TripPickerSheetProps = {
   open: boolean
@@ -72,7 +73,7 @@ export default function TripPickerSheet({
             <p className="px-5 py-10 text-center text-sm font-light text-[#787774]">还没有行程</p>
           ) : (
             <ul className="space-y-0.5">
-              {trips.map((name) => {
+              {[...trips].sort(compareTripNamesByPeriodDesc).map((name) => {
                 const selected = name === value
                 const period = tripPeriod(name)
                 return (

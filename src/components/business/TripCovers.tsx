@@ -17,6 +17,7 @@ import {
 import { showToast } from '@/components/ui/Toast'
 import { useListSelectMode } from '@/hooks/useListSelectMode'
 import {
+  compareTripNamesByPeriodDesc,
   currencyTotals,
   latestDate,
   parseTripParts,
@@ -88,7 +89,7 @@ export default function TripCovers({
         .sort(
           (a, b) =>
             (b.latest || '9999-99-99').localeCompare(a.latest || '9999-99-99') ||
-            a.name.localeCompare(b.name, 'zh'),
+            compareTripNamesByPeriodDesc(a.name, b.name),
         ),
     [trips, expenses],
   )

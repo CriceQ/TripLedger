@@ -26,6 +26,8 @@ dist-ssr
 
 # Android local SDK / signing
 android/local.properties
+android/keystore.properties
+android/keystores/
 android/.gradle
 android/app/build/
 android/app/build

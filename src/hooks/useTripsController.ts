@@ -19,6 +19,7 @@ import {
 import { showToast } from '@/components/ui/Toast'
 import { loadCurrentTrip, saveCurrentTrip } from '@/storage'
 import type { Expense } from '@/types'
+import { compareTripNamesByPeriodDesc } from '@/utils/tripCover'
 import { sortExpenses } from '@/utils/tripOverview'
 import type { NavState } from '@/hooks/useAppNavigation'
 
@@ -71,7 +72,8 @@ export function useTripsController({
         (a, b) =>
           // 9999-99-99：没有账单日期时的哨兵。降序比较里它更小，空行程会排在有日期的行程之后。
           (latestOf(b) || '9999-99-99').localeCompare(latestOf(a) || '9999-99-99') ||
-          a.localeCompare(b, 'zh'),
+          // 同最近日期时按行程名年月倒序（10 月在 6 月之上）
+          compareTripNamesByPeriodDesc(a, b),
       )
       .map((name) => ({ name, dates: dates.get(name) ?? [] }))
   }, [expenses, savedTrips])

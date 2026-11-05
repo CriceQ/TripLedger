@@ -400,6 +400,9 @@ export default function LedgerPage() {
         onConfirm={() => {
           void form.handleJoin()
         }}
+        onScannedCode={(code) => {
+          void form.handleJoin(code)
+        }}
       />
       <LedgerMembersModal
         open={
@@ -454,6 +457,9 @@ export default function LedgerPage() {
         }}
         onCopy={() => {
           void invite.copyInvite()
+        }}
+        onCopyLink={() => {
+          void invite.copyInviteLink()
         }}
       />
       <LedgerDangerConfirmModal

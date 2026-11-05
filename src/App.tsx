@@ -37,6 +37,7 @@ import {
 } from '@/api/spaces'
 import { ensureTrips } from '@/api/trips'
 import CenterModal from '@/components/ui/CenterModal'
+import DevEnvBanner from '@/components/layout/DevEnvBanner'
 import Login from '@/pages/Login'
 import { MainShell } from '@/components/layout/MainShell'
 import { SelectionCopyMenu } from '@/components/ui/SelectionCopyMenu'
@@ -44,8 +45,14 @@ import { ToastHost } from '@/components/ui/Toast'
 import { CurrentSpaceProvider } from '@/hooks/useCurrentSpace'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
 import { useExpensesController } from '@/hooks/useExpensesController'
+import { useInviteJoinFlow } from '@/hooks/useInviteJoinFlow'
 import { useTripsController } from '@/hooks/useTripsController'
 import { sortExpenses, buildTripOverview } from '@/utils/tripOverview'
+import {
+  clearInviteCodeFromUrl,
+  readInviteCodeFromLocation,
+  savePendingInviteCode,
+} from '@/utils/inviteLink'
 
 /**
  * 登录之后的主界面：账本与行程状态、四个 Tab、账单增删改查、离线队列和返回键。
@@ -363,6 +370,12 @@ function MainApp({
     [currentSpaceId],
   )
 
+  const inviteJoin = useInviteJoinFlow({
+    enabled: spaceReady,
+    onSpaceJoined: handleSpaceJoined,
+    onJoinedNavigate: () => nav.handleTabChange('ledger'),
+  })
+
   // 找不到这条（已删除或刚换了账本）时当没有编辑对象，表单不会拿到一份 undefined 字段去渲染。
   const editing = nav.editingId
     ? expensesCtrl.expenses.find((expense) => expense.id === nav.editingId)
@@ -391,6 +404,26 @@ function MainApp({
       onDissolveSpace={handleDissolveSpace}
       refreshSpaces={refreshSpaces}
     >
+      <CenterModal
+        open={inviteJoin.confirmOpen}
+        title="确认加入账本"
+        onClose={inviteJoin.dismissConfirm}
+        onConfirm={() => {
+          void inviteJoin.confirmJoin()
+        }}
+        confirmLabel="加入"
+        confirmDisabled={inviteJoin.busy}
+        dismissible={!inviteJoin.busy}
+      >
+        <p className="px-5 py-3 text-center text-sm font-light leading-relaxed text-[#787774]">
+          确认加入该账本吗？
+          {inviteJoin.pendingCode ? (
+            <span className="mt-2 block tracking-[0.2em] text-[#4a5568]">
+              邀请码 {inviteJoin.pendingCode}
+            </span>
+          ) : null}
+        </p>
+      </CenterModal>
       <MainShell
         spaces={spaces}
         currentSpaceId={currentSpaceId}
@@ -552,8 +585,18 @@ function App() {
     }
   }, [])
 
+  // 未登录时点开邀请链接：先把码存到本地，登录成功后再由 MainApp 弹出确认加入
+  useEffect(() => {
+    if (!authReady || authed) return
+    const code = readInviteCodeFromLocation()
+    if (!code) return
+    savePendingInviteCode(code)
+    clearInviteCodeFromUrl()
+  }, [authReady, authed])
+
   return (
     <>
+      <DevEnvBanner />
       <ToastHost />
       <SelectionCopyMenu />
       {!authReady ? (

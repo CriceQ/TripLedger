@@ -117,8 +117,11 @@ export function useLedgerCreateJoinRename({
     return () => window.clearTimeout(timer)
   }, [renameOpen])
 
-  async function handleJoin() {
-    const code = joinCode.trim()
+  /**
+   * @description 用邀请码加入。可传入扫码得到的码，避免 setState 尚未落盘就提交。
+   */
+  async function handleJoin(codeOverride?: string) {
+    const code = (codeOverride ?? joinCode).trim()
     if (!code) {
       showToast('请输入邀请码')
       return
@@ -129,6 +132,7 @@ export function useLedgerCreateJoinRename({
     }
     if (!userId || busy) return
     setBusy(true)
+    setJoinCode(code)
     try {
       const joined = await joinSpaceByInviteCode(userId, code)
       await onSpaceJoined(joined)

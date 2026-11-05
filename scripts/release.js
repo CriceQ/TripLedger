@@ -83,10 +83,22 @@ function run(command, args, opts = {}) {
   }
 }
 
-function bumpPatch(version) {
+function parseSemVer(version) {
   const m = String(version).trim().match(/^(\d+)\.(\d+)\.(\d+)$/)
   if (!m) fail(`无法解析版本号：${version}（需要 x.y.z）`)
-  return `${m[1]}.${m[2]}.${Number(m[3]) + 1}`
+  return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]) }
+}
+
+/** @param {'patch'|'minor'|'major'} level */
+function bumpVersion(version, level = 'patch') {
+  const { major, minor, patch } = parseSemVer(version)
+  if (level === 'major') return `${major + 1}.0.0`
+  if (level === 'minor') return `${major}.${minor + 1}.0`
+  return `${major}.${minor}.${patch + 1}`
+}
+
+function bumpPatch(version) {
+  return bumpVersion(version, 'patch')
 }
 
 /**
@@ -176,7 +188,13 @@ function bumpVersions() {
 
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
   const oldVersion = String(pkg.version || '').trim()
-  const newVersion = bumpPatch(oldVersion)
+  const bumpLevel = String(process.env.RELEASE_BUMP || 'patch')
+    .trim()
+    .toLowerCase()
+  if (!['patch', 'minor', 'major'].includes(bumpLevel)) {
+    fail(`RELEASE_BUMP 无效：${bumpLevel}（可用 patch / minor / major）`)
+  }
+  const newVersion = bumpVersion(oldVersion, bumpLevel)
   pkg.version = newVersion
   writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8')
 
@@ -243,28 +261,30 @@ function buildAndroidApk() {
     return result.status === 0
   }
 
-  let buildType = prefer === 'debug' ? 'debug' : 'release'
-  const primaryTask =
-    buildType === 'debug' ? 'assembleDebug' : 'assembleRelease'
-
-  log(c.cyan, `> ${gradlew} ${primaryTask}`)
-  let ok = tryBuild(primaryTask)
-  let apkPath = ok ? findBuiltApk(buildType) : null
-
-  // 当前工程未配 release 签名时，assembleRelease 常产出不可装包或失败 → 回退 debug
-  if (!apkPath || (buildType === 'release' && apkPath.endsWith('-unsigned.apk'))) {
-    if (buildType === 'release') {
-      log(
-        c.yellow,
-        '⚠ release 包不可用（可能未配置签名）。回退 assembleDebug（与现网发版一致）…',
-      )
-      buildType = 'debug'
-      ok = tryBuild('assembleDebug')
-      apkPath = ok ? findBuiltApk('debug') : null
-    }
+  // debug = 测试包名 com.travel.expense.debug，禁止作为 Gitee 正式发版产物
+  if (prefer === 'debug') {
+    fail(
+      'ANDROID_BUILD=debug 会打出「拾旅 Dev」测试包，不能用于 npm run release。请改用 release，或本地执行 npm run build:android:debug。',
+    )
   }
 
-  if (!apkPath) fail('未找到构建产物 APK')
+  const buildType = 'release'
+  const primaryTask = 'assembleRelease'
+
+  log(c.cyan, `> ${gradlew} ${primaryTask}`)
+  const ok = tryBuild(primaryTask)
+  const apkPath = ok ? findBuiltApk(buildType) : null
+
+  // release 已在 build.gradle 用 debug 签名兜底，应能直接安装正式包名 com.travel.expense。
+  if (!apkPath) {
+    fail(
+      '未找到可用的 release APK。请检查 android/app/build.gradle 的 release.signingConfig，勿回退 debug（测试包名）。',
+    )
+  }
+  if (apkPath.endsWith('-unsigned.apk')) {
+    fail('release APK 未签名，无法安装。请配置 signingConfig 后再发版。')
+  }
+
   log(c.green, `✓ APK：${apkPath}`)
   return { apkPath, buildType }
 }

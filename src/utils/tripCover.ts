@@ -199,3 +199,27 @@ export function currencyTotals(expenses: Expense[]) {
 export function latestDate(dates: string[]) {
   return dates.reduce((latest, date) => (date > latest ? date : latest), '')
 }
+
+/**
+ * @description 从行程名末尾「YYYY年M月」得到可比较的排序键（月份补零，避免 10 月排在 6 月前面出错）。
+ * @param name 完整行程名
+ * @returns 形如 `2026-10`；无年月后缀则空串
+ */
+export function tripPeriodSortKey(name: string): string {
+  const match = name.trim().match(/(\d{4})年(\d{1,2})月$/)
+  if (!match) return ''
+  return `${match[1]}-${String(Number(match[2])).padStart(2, '0')}`
+}
+
+/**
+ * @description 按行程名中的年月倒序（新→旧）。无年月时退到名称本身倒序。
+ * 用于同城弹窗列表、足迹封面次排序等，保证「2026年10月」排在「2026年6月」之上。
+ */
+export function compareTripNamesByPeriodDesc(a: string, b: string): number {
+  const keyA = tripPeriodSortKey(a)
+  const keyB = tripPeriodSortKey(b)
+  if (keyA && keyB && keyA !== keyB) return keyB.localeCompare(keyA)
+  if (keyA && !keyB) return -1
+  if (!keyA && keyB) return 1
+  return b.localeCompare(a, 'zh')
+}
