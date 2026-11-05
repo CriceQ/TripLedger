@@ -1,10 +1,9 @@
 {
-  "version": "1.2.54",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.2.54/TripLedger-1.2.54-android.apk",
+  "version": "1.2.55",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.2.55/TripLedger-1.2.55-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "✨ 重点更新：\n- 避免短名匹配不到导入账单",
-    "🐞 问题修复：\n- 修复「本次行程已记」跳转：用完整行程名打开详情"
+    "✨ 重点更新：\n- 记账页搜索/新建改为白底圆形悬浮按钮\n- 增强可点感"
   ],
-  "notes": "修复「本次行程已记」跳转：用完整行程名打开详情，避免短名匹配不到导入账单"
+  "notes": "记账页搜索/新建改为白底圆形悬浮按钮，增强可点感"
 }

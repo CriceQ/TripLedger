@@ -55,8 +55,8 @@ function bareCityName(name: string) {
   return name.replace(/(特别行政区|自治州|地区|盟|市|区|县)$/, '')
 }
 
-/** @description 搜索图标。默认 14px，胶囊按钮里可传入更大的 className。 */
-function SearchIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
+/** @description 搜索图标。胶囊旁圆形按钮默认约 18px。 */
+function SearchIcon({ className = 'h-[1.125rem] w-[1.125rem]' }: { className?: string }) {
   return (
     <svg
       aria-hidden="true"
@@ -64,10 +64,27 @@ function SearchIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
       className={className}
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.5}
+      strokeWidth={1.6}
     >
       <circle cx="11" cy="11" r="6.5" />
       <path d="M16.5 16.5 20 20" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+/** @description 新建加号图标，与搜索同尺寸同描边。 */
+function PlusIcon({ className = 'h-[1.125rem] w-[1.125rem]' }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+    >
+      <path d="M12 5v14M5 12h14" />
     </svg>
   )
 }
@@ -183,8 +200,9 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
 
   const pillBase =
     'shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition-colors duration-200'
+  // 白底圆钮 + 轻阴影，与选中行程胶囊同语汇，一眼可点
   const iconBtn =
-    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#9b9a97] transition-colors active:bg-[#f1f5f9] active:opacity-80'
+    'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#64748b] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-[transform,background-color] active:scale-95 active:bg-gray-50'
 
   return (
     <>
@@ -241,7 +259,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
         ) : (
           <div className="relative flex items-center">
             {/* 未选浅灰字；选中白底深字 + 轻阴影悬浮，不与主按钮撞色 */}
-            <div className="scrollbar-hide min-w-0 flex-1 overflow-x-auto py-0.5 pr-[4.5rem]">
+            <div className="scrollbar-hide min-w-0 flex-1 overflow-x-auto py-0.5 pr-[5.75rem]">
               <div className="flex w-max items-center gap-1">
                 {trips.map((name) => {
                   const selected = name === value
@@ -263,8 +281,8 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
                 })}
               </div>
             </div>
-            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center bg-gradient-to-l from-[#f5f5f4] via-[#f5f5f4] to-transparent pl-5">
-              <div className="pointer-events-auto flex shrink-0 items-center gap-0.5">
+            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center bg-gradient-to-l from-[#f5f5f4] via-[#f5f5f4]/90 to-transparent pl-6">
+              <div className="pointer-events-auto flex shrink-0 items-center gap-2.5">
                 <button
                   type="button"
                   aria-label="搜索行程"
@@ -279,7 +297,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
                   className={iconBtn}
                   onClick={openCreate}
                 >
-                  +
+                  <PlusIcon />
                 </button>
               </div>
             </div>
