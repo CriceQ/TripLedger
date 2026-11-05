@@ -444,20 +444,21 @@ async function main() {
   })
 
   // 6) 提交并推送代码（不含 .env / releases APK）
+  // Windows + shell:true 会把带空格的 -m 参数拆碎，故 commit/push 强制 shell:false
   const commitMsg = `发布 ${version}：${rawNotes.replace(/\s+/g, ' ').slice(0, 72)}`
   log(c.cyan, '> git add & commit & push')
   run('git', ['add', '-A'], { shell: isWin })
   const commit = spawnSync('git', ['commit', '-m', commitMsg], {
     cwd: root,
     encoding: 'utf8',
-    shell: isWin,
+    shell: false,
   })
   if (commit.status === 0) {
     log(c.green, `✓ 已提交：${commitMsg}`)
     const push = spawnSync('git', ['push', 'origin', 'HEAD'], {
       cwd: root,
       stdio: 'inherit',
-      shell: isWin,
+      shell: false,
     })
     if (push.status === 0) log(c.green, '✓ 已推送到 origin')
     else log(c.yellow, '⚠ git push 失败，请手动推送')

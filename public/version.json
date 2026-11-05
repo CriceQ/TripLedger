@@ -1,9 +1,9 @@
 {
-  "version": "1.2.51",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.2.51/TripLedger-1.2.51-android.apk",
+  "version": "1.2.52",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.2.52/TripLedger-1.2.52-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "✨ 重点更新：\n- 修改记录排版精修：加深字色、收紧左右空隙、展开按钮更清晰"
+    "✨ 重点更新：\n- 修改记录 Diff 去掉色块背景\n- 改用细线分隔\n- 更干净"
   ],
-  "notes": "修改记录排版精修：加深字色、收紧左右空隙、展开按钮更清晰"
+  "notes": "修改记录 Diff 去掉色块背景，改用细线分隔，更干净"
 }

@@ -57,10 +57,13 @@ function ChangeDiffList({ rows }: { rows: ExpenseLogChangeRow[] }) {
   const visible = expanded || !overflow ? rows : rows.slice(0, PREVIEW_LIMIT)
 
   return (
-    <div className="rounded-lg bg-[#f8fafc] p-2.5">
-      <ul className="space-y-2">
+    <div>
+      <ul>
         {visible.map((row) => (
-          <li key={row.key} className="flex items-start gap-3">
+          <li
+            key={row.key}
+            className="flex items-start gap-3 border-b border-gray-100/50 py-2 last:border-b-0"
+          >
             <span className="w-12 shrink-0 text-sm text-[#64748b]">{row.label}</span>
             <div className="min-w-0 flex-1 text-sm leading-snug">
               <DiffValue text={row.fromText} empty={row.fromEmpty} struck />
