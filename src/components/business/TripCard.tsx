@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useLongPress } from '@/hooks/useLongPress'
+import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
 import { SelectCheckCircle } from '@/components/ui/SelectModeChrome'
 import {
   bingScenicUrl,
@@ -12,6 +13,10 @@ import {
   preloadScenic,
   svgCoverFor,
 } from '@/utils/tripCover'
+import {
+  currencyLabel,
+  formatAmountWithCurrency,
+} from '@/utils/currencyDisplay'
 
 function MoreIcon() {
   return (
@@ -54,6 +59,7 @@ export default function TripCard({
   onMore: () => void
 }) {
   const longPress = useLongPress(onEnterSelect, !selectMode, { fireOnRelease: false })
+  const currencyMode = useCurrencyDisplayMode()
   const primary = card.totals[0]
   const secondary = card.totals.slice(1)
   const cityKeyword = extractCityKeyword(card.name)
@@ -190,7 +196,7 @@ export default function TripCard({
                 <>
                   <p className="flex items-baseline gap-1">
                     <span className="text-xs font-medium tracking-wide text-[#374151]">
-                      {primary.currency}
+                      {currencyLabel(primary.currency, currencyMode)}
                     </span>
                     <span className="text-3xl font-medium leading-none tracking-tight tabular-nums text-[#111827]">
                       {primary.amount.toFixed(2)}
@@ -199,7 +205,9 @@ export default function TripCard({
                   {secondary.length > 0 ? (
                     <p className="mt-1 text-xs font-medium text-[#4b5563]">
                       {secondary
-                        .map((item) => `${item.currency} ${item.amount.toFixed(2)}`)
+                        .map((item) =>
+                          formatAmountWithCurrency(item.amount, item.currency, currencyMode),
+                        )
                         .join(' · ')}
                     </p>
                   ) : null}

@@ -305,7 +305,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
   }))
 
   const pillBase =
-    'shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition-colors duration-200'
+    'shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition-colors duration-200'
   // 白底圆钮 + 轻阴影，与选中行程胶囊同语汇，一眼可点
   const iconBtn =
     'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#64748b] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-[transform,background-color] active:scale-95 active:bg-gray-50'
@@ -380,10 +380,10 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
             ) : null}
           </>
         ) : (
-          <div className="relative flex items-center">
-            {/* 未选浅灰字；选中白底深字 + 轻阴影悬浮，不与主按钮撞色 */}
-            <div className="scrollbar-hide min-w-0 flex-1 overflow-x-auto py-0.5 pr-[5.75rem]">
-              <div className="flex w-max items-center gap-1">
+          <div className="flex items-center gap-2">
+            {/* 滚动区与右侧按钮物理隔离，标签不会滑到搜索/加号下面 */}
+            <div className="scrollbar-hide min-w-0 flex-1 overflow-x-auto py-0.5">
+              <div className="flex w-max items-center gap-1.5">
                 {uniqueCityPills.map((cityLabel) => {
                   const selected = value != null && tripCityLabel(value) === cityLabel
                   const multi = (cityCounts.get(cityLabel) ?? 0) > 1
@@ -395,7 +395,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
                       className={`${pillBase} ${
                         selected
                           ? 'bg-white font-semibold text-[#1e293b] shadow-[0_2px_8px_rgba(0,0,0,0.05)]'
-                          : 'bg-transparent font-light text-[#94a3b8] shadow-none'
+                          : 'bg-[#f3f4f6] font-light text-[#7a8a9e] shadow-none'
                       }`}
                       onClick={() => handleCityPillClick(cityLabel)}
                     >
@@ -410,25 +410,27 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
                 })}
               </div>
             </div>
-            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center bg-gradient-to-l from-[#f5f5f4] via-[#f5f5f4]/90 to-transparent pl-6">
-              <div className="pointer-events-auto flex shrink-0 items-center gap-2.5">
-                <button
-                  type="button"
-                  aria-label="搜索行程"
-                  className={iconBtn}
-                  onClick={() => setSearchOpen(true)}
-                >
-                  <SearchIcon />
-                </button>
-                <button
-                  type="button"
-                  aria-label="新建行程"
-                  className={iconBtn}
-                  onClick={openCreate}
-                >
-                  <PlusIcon />
-                </button>
-              </div>
+            <div className="relative flex shrink-0 items-center gap-2.5 self-center pl-1">
+              <div
+                className="pointer-events-none absolute inset-y-0 -left-5 w-5 bg-gradient-to-l from-[#f5f5f4] to-transparent"
+                aria-hidden
+              />
+              <button
+                type="button"
+                aria-label="搜索行程"
+                className={iconBtn}
+                onClick={() => setSearchOpen(true)}
+              >
+                <SearchIcon />
+              </button>
+              <button
+                type="button"
+                aria-label="新建行程"
+                className={iconBtn}
+                onClick={openCreate}
+              >
+                <PlusIcon />
+              </button>
             </div>
           </div>
         )}

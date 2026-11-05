@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { INVITE_TTL_SECONDS } from '@/api/spaces'
 import CenterModal from '@/components/ui/CenterModal'
@@ -13,10 +14,76 @@ type Props = {
   onClose: () => void
   onRefresh: () => void
   onCopy: () => void
-  onCopyLink: () => void
 }
 
-/** 邀请好友（验证码 + 倒计时 + 二维码 + 复制链接） */
+type InviteView = 'code' | 'qr'
+
+const QR_SIZE = 140
+
+function RefreshIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M21 12a9 9 0 1 1-2.6-6.3" />
+      <path d="M21 3v6h-6" />
+    </svg>
+  )
+}
+
+/** 线框二维码图标 */
+function QrCodeIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <path d="M14 14h3v3h-3z" />
+      <path d="M20 14v3" />
+      <path d="M14 20h3" />
+      <path d="M20 20v.01" />
+    </svg>
+  )
+}
+
+/** 线框数字/井号图标（切回验证码） */
+function HashIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M5 9h14" />
+      <path d="M5 15h14" />
+      <path d="M10 3 8 21" />
+      <path d="M16 3l-2 18" />
+    </svg>
+  )
+}
+
+/** 邀请好友：极简数字光环 + 图标切换二维码 */
 export default function LedgerInviteModal({
   open,
   inviteLoading,
@@ -27,93 +94,149 @@ export default function LedgerInviteModal({
   onClose,
   onRefresh,
   onCopy,
-  onCopyLink,
 }: Props) {
+  const [view, setView] = useState<InviteView>('code')
   const joinUrl = inviteCode ? buildInviteJoinUrl(inviteCode) : ''
   const qrReady = Boolean(joinUrl) && !inviteLoading && !inviteExpired
+  const progressPct =
+    inviteLoading || inviteExpired
+      ? 0
+      : Math.max(0, Math.min(100, (inviteTimeLeft / INVITE_TTL_SECONDS) * 100))
+
+  useEffect(() => {
+    if (open) setView('code')
+  }, [open])
+
+  const statusText = inviteLoading
+    ? '正在生成邀请码…'
+    : inviteExpired
+      ? '邀请码已过期，请刷新'
+      : `剩余 ${inviteTimeLeft} 秒`
 
   return (
     <CenterModal open={open} title="邀请好友" onClose={onClose} showFooter={false}>
-      <div className="space-y-4 px-5 pb-5 pt-2">
-        <p className="text-sm font-light text-[#787774]">
-          把邀请码、链接或二维码发给对方，对方即可加入本账本。
+      <div className="flex flex-col items-center gap-3 px-6 pb-5 pt-1">
+        <p className="w-full text-center text-sm font-light leading-relaxed text-[#787774]">
+          把邀请码或二维码发给对方，即可加入本账本。
         </p>
-        <p
-          className={`text-center text-4xl font-light tracking-[0.2em] text-[#4a5568] ${
-            inviteExpired || inviteLoading ? 'opacity-30' : ''
-          }`}
-        >
-          {inviteLoading ? '······' : inviteCode || '------'}
-        </p>
-        <div className="space-y-0">
-          <p className="text-center text-[11px] font-light text-[#9ca3af]">
-            {inviteLoading
-              ? '正在生成邀请码…'
-              : inviteExpired
-                ? '邀请码已过期'
-                : `剩余 ${inviteTimeLeft} 秒`}
-          </p>
-          {!inviteExpired && !inviteLoading ? (
-            <div className="mx-auto my-2 h-0.5 w-full max-w-[220px] overflow-hidden rounded-full bg-[#d4d4cf]/40">
-              <div
-                className="h-full rounded-full bg-[#4a5568]/50 transition-all duration-1000 ease-linear"
-                style={{
-                  width: `${Math.max(0, (inviteTimeLeft / INVITE_TTL_SECONDS) * 100)}%`,
-                }}
-              />
-            </div>
-          ) : null}
-        </div>
 
-        <div
-          className={`mx-auto flex h-[148px] w-[148px] items-center justify-center rounded-2xl border border-[#e8e8e3] bg-white ${
-            qrReady ? '' : 'opacity-30'
-          }`}
-        >
-          {qrReady ? (
-            <QRCodeSVG
-              value={joinUrl}
-              size={140}
-              bgColor="#ffffff"
-              fgColor="#4a5568"
-              level="M"
-              marginSize={1}
-              title="邀请二维码"
-            />
+        <div className="relative flex min-h-[180px] w-full flex-col items-center justify-center">
+          {view === 'code' ? (
+            <div
+              key="code"
+              className="flex w-full flex-col items-center gap-2.5 animate-[inviteFade_240ms_ease-out]"
+            >
+              <button
+                type="button"
+                disabled={inviteLoading || inviteExpired || !inviteCode}
+                onClick={onCopy}
+                aria-label="点击复制邀请码"
+                className={`origin-center text-center text-5xl font-light tracking-[0.2em] text-[#374151] transition-transform active:scale-95 disabled:pointer-events-none ${
+                  inviteExpired || inviteLoading
+                    ? 'cursor-default opacity-30'
+                    : 'cursor-pointer'
+                }`}
+              >
+                {inviteLoading ? '······' : inviteCode || '------'}
+              </button>
+
+              {!inviteExpired && !inviteLoading ? (
+                <div className="mt-4 h-[2px] w-40 overflow-hidden rounded-full bg-gray-100">
+                  <div
+                    className="h-full rounded-full bg-[#94a3b8] transition-all duration-1000 ease-linear"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              ) : (
+                <div className="mt-4 h-[2px] w-40" aria-hidden />
+              )}
+
+              <p className="mt-1.5 text-center text-xs font-light text-[#94a3b8]">
+                {statusText}
+              </p>
+            </div>
           ) : (
-            <span className="px-3 text-center text-xs font-light text-[#9ca3af]">
-              {inviteLoading ? '生成中…' : inviteExpired ? '已过期' : '暂无二维码'}
-            </span>
+            <div
+              key="qr"
+              className="flex w-full flex-col items-center gap-2.5 animate-[inviteSlide_260ms_ease-out]"
+            >
+              <div
+                className={`rounded-xl border border-[#e8e8e3] bg-white p-2.5 ${
+                  !qrReady || inviteExpired || inviteLoading ? 'opacity-40' : ''
+                }`}
+              >
+                {qrReady ? (
+                  <QRCodeSVG
+                    value={joinUrl}
+                    size={QR_SIZE}
+                    bgColor="#ffffff"
+                    fgColor="#4a5568"
+                    level="M"
+                    marginSize={0}
+                    title="邀请二维码"
+                  />
+                ) : (
+                  <div
+                    className="flex items-center justify-center"
+                    style={{ width: QR_SIZE, height: QR_SIZE }}
+                  >
+                    <span className="px-2 text-center text-xs font-light text-[#9ca3af]">
+                      {inviteLoading ? '生成中…' : inviteExpired ? '已过期' : '暂无二维码'}
+                    </span>
+                  </div>
+                )}
+              </div>
+              <p className="mt-1.5 text-center text-xs font-light text-[#94a3b8]">
+                {statusText}
+              </p>
+            </div>
           )}
         </div>
 
-        <div className="flex gap-3">
+        <button
+          type="button"
+          aria-label={view === 'code' ? '切换到二维码' : '切换回验证码'}
+          className="flex h-8 w-8 items-center justify-center text-[#94a3b8] transition-transform active:scale-95"
+          onClick={() => setView((v) => (v === 'code' ? 'qr' : 'code'))}
+        >
+          {view === 'code' ? (
+            <QrCodeIcon className="h-5 w-5" />
+          ) : (
+            <HashIcon className="h-5 w-5" />
+          )}
+        </button>
+
+        <div className="flex w-full gap-3">
           <button
             type="button"
-            className="min-h-11 flex-1 text-sm font-light text-[#787774]"
+            className="inline-flex w-1/2 items-center justify-center gap-1.5 rounded-xl bg-[#f3f4f6] py-3 text-sm font-light text-[#4a5568] transition-opacity active:opacity-70 disabled:opacity-40"
             disabled={!canRefresh || inviteLoading}
             onClick={onRefresh}
           >
+            <RefreshIcon className="h-3.5 w-3.5" />
             刷新
           </button>
           <button
             type="button"
-            className="min-h-11 flex-1 text-sm font-light text-[#4a5568]"
+            className="w-1/2 rounded-xl bg-[#4a5568] py-3 text-sm font-light text-white transition-opacity active:opacity-80 disabled:opacity-40"
             disabled={inviteLoading || inviteExpired}
             onClick={onCopy}
           >
             复制邀请码
           </button>
         </div>
-        <button
-          type="button"
-          className="min-h-11 w-full rounded-xl bg-[#4a5568]/10 text-sm font-light text-[#4a5568] transition-opacity active:opacity-70 disabled:opacity-40"
-          disabled={inviteLoading || inviteExpired || !joinUrl}
-          onClick={onCopyLink}
-        >
-          复制链接
-        </button>
       </div>
+
+      <style>{`
+        @keyframes inviteFade {
+          from { opacity: 0; transform: translateY(4px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes inviteSlide {
+          from { opacity: 0; transform: translateY(8px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
     </CenterModal>
   )
 }

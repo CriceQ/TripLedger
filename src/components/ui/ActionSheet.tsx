@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file 居中操作菜单（类 ActionSheet）
  * @description
  * 打开瞬间手指仍在屏幕上时，松开可能立刻点到菜单项——用 INTERACT_DELAY_MS
@@ -28,25 +28,30 @@ const INTERACT_DELAY_MS = 280
 /**
  * @description 操作菜单弹层
  */
+const EXIT_MS = 280
+
 export default function ActionSheet({ open, title, actions, onClose }: ActionSheetProps) {
+  const [mounted, setMounted] = useState(open)
   const [shown, setShown] = useState(false)
   const interactiveRef = useRef(false)
 
   useEffect(() => {
-    if (!open) {
-      setShown(false)
+    if (open) {
       interactiveRef.current = false
-      return
+      setMounted(true)
+      const frame = window.requestAnimationFrame(() => setShown(true))
+      const timer = window.setTimeout(() => {
+        interactiveRef.current = true
+      }, INTERACT_DELAY_MS)
+      return () => {
+        window.cancelAnimationFrame(frame)
+        window.clearTimeout(timer)
+      }
     }
+    setShown(false)
     interactiveRef.current = false
-    const frame = window.requestAnimationFrame(() => setShown(true))
-    const timer = window.setTimeout(() => {
-      interactiveRef.current = true
-    }, INTERACT_DELAY_MS)
-    return () => {
-      window.cancelAnimationFrame(frame)
-      window.clearTimeout(timer)
-    }
+    const exitTimer = window.setTimeout(() => setMounted(false), EXIT_MS)
+    return () => window.clearTimeout(exitTimer)
   }, [open])
 
   useEffect(() => {
@@ -70,14 +75,14 @@ export default function ActionSheet({ open, title, actions, onClose }: ActionShe
     action()
   }
 
-  if (!open) return null
+  if (!mounted) return null
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center px-[7.5%]">
       <button
         type="button"
         aria-label="关闭"
-        className={`absolute inset-0 bg-[#4a5568]/30 transition-opacity duration-300 ${
+        className={`absolute inset-0 bg-[#4a5568]/30 transition-opacity duration-300 ease-out ${
           shown ? 'opacity-100' : 'opacity-0'
         }`}
         onClick={() => guard(onClose)}
@@ -86,7 +91,7 @@ export default function ActionSheet({ open, title, actions, onClose }: ActionShe
         role="dialog"
         aria-modal="true"
         aria-label={title || '操作'}
-        className={`relative z-10 w-full max-w-xs overflow-hidden rounded-2xl border border-[#d4d4cf]/80 bg-white transition-all duration-300 ${
+        className={`relative z-10 w-full max-w-xs overflow-hidden rounded-2xl border border-[#d4d4cf]/80 bg-white transition-[opacity,transform] duration-300 ease-out ${
           shown ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
         }`}
         onClick={(event) => event.stopPropagation()}

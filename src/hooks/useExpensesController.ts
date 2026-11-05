@@ -33,6 +33,11 @@ import { takeLocalTripNamesForMigration } from '@/storage'
 import type { Expense } from '@/types'
 import { sortExpenses } from '@/utils/tripOverview'
 import type { NavState } from '@/hooks/useAppNavigation'
+import {
+  expenseProtectedToast,
+  expenseProtectVerifyFailToast,
+  resolveExpenseProtectedLive,
+} from '@/lib/expenseProtection'
 
 type UseExpensesControllerArgs = {
   currentSpaceId: string | null
@@ -77,6 +82,42 @@ export function useExpensesController({
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [expensesLoading, setExpensesLoading] = useState(false)
   const syncingPendingRef = useRef(false)
+  const editGuardBusyRef = useRef(false)
+
+  /** 把某创建者的最新保护开关写回内存列表，锁标与后续拦截立刻一致 */
+  function patchCreatorProtectFlag(creatorId: string, protect: boolean) {
+    const id = creatorId.trim()
+    if (!id) return
+    setExpenses((current) =>
+      current.map((item) =>
+        item.createdById === id
+          ? { ...item, createdByProtectMyExpenses: protect }
+          : item,
+      ),
+    )
+  }
+
+  /**
+   * @description 改删前实时核对创建者保护开关；拦截时 toast 并返回 false。
+   */
+  async function guardProtectedMutation(expense: Expense | undefined): Promise<boolean> {
+    if (!expense) return false
+    const selfId = String(pb.authStore.record?.id ?? '')
+    try {
+      const result = await resolveExpenseProtectedLive(expense, selfId)
+      if (result.creatorId) {
+        patchCreatorProtectFlag(result.creatorId, result.protectMyExpenses)
+      }
+      if (result.blocked) {
+        showToast(expenseProtectedToast())
+        return false
+      }
+      return true
+    } catch {
+      showToast(expenseProtectVerifyFailToast())
+      return false
+    }
+  }
 
   // 依赖 [currentSpaceId, spaceReady, bootNonce, onSessionExpired]：换账本、账本刚就绪、手动重试或会话回调变化时重拉账单并重订订阅。
   // spaceReady 为 false 时直接返回，避免账本初始化还没完成就请求 expenses。
@@ -143,29 +184,52 @@ export function useExpensesController({
                   const created = toExpense(event.record)
                   // 自己刚创建的实时事件可能还没带昵称。record 为空时 selfId 用空串，就不会误填别人的名字。
                   const selfId = String(pb.authStore.record?.id ?? '')
-                  const withName =
-                    !created.createdByName && created.createdById === selfId
-                      ? {
-                          ...created,
-                          createdByName: String(pb.authStore.record?.name ?? '').trim(),
-                        }
-                      : created
+                  // realtime 通常不带 expand：保护开关从同创建者缓存或 authStore 推断
+                  const siblingProtect = current.find(
+                    (item) =>
+                      item.createdById &&
+                      item.createdById === created.createdById &&
+                      item.createdByProtectMyExpenses,
+                  )?.createdByProtectMyExpenses
+                  const selfProtect =
+                    created.createdById === selfId
+                      ? Boolean(pb.authStore.record?.protectMyExpenses)
+                      : false
+                  const withMeta = {
+                    ...created,
+                    createdByName:
+                      created.createdByName ||
+                      (created.createdById === selfId
+                        ? String(pb.authStore.record?.name ?? '').trim()
+                        : ''),
+                    createdByProtectMyExpenses:
+                      created.createdByProtectMyExpenses ||
+                      Boolean(siblingProtect) ||
+                      selfProtect,
+                  }
                   // 本地插入和实时 create 可能是同一条。已存在就别再追加，避免列表出现两条一样的账单。
-                  const next = current.some((item) => item.id === withName.id)
+                  const next = current.some((item) => item.id === withMeta.id)
                     ? current
-                    : [...current, withName]
+                    : [...current, withMeta]
                   return sortExpenses(next)
                 }
                 if (event.action === 'update') {
                   const updated = toExpense(event.record)
+                  const selfId = String(pb.authStore.record?.id ?? '')
                   return sortExpenses(
                     current.map((item) => {
                       if (item.id !== updated.id) return item
+                      const createdById = updated.createdById || item.createdById
                       return {
                         ...updated,
                         // 更新事件若没带回创建者，保留列表里已有的，避免编辑一次作者被清空。
                         createdByName: updated.createdByName || item.createdByName,
-                        createdById: updated.createdById || item.createdById,
+                        createdById,
+                        createdByProtectMyExpenses:
+                          updated.createdByProtectMyExpenses ||
+                          item.createdByProtectMyExpenses ||
+                          (createdById === selfId &&
+                            Boolean(pb.authStore.record?.protectMyExpenses)),
                       }
                     }),
                   )
@@ -424,6 +488,10 @@ export function useExpensesController({
       showToast('请先选择群组')
       return
     }
+    const existingOnline = expenses.find((item) => item.id === id)
+    if (existingOnline && !(await guardProtectedMutation(existingOnline))) {
+      return
+    }
     // local_ 在服务端不存在，打更新接口一定会失败，所以只改本地队列。
     if (id.startsWith('local_')) {
       const existing = loadPendingExpenses().find((item) => item.id === id)
@@ -440,6 +508,7 @@ export function useExpensesController({
         isPending: true as const,
         createdById: existing.createdById,
         createdByName: existing.createdByName,
+        createdByProtectMyExpenses: existing.createdByProtectMyExpenses,
         created: existing.created,
         updated: new Date().toISOString(),
       }
@@ -480,6 +549,10 @@ export function useExpensesController({
    * 删除一条账单。离线暂存只删本地队列；在线记录删服务端成功后再从列表移除。
    */
   async function deleteExpenseRecord(id: string) {
+    const target = expenses.find((item) => item.id === id)
+    if (target && !(await guardProtectedMutation(target))) {
+      return
+    }
     // 与更新相同：local_ 没有服务端记录，只删本地，失败也不会留下脏的远程数据。
     if (id.startsWith('local_')) {
       removePendingExpense(id)
@@ -504,8 +577,23 @@ export function useExpensesController({
     const unique = [...new Set(ids.map((id) => id.trim()).filter(Boolean))]
     if (unique.length === 0) return
 
+    const allowed: string[] = []
+    let blocked = 0
+    for (const id of unique) {
+      const target = expenses.find((item) => item.id === id)
+      if (target && !(await guardProtectedMutation(target))) {
+        blocked += 1
+        continue
+      }
+      allowed.push(id)
+    }
+    if (allowed.length === 0) {
+      if (blocked > 0) return
+      return
+    }
+
     const results = await Promise.allSettled(
-      unique.map(async (id) => {
+      allowed.map(async (id) => {
         if (id.startsWith('local_')) {
           removePendingExpense(id)
           return id
@@ -536,18 +624,27 @@ export function useExpensesController({
 
   /**
    * 从详情进入编辑。若账单带行程名，先把详情行程对齐到它，返回时还能回到同一条行程。
+   * 进页前实时核对创建者保护开关，避免对方刚开启保护时仍能进入编辑。
    */
-  function handleEdit(id: string) {
+  async function handleEdit(id: string) {
+    if (editGuardBusyRef.current) return
     const expense = expenses.find((item) => item.id === id)
-    if (expense?.tripName.trim()) {
-      setSelectedTrip(expense.tripName.trim())
+    if (!expense) return
+    editGuardBusyRef.current = true
+    try {
+      if (!(await guardProtectedMutation(expense))) return
+      if (expense.tripName.trim()) {
+        setSelectedTrip(expense.tripName.trim())
+      }
+      setListComposer(false)
+      setEditingId(id)
+      setActiveTab('list')
+      requestAnimationFrame(() => {
+        formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      })
+    } finally {
+      editGuardBusyRef.current = false
     }
-    setListComposer(false)
-    setEditingId(id)
-    setActiveTab('list')
-    requestAnimationFrame(() => {
-      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    })
   }
 
   /** 在当前打开的行程里记一笔。没有选中行程时直接返回，避免写出空行程账单。 */

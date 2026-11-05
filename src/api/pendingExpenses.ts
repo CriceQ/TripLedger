@@ -5,6 +5,7 @@
  * 仅当 id 以 `local_` 开头且带 spaceId 才视为合法 pending，避免脏数据污染列表。
  */
 import type { ExpenseDraft } from '@/api/expenses'
+import { readProtectMyExpenses } from '@/api/userPreferences'
 import type { Expense } from '@/types'
 
 /** localStorage 键：跨账本的 pending 账单数组 */
@@ -108,6 +109,7 @@ export function buildPendingExpense(
     id: `local_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`,
     createdById: self.id,
     createdByName: self.name,
+    createdByProtectMyExpenses: readProtectMyExpenses(),
     created: new Date().toISOString(),
     updated: new Date().toISOString(),
     isPending: true,

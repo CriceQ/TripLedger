@@ -118,21 +118,26 @@ export default function ExpenseHistorySheet({
   expenseId,
   onClose,
 }: ExpenseHistorySheetProps) {
+  const [mounted, setMounted] = useState(open)
   const [shown, setShown] = useState(false)
   const [loading, setLoading] = useState(false)
   const [logs, setLogs] = useState<ExpenseLog[]>([])
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!open) {
-      setShown(false)
+    if (open) {
+      setMounted(true)
+      const frame = window.requestAnimationFrame(() => setShown(true))
+      return () => window.cancelAnimationFrame(frame)
+    }
+    setShown(false)
+    const timer = window.setTimeout(() => {
+      setMounted(false)
       setLogs([])
       setError('')
       setLoading(false)
-      return
-    }
-    const frame = window.requestAnimationFrame(() => setShown(true))
-    return () => window.cancelAnimationFrame(frame)
+    }, 280)
+    return () => window.clearTimeout(timer)
   }, [open])
 
   useEffect(() => {
@@ -173,14 +178,14 @@ export default function ExpenseHistorySheet({
     return registerModalDismiss(onClose)
   }, [open, onClose])
 
-  if (!open) return null
+  if (!mounted) return null
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center">
       <button
         type="button"
         aria-label="关闭"
-        className={`absolute inset-0 bg-[#4a5568]/30 transition-opacity duration-300 ${
+        className={`absolute inset-0 bg-[#4a5568]/30 transition-opacity duration-300 ease-out ${
           shown ? 'opacity-100' : 'opacity-0'
         }`}
         onClick={onClose}
@@ -189,7 +194,7 @@ export default function ExpenseHistorySheet({
         role="dialog"
         aria-modal="true"
         aria-label="账单修改记录"
-        className={`relative z-10 flex max-h-[70vh] w-full max-w-lg flex-col rounded-t-2xl border border-[#d4d4cf]/80 bg-[#fafaf8] transition-transform duration-300 ${
+        className={`relative z-10 flex max-h-[70vh] w-full max-w-lg flex-col rounded-t-2xl border border-[#d4d4cf]/80 bg-[#fafaf8] transition-transform duration-300 ease-out ${
           shown ? 'translate-y-0' : 'translate-y-full'
         }`}
         style={{ paddingBottom: 'max(1rem, var(--sab, 0px))' }}
@@ -203,13 +208,19 @@ export default function ExpenseHistorySheet({
         </h2>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
           {loading ? (
-            <p className="py-8 text-center text-xs font-light text-[#9ca3af]">加载中…</p>
+            <p key="hist-loading" className="soft-enter py-8 text-center text-xs font-light text-[#9ca3af]">
+              加载中…
+            </p>
           ) : error ? (
-            <p className="py-8 text-center text-xs font-light text-[#c4a484]">加载失败：{error}</p>
+            <p key="hist-error" className="soft-enter py-8 text-center text-xs font-light text-[#c4a484]">
+              加载失败：{error}
+            </p>
           ) : logs.length === 0 ? (
-            <p className="py-8 text-center text-xs font-light text-[#9ca3af]">暂无修改记录</p>
+            <p key="hist-empty" className="soft-enter py-8 text-center text-xs font-light text-[#9ca3af]">
+              暂无修改记录
+            </p>
           ) : (
-            <ul>
+            <ul key="hist-list" className="soft-enter">
               {logs.map((log) => (
                 <LogEntry key={log.id} log={log} />
               ))}

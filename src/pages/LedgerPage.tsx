@@ -250,11 +250,18 @@ export default function LedgerPage() {
           ) : null}
 
           {loading && rows.length === 0 ? (
-            <LedgerListSkeleton />
+            <div key="ledger-loading" className="soft-enter">
+              <LedgerListSkeleton />
+            </div>
           ) : !loading && rows.length === 0 ? (
-            <p className="py-10 text-center text-sm font-light text-[#b0b8c4]">暂无账本</p>
+            <p
+              key="ledger-empty"
+              className="soft-enter py-10 text-center text-sm font-light text-[#b0b8c4]"
+            >
+              暂无账本
+            </p>
           ) : (
-            <>
+            <div key="ledger-list" className="soft-enter">
               <ul className="space-y-3">
                 {rows.map((space) => (
                   <li key={space.id}>
@@ -279,7 +286,7 @@ export default function LedgerPage() {
               <p className="pt-4 text-center text-[11px] font-light text-[#d1d5db]">
                 没有更多账本了
               </p>
-            </>
+            </div>
           )}
         </div>
       </PullToRefresh>
@@ -453,13 +460,10 @@ export default function LedgerPage() {
         onClose={invite.closeInvite}
         onRefresh={() => {
           if (!actionSpace) return
-          void invite.openInvite(actionSpace)
+          void invite.refreshInvite(actionSpace)
         }}
         onCopy={() => {
           void invite.copyInvite()
-        }}
-        onCopyLink={() => {
-          void invite.copyInviteLink()
         }}
       />
       <LedgerDangerConfirmModal

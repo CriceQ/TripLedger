@@ -2,36 +2,52 @@
  * @file 记账 / 编辑账单表单
  * @description
  * 金额在表单内保持字符串，避免受控输入把正在输入的小数点截成 Number。
- * 新建模式静默草稿：防抖写入 localStorage，挂载时恢复；提交成功或手动清空时删除。
- * 切换行程只改 tripName，保留其余填写。编辑模式不走草稿。
+ * 新建模式使用「全局草稿池」：全部分类专属字段平铺共存，切换分类只改 UI。
+ * 防抖 500ms 落盘；卸载/切后台立即冲洗，避免改时间后切 Tab 丢失。
+ * 编辑模式不走草稿。
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { pb } from '@/api/pocketbase'
 import { loadDefaultCurrency } from '@/storage'
+import {
+  expenseProtectedToast,
+  expenseProtectVerifyFailToast,
+  resolveExpenseProtectedLive,
+} from '@/lib/expenseProtection'
 import type { Category, Expense } from '@/types'
 import { CATEGORIES } from '@/types'
 import { showToast } from '@/components/ui/Toast'
+import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
+import { formatAmountWithCurrency } from '@/utils/currencyDisplay'
 import CenterModal from '@/components/ui/CenterModal'
 import ExpenseFormFields from '@/components/business/expense/ExpenseFormFields'
 import {
   clearExpenseDraft,
   isExpenseDraftMeaningful,
   loadExpenseDraft,
+  loadLastCategory,
   saveExpenseDraft,
+  saveLastCategory,
 } from '@/components/business/expense/expenseDraftStorage'
 import {
   datesFor,
   defaultDateForTrip,
+  draftPoolAsMetadata,
+  EMPTY_POOL_FIELDS,
   formatPrimaryAmount,
+  inferCategoryFromPool,
+  nowLocalTime,
+  poolFieldsFromMetadata,
   preservedReceipt,
   todayLocal,
+  type DraftTimeBaseline,
   type ExpenseDraft,
   type FormDraft,
 } from './expenseFormHelpers'
 import {
   composeItemFromMetadata,
   metadataForCategory,
-  parseExpenseMetadata,
   usesCategoryExtraFields,
   validateCategoryTitle,
 } from '@/lib/expenseMetadata'
@@ -71,23 +87,38 @@ type ExpenseFormProps = {
   onSubmit: (draft: ExpenseDraft) => void | boolean | Promise<void | boolean>
 }
 
-function emptyCreateDraft(
-  trips: TripChoice[],
-  tripName: string,
-): FormDraft {
+function emptyCreateDraft(trips: TripChoice[], tripName: string): FormDraft {
   return {
     date: defaultDateForTrip(datesFor(trips, tripName), todayLocal()),
-    time: '',
+    time: nowLocalTime(),
     location: '',
     tripName,
-    category: '' as Category,
+    // 无草稿时：记忆分类 → 新用户默认「餐饮」
+    category: loadLastCategory(),
     item: '',
     amount: '',
     currency: loadDefaultCurrency(),
     paymentMethod: '',
     receipt: '',
     note: '',
-    metadata: {},
+    ...EMPTY_POOL_FIELDS,
+  }
+}
+
+function formDraftFromExpense(expense: Expense, tripName: string): FormDraft {
+  return {
+    date: expense.date,
+    time: expense.time ?? '',
+    location: expense.location ?? '',
+    tripName,
+    category: expense.category,
+    item: expense.item ?? '',
+    amount: String(expense.amount),
+    currency: expense.currency ?? loadDefaultCurrency(),
+    paymentMethod: expense.paymentMethod ?? '',
+    receipt: preservedReceipt(expense),
+    note: expense.note ?? '',
+    ...poolFieldsFromMetadata(expense.metadata),
   }
 }
 
@@ -105,55 +136,52 @@ export default function ExpenseForm({
   onSubmit,
 }: ExpenseFormProps) {
   const startingTrip = initial?.tripName.trim() || currentTrip?.trim() || ''
+  /** 同步恢复标记：首屏就要正确 category，避免下划线从默认位滑过来 */
+  const pendingRestoreToastRef = useRef(false)
   const [draft, setDraft] = useState<FormDraft>(() => {
-    if (initial) {
+    if (initial) return formDraftFromExpense(initial, startingTrip)
+    const saved = loadExpenseDraft()
+    if (saved && isExpenseDraftMeaningful(saved)) {
+      pendingRestoreToastRef.current = true
+      const trip = currentTrip?.trim() || saved.tripName.trim() || startingTrip
       return {
-        date: initial.date,
-        time: initial.time ?? '',
-        location: initial.location ?? '',
-        tripName: startingTrip,
-        category: initial.category,
-        item: initial.item ?? '',
-        amount: String(initial.amount),
-        currency: initial.currency ?? loadDefaultCurrency(),
-        paymentMethod: initial.paymentMethod ?? '',
-        receipt: preservedReceipt(initial),
-        note: initial.note ?? '',
-        metadata: parseExpenseMetadata(initial.metadata),
+        ...saved,
+        tripName: trip || saved.tripName,
+        time: saved.time,
+        // 有草稿：绝对以草稿 category 为准，不用 last_category 覆盖
+        category: inferCategoryFromPool(saved),
+        receipt: '',
       }
     }
     return emptyCreateDraft(trips, startingTrip)
   })
-  /** 新建：恢复草稿完成前不写回，避免空表覆盖已存草稿。 */
-  const [draftReady, setDraftReady] = useState(Boolean(initial))
+  /** 首屏已同步读完草稿/默认分类，可直接落盘 */
+  const [draftReady] = useState(true)
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
+  /** 空表挂载时的日期/时间，用于判断「只改了时间」也要落盘 */
+  const baselineRef = useRef<DraftTimeBaseline>({
+    date: draft.date,
+    time: draft.time,
+  })
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  const draftReadyRef = useRef(draftReady)
+  draftReadyRef.current = draftReady
+
   const dirty = useMemo(
-    () => !initial && isExpenseDraftMeaningful(draft),
+    () => !initial && isExpenseDraftMeaningful(draft, baselineRef.current),
     [draft, initial],
   )
 
-  // 新建挂载：读本地草稿回填（行程取当前全局，其余保留）。
+  // 挂载后弹恢复提示（状态已在 useState 同步回填）
   useEffect(() => {
-    if (initial) {
-      setDraftReady(true)
-      return
+    if (pendingRestoreToastRef.current) {
+      pendingRestoreToastRef.current = false
+      showToast('已恢复上次未完成的草稿')
     }
-    const saved = loadExpenseDraft()
-    if (saved) {
-      const trip = currentTrip?.trim() || saved.tripName.trim() || ''
-      setDraft({
-        ...saved,
-        tripName: trip || saved.tripName,
-        receipt: '',
-      })
-      showToast('已为您恢复上次未完成的记账')
-    }
-    setDraftReady(true)
-    // 仅挂载时恢复一次
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initial])
+  }, [])
 
   /**
    * 仅同步行程名：用户可能已填金额/类别，切换全局行程时不能整表重置。
@@ -168,35 +196,56 @@ export default function ExpenseForm({
     )
   }, [currentTrip, initial])
 
-  // 防抖静默保存；清空无意义内容时删 key。
+  // 防抖 500ms 静默保存完整草稿池
   useEffect(() => {
     if (initial || !draftReady) return
     const timer = window.setTimeout(() => {
-      saveExpenseDraft(draft)
+      saveExpenseDraft(draft, baselineRef.current)
     }, 500)
     return () => window.clearTimeout(timer)
   }, [draft, draftReady, initial])
 
+  // 卸载 / 切后台：立即冲洗，避免 500ms 内切 Tab 丢时间
+  useEffect(() => {
+    if (initial) return
+
+    function flush() {
+      if (!draftReadyRef.current) return
+      saveExpenseDraft(draftRef.current, baselineRef.current)
+    }
+
+    function onVisibility() {
+      if (document.visibilityState === 'hidden') flush()
+    }
+
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      flush()
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [initial])
+
   function update(field: keyof FormDraft, value: string) {
     setDraft((current) => {
+      // 切换分类：只改 category，草稿池其它字段原封不动
       if (field === 'category') {
-        // 切换分类：保留已填 metadata，切回对应分类时仍可见；提交时再按分类裁剪
-        return { ...current, category: value as Category }
+        const next = value as Category
+        if ((CATEGORIES as readonly string[]).includes(next)) {
+          saveLastCategory(next)
+        }
+        return { ...current, category: next }
       }
       return { ...current, [field]: value }
     })
   }
 
-  function updateMeta(key: string, value: string) {
-    setDraft((current) => ({
-      ...current,
-      metadata: { ...(current.metadata ?? {}), [key]: value },
-    }))
-  }
-
   function resetCreateForm() {
     const trip = currentTrip?.trim() || draft.tripName.trim() || ''
-    setDraft(emptyCreateDraft(trips, trip))
+    const next = emptyCreateDraft(trips, trip)
+    baselineRef.current = { date: next.date, time: next.time }
+    setDraft(next)
     clearExpenseDraft()
   }
 
@@ -210,57 +259,69 @@ export default function ExpenseForm({
     event.preventDefault()
     if (submitting) return
 
+    // 保存前再实时核对，避免对方中途开启保护后仍被改掉
+    if (initial) {
+      const selfId = String(pb.authStore.record?.id ?? '')
+      try {
+        const live = await resolveExpenseProtectedLive(initial, selfId)
+        if (live.blocked) {
+          showToast(expenseProtectedToast())
+          return
+        }
+      } catch {
+        showToast(expenseProtectVerifyFailToast())
+        return
+      }
+    }
+
     const tripName = (initial?.tripName || currentTrip || draft.tripName).trim()
     if (!tripName) {
       showToast('请先选择行程')
       return
     }
 
-    // 1) 金额（全部分类通用）→ 2) 分类文本字段；任一项失败立即中断，不发请求
     const amount = Number(draft.amount)
     if (!Number.isFinite(amount) || amount <= 0) {
       showToast('请输入正确的金额')
       return
     }
 
-    const categoryMissing = !(CATEGORIES as readonly string[]).includes(draft.category)
-    if (categoryMissing) {
+    if (!(CATEGORIES as readonly string[]).includes(draft.category)) {
       showToast('请选择类别')
       return
     }
+    const category = draft.category as Category
     if (draft.date.trim() === '') {
       showToast('请填写日期')
       return
     }
 
-    const titleError = validateCategoryTitle(
-      draft.category,
-      draft.metadata,
-      draft.item,
-    )
+    const poolMeta = draftPoolAsMetadata(draft)
+    const titleError = validateCategoryTitle(category, poolMeta, draft.item)
     if (titleError) {
       showToast(titleError)
       return
     }
 
     // 交通/住宿/门票：列表标题由专属字段拼出；其它分类仍用说明框
-    const item = usesCategoryExtraFields(draft.category)
-      ? composeItemFromMetadata(draft.category, draft.metadata)
+    const item = usesCategoryExtraFields(category)
+      ? composeItemFromMetadata(category, poolMeta)
       : draft.item.trim()
 
+    // 提交清洗：只按最终分类提取所需 metadata，其它池字段丢弃不入库
     const payload: ExpenseDraft = {
       date: draft.date,
       time: draft.time.trim(),
       location: draft.location.trim(),
       tripName,
-      category: draft.category,
+      category,
       item,
       amount,
       currency: draft.currency,
       paymentMethod: draft.paymentMethod,
       receipt: preservedReceipt(initial),
       note: draft.note.trim(),
-      metadata: metadataForCategory(draft.category, draft.metadata),
+      metadata: metadataForCategory(category, poolMeta),
     }
 
     setSubmitting(true)
@@ -269,6 +330,7 @@ export default function ExpenseForm({
       // false：上层没收下（未选账本 / 登录失效）；草稿保留。
       if (result === false) return
       if (!initial) {
+        saveLastCategory(category)
         resetCreateForm()
       }
     } finally {
@@ -276,6 +338,7 @@ export default function ExpenseForm({
     }
   }
 
+  const currencyMode = useCurrencyDisplayMode()
   const primaryTotal = tripOverview?.totals[0]
   const secondaryTotals = tripOverview?.totals.slice(1) ?? []
 
@@ -303,12 +366,18 @@ export default function ExpenseForm({
             <>
               <p className="truncate text-sm font-semibold tracking-wide text-[#1e293b]">
                 {tripOverview.count} 笔 ·{' '}
-                {formatPrimaryAmount(primaryTotal.currency, primaryTotal.amount)}
+                {formatPrimaryAmount(
+                  primaryTotal.currency,
+                  primaryTotal.amount,
+                  currencyMode,
+                )}
               </p>
               {secondaryTotals.length > 0 ? (
                 <p className="mt-0.5 truncate text-[10px] font-light leading-tight tracking-wide text-[#94a3b8]">
                   {secondaryTotals
-                    .map((row) => `${row.currency} ${row.amount.toFixed(2)}`)
+                    .map((row) =>
+                      formatAmountWithCurrency(row.amount, row.currency, currencyMode),
+                    )
                     .join(' · ')}
                 </p>
               ) : null}
@@ -317,7 +386,6 @@ export default function ExpenseForm({
             <p className="text-sm font-light text-[#94a3b8]">暂无记录</p>
           )}
         </div>
-        {/* Lucide ChevronRight：暗示可进行程详情 */}
         <svg
           aria-hidden="true"
           viewBox="0 0 24 24"
@@ -334,14 +402,7 @@ export default function ExpenseForm({
     </button>
   ) : null
 
-  const formBlock = (
-    <ExpenseFormFields
-      draft={draft}
-      update={update}
-      onMetaChange={updateMeta}
-      fillHeight={fillHeight}
-    />
-  )
+  const formBlock = <ExpenseFormFields draft={draft} update={update} fillHeight={fillHeight} />
 
   const submitButton = (
     <button
@@ -368,7 +429,6 @@ export default function ExpenseForm({
           className="inline-flex items-center gap-1.5 rounded-full bg-[#f1f5f9]/80 px-2.5 py-1 text-xs font-light text-[#7a8a9e] transition-opacity active:opacity-60"
           onClick={() => setClearConfirmOpen(true)}
         >
-          {/* Lucide Trash2 线描，避免 Emoji */}
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -414,10 +474,6 @@ export default function ExpenseForm({
             {clearControl}
             {formBlock}
           </div>
-          {/*
-            键盘弹起时收起并释放高度：仅 translate/opacity 仍占 flex 空间，
-            必须配合 max-h/padding 塌缩，否则仍会挡住备注等字段。
-          */}
           <div
             aria-hidden={isKeyboardOpen}
             className={`overflow-hidden bg-gradient-to-t from-[#f5f5f4] via-[#f5f5f4]/90 to-transparent transition-[max-height,opacity,transform,padding] duration-200 ease-out ${

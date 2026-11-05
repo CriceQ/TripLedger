@@ -2,13 +2,14 @@
  * @file 账单列表（左滑删除 / 短按编辑 / 长按多选）
  * @description
  * 手势在卡片内完成：纵向交给页面滚动，横向只允许左滑露出删除。
- * 单条删除一律先确认。长按进入多选由父级接管。
+ * 单条删除一律先确认。改删拦截由上层 handleEdit / delete 实时核对创建者保护开关。
  */
 import { useEffect, useState } from 'react'
 import { pb } from '@/api/pocketbase'
 import type { Expense } from '@/types'
 import CenterModal from '@/components/ui/CenterModal'
 import ExpenseCard from '@/components/business/expense/ExpenseCard'
+import { shouldShowExpenseProtectLock } from '@/lib/expenseProtection'
 
 type ExpenseListProps = {
   expenses: Expense[]
@@ -66,6 +67,7 @@ export default function ExpenseList({
             selectMode={selectMode}
             checked={Boolean(selectedIds?.has(expense.id))}
             selfId={selfId}
+            showLock={shouldShowExpenseProtectLock(expense, selfId)}
           />
         ))}
       </div>

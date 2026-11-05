@@ -1,7 +1,7 @@
 /**
  * @file storage.ts — 本地账本与偏好
  * @description
- * 用 localStorage 保存账单、行程名、当前行程、默认币种和结算开关。
+ * 用 localStorage 保存账单、行程名、当前行程、默认币种、结算开关与账单保护缓存。
  * 读路径都对缺失或损坏的 JSON 做空值兜底，避免坏缓存阻断启动。
  * 下面这些 key 已经写进用户设备，不能改名，否则旧数据会读不出来。
  */
@@ -12,6 +12,24 @@ const TRIP_NAMES_KEY = 'travel-trip-names'
 const CURRENT_TRIP_KEY = 'travel-current-trip'
 const DEFAULT_CURRENCY_KEY = 'shilv.defaultCurrency'
 const SETTLEMENT_ENABLED_KEY = 'shilv.settlementEnabled'
+/** 足迹明细默认统计图：list 文字 / pie 环形 / line 折线 */
+const DEFAULT_CHART_TYPE_KEY = 'shilv.defaultChartType'
+/** 「保护我的账单」本地缓存（权威在云端 users.protectMyExpenses） */
+const PROTECT_MY_EXPENSES_KEY = 'shilv.protectMyExpenses'
+/** 币种显示：国际代码 / 货币符号；默认 code */
+const CURRENCY_DISPLAY_MODE_KEY = 'currency_display_mode'
+
+/** 明细页统计图样式（与 Summary viewMode 一致） */
+export type SummaryChartType = 'list' | 'pie' | 'line'
+
+/** 币种展示偏好（与 utils/currencyDisplay 一致） */
+export type CurrencyDisplayMode = 'code' | 'symbol'
+
+const CURRENCY_DISPLAY_MODES: readonly CurrencyDisplayMode[] = ['code', 'symbol']
+
+const currencyDisplayListeners = new Set<() => void>()
+
+const SUMMARY_CHART_TYPES: readonly SummaryChartType[] = ['list', 'pie', 'line']
 
 /** 旧记录可能没有 tripName，读取时再补。 */
 type StoredExpense = Omit<Expense, 'tripName'> & { tripName?: string }
@@ -72,6 +90,7 @@ function withTripName(expense: StoredExpense): Expense {
     // ?? 只补 null/undefined。旧本地账单没有记账人字段，补空串才能满足 Expense 类型；已有的空串保持不动。
     createdById: expense.createdById ?? '',
     createdByName: expense.createdByName ?? '',
+    createdByProtectMyExpenses: Boolean(expense.createdByProtectMyExpenses),
     created: expense.created ?? '',
     updated: expense.updated ?? expense.created ?? '',
   }
@@ -223,4 +242,69 @@ export function loadSettlementEnabled(): boolean {
  */
 export function saveSettlementEnabled(enabled: boolean): void {
   localStorage.setItem(SETTLEMENT_ENABLED_KEY, enabled ? '1' : '0')
+}
+
+/**
+ * @description 读取足迹明细默认统计图。未设置或非法值时回落文字列表。
+ */
+export function loadDefaultChartType(): SummaryChartType {
+  const raw = localStorage.getItem(DEFAULT_CHART_TYPE_KEY)?.trim() ?? ''
+  // 兼容旧草稿若曾写入 bar（折线曾用此名）
+  if (raw === 'bar') return 'line'
+  if ((SUMMARY_CHART_TYPES as readonly string[]).includes(raw)) {
+    return raw as SummaryChartType
+  }
+  return 'list'
+}
+
+/**
+ * @description 保存默认统计图样式；非法值忽略。
+ */
+export function saveDefaultChartType(type: SummaryChartType): void {
+  if (!(SUMMARY_CHART_TYPES as readonly string[]).includes(type)) return
+  localStorage.setItem(DEFAULT_CHART_TYPE_KEY, type)
+}
+
+/**
+ * @description 「保护我的账单」本地缓存。默认关闭。
+ */
+export function loadProtectMyExpenses(): boolean {
+  return localStorage.getItem(PROTECT_MY_EXPENSES_KEY) === '1'
+}
+
+/**
+ * @description 持久化「保护我的账单」本地缓存（云端更新成功后调用）。
+ */
+export function saveProtectMyExpenses(enabled: boolean): void {
+  localStorage.setItem(PROTECT_MY_EXPENSES_KEY, enabled ? '1' : '0')
+}
+
+/**
+ * @description 读取币种显示偏好。缺省或非法值回落国际代码。
+ */
+export function loadCurrencyDisplayMode(): CurrencyDisplayMode {
+  const raw = localStorage.getItem(CURRENCY_DISPLAY_MODE_KEY)?.trim() ?? ''
+  if ((CURRENCY_DISPLAY_MODES as readonly string[]).includes(raw)) {
+    return raw as CurrencyDisplayMode
+  }
+  return 'code'
+}
+
+/**
+ * @description 持久化币种显示偏好，并通知订阅方即时刷新。
+ */
+export function saveCurrencyDisplayMode(mode: CurrencyDisplayMode): void {
+  if (!(CURRENCY_DISPLAY_MODES as readonly string[]).includes(mode)) return
+  localStorage.setItem(CURRENCY_DISPLAY_MODE_KEY, mode)
+  currencyDisplayListeners.forEach((listener) => listener())
+}
+
+/**
+ * @description 订阅币种显示偏好变化（供 useSyncExternalStore）。
+ */
+export function subscribeCurrencyDisplayMode(onStoreChange: () => void): () => void {
+  currencyDisplayListeners.add(onStoreChange)
+  return () => {
+    currencyDisplayListeners.delete(onStoreChange)
+  }
 }

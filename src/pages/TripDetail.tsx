@@ -6,9 +6,14 @@ import {
   useState,
   type TouchEvent,
 } from 'react'
+import PullToRefresh from 'react-simple-pull-to-refresh'
 import ExpenseList from '@/components/business/expense/ExpenseList'
 import SettlementModal from '@/components/business/SettlementModal'
 import Summary from '@/components/business/Summary'
+import {
+  PullRefreshHint,
+  PullRefreshRefreshing,
+} from '@/components/layout/PullRefreshIndicator'
 import {
   BatchDeleteConfirmModal,
   SelectModeDeleteBar,
@@ -38,6 +43,7 @@ export function TripDetail({
   onEdit,
   onDelete,
   onDeleteMany,
+  onRefresh,
 }: {
   tripName: string
   expenses: Expense[]
@@ -47,6 +53,8 @@ export function TripDetail({
   onEdit: (id: string) => void
   onDelete: (id: string) => void
   onDeleteMany: (ids: string[]) => Promise<void>
+  /** 下拉刷新：重拉当前账本账单（含本行程） */
+  onRefresh: () => Promise<void>
 }) {
   const [detailCategory, setDetailCategory] = useState<string>('')
   const [swipeResetKey, setSwipeResetKey] = useState(0)
@@ -168,14 +176,21 @@ export function TripDetail({
     }
   }
 
+  const pullDisabled =
+    select.selectMode ||
+    select.batchDeleting ||
+    select.confirmOpen ||
+    settlementOpen
+
   return (
     <div
-      className="flex min-h-full flex-1 flex-col gap-5 px-6 pb-4"
+      className="flex min-h-0 flex-1 flex-col"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
+      {/* 顶栏固定在 PTR 外，下拉只带动下方汇总与列表 */}
       <header
-        className="sticky top-0 z-40 -mx-6 space-y-2 bg-[#f5f5f4] pb-2"
+        className="z-40 shrink-0 space-y-2 bg-[#f5f5f4] pb-2"
         style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 0.25rem)' }}
       >
         {select.selectMode ? (
@@ -260,42 +275,61 @@ export function TripDetail({
         )}
       </header>
 
-      <div
-        key={detailCategory || 'all'}
-        className="detail-fade-in-up flex flex-col gap-4"
+      <PullToRefresh
+        onRefresh={onRefresh}
+        isPullable={!pullDisabled}
+        pullingContent={<PullRefreshHint />}
+        refreshingContent={<PullRefreshRefreshing />}
+        pullDownThreshold={68}
+        maxPullDownDistance={96}
+        resistance={1.4}
+        backgroundColor="transparent"
+        className="ledger-ptr min-h-0 flex-1"
       >
-        {!select.selectMode ? (
-          <Summary
-            tripName={tripName}
-            expenses={expenses}
-            selectedCategory={detailCategory}
-            onSelectCategory={switchCategory}
-          />
-        ) : null}
-        <div className="flex flex-col">
-          {detailCategory && filteredList.length === 0 ? (
-            <p className="text-sm font-light text-[#9ca3af]">该分类下暂无记录</p>
-          ) : (
-            <>
-              <ExpenseList
-                expenses={filteredList}
-                resetKey={swipeResetKey}
-                onEdit={onEdit}
-                onDelete={onDelete}
-                selectMode={select.selectMode}
-                selectedIds={select.selectedIds}
-                onEnterSelect={select.enterSelectMode}
-                onToggleSelect={select.toggleSelect}
-              />
-              {filteredList.length > 0 ? (
-                <p className="mt-6 mb-12 text-center text-xs text-[#b0b8c4]">
-                  没有更多记录了
-                </p>
-              ) : null}
-            </>
-          )}
+        <div
+          key={detailCategory || 'all'}
+          className={`detail-fade-in-up flex flex-col gap-4 px-6 pb-4 ${
+            select.selectMode ? 'pb-28' : ''
+          }`}
+        >
+          {!select.selectMode ? (
+            <Summary
+              tripName={tripName}
+              expenses={expenses}
+              selectedCategory={detailCategory}
+              onSelectCategory={switchCategory}
+            />
+          ) : null}
+          <div className="flex flex-col">
+            {detailCategory && filteredList.length === 0 ? (
+              <p
+                key={`empty-${detailCategory}`}
+                className="soft-enter text-sm font-light text-[#9ca3af]"
+              >
+                该分类下暂无记录
+              </p>
+            ) : (
+              <div key={`list-${detailCategory || 'all'}`} className="soft-enter">
+                <ExpenseList
+                  expenses={filteredList}
+                  resetKey={swipeResetKey}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                  selectMode={select.selectMode}
+                  selectedIds={select.selectedIds}
+                  onEnterSelect={select.enterSelectMode}
+                  onToggleSelect={select.toggleSelect}
+                />
+                {filteredList.length > 0 ? (
+                  <p className="mt-6 mb-12 text-center text-xs text-[#b0b8c4]">
+                    没有更多记录了
+                  </p>
+                ) : null}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      </PullToRefresh>
 
       {select.selectMode ? (
         <SelectModeDeleteBar

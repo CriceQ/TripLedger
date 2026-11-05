@@ -100,7 +100,7 @@ html.barcode-scanner-active #root {
   }
 }
 
-/* 列表/卡片轻微上浮入场（4px，刻意克制） */
+/* 列表/卡片/分类表单轻微上浮入场（位移越轻越松弛） */
 @keyframes fadeInUp {
   from {
     opacity: 0;
@@ -113,6 +113,11 @@ html.barcode-scanner-active #root {
 }
 
 .detail-fade-in-up {
+  animation: fadeInUp 0.4s ease-in-out forwards;
+}
+
+/* 内容区切换（图表/列表/空态）：与分类表单同手感 */
+.soft-enter {
   animation: fadeInUp 0.4s ease-in-out forwards;
 }
 
@@ -157,8 +162,10 @@ html.barcode-scanner-active #root {
 
 @media (prefers-reduced-motion: reduce) {
   .detail-fade-in-up,
-  .page-enter {
-    animation: none;
+  .soft-enter,
+  .page-enter,
+  .trip-view {
+    animation: none !important;
   }
 }
 
@@ -215,11 +222,6 @@ html.barcode-scanner-active #root {
     radial-gradient(ellipse at 90% 30%, rgba(240, 248, 252, 0.28), transparent 50%);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .trip-view {
-    animation: none;
-  }
-}
 
 /* 隐藏滚动条但仍可滚（下拉面板等） */
 @utility scrollbar-hide {

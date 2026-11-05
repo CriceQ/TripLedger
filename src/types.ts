@@ -38,6 +38,11 @@ export type Expense = {
   createdById: string
   /** 来自 expand.createdBy 的显示名。没有 expand 时可能是空串。 */
   createdByName: string
+  /**
+   * 来自 expand.createdBy.protectMyExpenses。
+   * true 时，非创建者不可改删该账单；缺省/旧数据视为 false。
+   */
+  createdByProtectMyExpenses: boolean
   /** PocketBase 自动日期字段 `created`（ISO）。缺失时为空串。 */
   created: string
   /** PocketBase 自动日期字段 `updated`（ISO）。用于「记录于 / 已编辑」。 */

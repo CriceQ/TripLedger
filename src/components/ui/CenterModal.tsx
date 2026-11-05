@@ -2,6 +2,7 @@
  * @file 居中确认弹窗（Portal）
  * @description
  * 全站通用居中 Dialog：遮罩 + 白底卡片 + 可选确认底栏（无「取消」按钮）。
+ * 打开：opacity + 轻微 scale；关闭：先淡出再卸载（约 300ms）。
  * 关闭：点遮罩 / Escape / 系统返回键（modalDismissGate）。
  */
 import { useEffect, useState } from 'react'
@@ -33,6 +34,8 @@ type CenterModalProps = {
   children: ReactNode
 }
 
+const EXIT_MS = 280
+
 /**
  * @description 居中 Modal 容器
  */
@@ -50,15 +53,18 @@ export default function CenterModal({
   size = 'default',
   children,
 }: CenterModalProps) {
+  const [mounted, setMounted] = useState(open)
   const [shown, setShown] = useState(false)
 
   useEffect(() => {
-    if (!open) {
-      setShown(false)
-      return
+    if (open) {
+      setMounted(true)
+      const frame = window.requestAnimationFrame(() => setShown(true))
+      return () => window.cancelAnimationFrame(frame)
     }
-    const frame = window.requestAnimationFrame(() => setShown(true))
-    return () => window.cancelAnimationFrame(frame)
+    setShown(false)
+    const timer = window.setTimeout(() => setMounted(false), EXIT_MS)
+    return () => window.clearTimeout(timer)
   }, [open])
 
   useEffect(() => {
@@ -77,7 +83,7 @@ export default function CenterModal({
     return registerModalDismiss(onClose)
   }, [open, dismissible, onClose])
 
-  if (!open) return null
+  if (!mounted) return null
 
   return createPortal(
     <div
@@ -89,14 +95,14 @@ export default function CenterModal({
         <button
           type="button"
           aria-label="关闭"
-          className={`absolute inset-0 bg-[#4a5568]/40 transition-opacity duration-300 ${
+          className={`absolute inset-0 bg-[#4a5568]/40 transition-opacity duration-300 ease-out ${
             maskBlur ? 'backdrop-blur-sm' : ''
           } ${shown ? 'opacity-100' : 'opacity-0'}`}
           onClick={onClose}
         />
       ) : (
         <div
-          className={`absolute inset-0 bg-[#4a5568]/40 transition-opacity duration-300 ${
+          className={`absolute inset-0 bg-[#4a5568]/40 transition-opacity duration-300 ease-out ${
             maskBlur ? 'backdrop-blur-sm' : ''
           } ${shown ? 'opacity-100' : 'opacity-0'}`}
         />
@@ -105,10 +111,10 @@ export default function CenterModal({
         role="dialog"
         aria-modal="true"
         aria-label={title || '对话框'}
-        className={`relative z-10 w-full rounded-2xl border border-[#e8e8e3] bg-white shadow-[0_12px_40px_rgba(55,53,47,0.08)] transition-opacity duration-300 ${
+        className={`relative z-10 w-full rounded-2xl border border-[#e8e8e3] bg-white shadow-[0_12px_40px_rgba(55,53,47,0.08)] transition-[opacity,transform] duration-300 ease-out ${
           size === 'lg' ? 'max-w-md' : 'max-w-sm'
         } ${overflowVisible ? 'overflow-visible' : 'overflow-hidden'} ${
-          shown ? 'opacity-100' : 'opacity-0'
+          shown ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
         }`}
         onClick={(event) => event.stopPropagation()}
       >

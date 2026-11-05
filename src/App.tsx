@@ -37,7 +37,7 @@ import {
 } from '@/api/spaces'
 import { ensureTrips } from '@/api/trips'
 import CenterModal from '@/components/ui/CenterModal'
-import DevEnvBanner from '@/components/layout/DevEnvBanner'
+import DevEnvWatermark from '@/components/layout/DevEnvWatermark'
 import Login from '@/pages/Login'
 import { MainShell } from '@/components/layout/MainShell'
 import { SelectionCopyMenu } from '@/components/ui/SelectionCopyMenu'
@@ -596,7 +596,7 @@ function App() {
 
   return (
     <>
-      <DevEnvBanner />
+      <DevEnvWatermark />
       <ToastHost />
       <SelectionCopyMenu />
       {!authReady ? (

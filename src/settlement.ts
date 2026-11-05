@@ -1,10 +1,17 @@
 /**
  * @file settlement.ts — 行程 AA 结算
  * @description
- * 按币种汇总「记过账的人」各自实付，再在有用户 id 的成员之间均摊，
- * 生成笔数较少的转账建议，并拼出可复制的结算文案。
+ * 按币种汇总实付 → 人均（向下取整到分）→ 展示净收支 → 最简转账。
+ * 人均展示用 floor；转账侧把「总额 − 人均×人数」的余分补给欠款方，
+ * 确保垫付者分文不差收回（避免 6472/3 这类 1 分窟窿）。
+ * 不做跨币种汇率折算；外币仅作备注。
  */
 import type { Expense } from '@/types'
+import { loadCurrencyDisplayMode } from '@/storage'
+import {
+  formatAmountWithCurrency,
+  type CurrencyDisplayMode,
+} from '@/utils/currencyDisplay'
 
 /** 某个付款人在各币种下的实付合计 */
 export type PayerTotal = {
@@ -14,7 +21,16 @@ export type PayerTotal = {
   byCurrency: Record<string, number>
 }
 
-/** 一笔建议转账：欠款人 → 垫付人，金额与币种 */
+/** 可识别成员的展示用净收支（paid − 人均；>0 应收，<0 应付） */
+export type PayerBalance = {
+  userId: string
+  name: string
+  isSelf: boolean
+  /** 各币种净额（未做转账余分调整，供推导展示） */
+  netByCurrency: Record<string, number>
+}
+
+/** 一笔建议转账：欠款人 → 垫付人 */
 export type SettlementTransfer = {
   fromUserId: string
   fromName: string
@@ -24,37 +40,60 @@ export type SettlementTransfer = {
   currency: string
 }
 
-/** 结算结果：付款人明细、建议转账、各币种总额 */
+/** 结算结果 */
 export type SettlementResult = {
   payers: PayerTotal[]
+  /** 可识别成员的净收支（与人均同口径，未含转账余分） */
+  balances: PayerBalance[]
   transfers: SettlementTransfer[]
   totalByCurrency: Record<string, number>
+  /** 各币种人均应承担（向下取整到分，供展示） */
+  shareByCurrency: Record<string, number>
+  expenseCount: number
+  participantCount: number
 }
 
 function roundMoney(value: number): number {
-  // 乘 100 再四舍五入，把金额收到「分」。用来消掉 0.1+0.2 这类二进制浮点尾巴。
   return Math.round(value * 100) / 100
+}
+
+function toCents(value: number): number {
+  return Math.round(roundMoney(value) * 100)
+}
+
+function fromCents(cents: number): number {
+  return cents / 100
+}
+
+/** CNY 优先，其余按币种码排序 */
+export function orderedCurrencyEntries(
+  map: Record<string, number>,
+): [string, number][] {
+  return Object.entries(map).sort(([a], [b]) => {
+    const aCny = a === 'CNY' || a === '¥'
+    const bCny = b === 'CNY' || b === '¥'
+    if (aCny !== bCny) return aCny ? -1 : 1
+    return a.localeCompare(b)
+  })
 }
 
 function formatName(expense: Expense, selfId: string): { userId: string; name: string; isSelf: boolean } {
   const userId = expense.createdById?.trim() || ''
-  // 没有记账人 id 时无法指向具体成员，汇总里单独标成「未标注」，且不参与转账。
   if (!userId) {
     return { userId: '', name: '未标注', isSelf: false }
   }
   if (userId === selfId) {
     return { userId, name: '我', isSelf: true }
   }
-  // 有 id 但没有展开出的显示名时，用「成员」占位，避免结算文案出现空白称呼。
   const label = expense.createdByName?.trim() || '成员'
   return { userId, name: label, isSelf: false }
 }
 
 /**
- * @description 按币种做 AA：只在记过账的人之间均摊。先汇总各人实付，再对有用户 id 的成员计算应补差额，并用「大额优先」贪心合并成较少笔转账。
- * @param expenses 本行程账单。金额 ≤ 0 的行不计入。
- * @param selfId 当前用户 id。命中时显示名固定为「我」，并排在付款人列表最前。
- * @returns 付款人合计、建议转账、各币种总额。无人或只有一人可识别时 transfers 为空。
+ * @description
+ * 按币种 AA。人均展示用 floor(total/n)；净收支 = 实付 − 人均。
+ * 转账前把「totalCents − baseShare×n」的余分加到欠款方（欠得少的优先），
+ * 再贪心配对，保证应收合计 = 应付合计。
  */
 export function computeSettlement(
   expenses: Expense[],
@@ -62,16 +101,15 @@ export function computeSettlement(
 ): SettlementResult {
   const payerMap = new Map<string, PayerTotal>()
   const totalByCurrency: Record<string, number> = {}
+  let expenseCount = 0
 
   for (const expense of expenses) {
-    // 缺币种或纯空白都归到 CNY，避免空字符串单独成一桶把总额拆碎。
     const currency = (expense.currency || 'CNY').trim() || 'CNY'
-    // 非数字变成 NaN 后会被 || 0 吃掉；≤ 0（含退款负数）不参与结算。
     const amount = Number(expense.amount) || 0
     if (amount <= 0) continue
+    expenseCount += 1
 
     const meta = formatName(expense, selfId)
-    // 空 userId 不能当 Map 键，否则会和「真实 id 恰好等于显示名」撞车；用前缀把未标注的人隔开。
     const key = meta.userId || `__unknown__:${meta.name}`
     const existing = payerMap.get(key)
     if (existing) {
@@ -87,126 +125,264 @@ export function computeSettlement(
     totalByCurrency[currency] = roundMoney((totalByCurrency[currency] || 0) + amount)
   }
 
-  // 「我」排在最前，其余按中文名排序，复制出来的名单顺序稳定。
   const payers = [...payerMap.values()].sort((a, b) => {
     if (a.isSelf !== b.isSelf) return a.isSelf ? -1 : 1
     return a.name.localeCompare(b.name, 'zh')
   })
 
-  // 没有 userId 的「未标注」只出现在合计里，不生成转账：不知道该让谁付给谁。
   const known = payers.filter((p) => p.userId)
   const transfers: SettlementTransfer[] = []
+  const shareByCurrency: Record<string, number> = {}
+  const balanceMap = new Map<string, PayerBalance>()
 
-  // 至少两名可识别成员才有 AA；一个人无需互相转账。
+  for (const p of known) {
+    balanceMap.set(p.userId, {
+      userId: p.userId,
+      name: p.name,
+      isSelf: p.isSelf,
+      netByCurrency: {},
+    })
+  }
+
   if (known.length >= 2) {
-    const currencies = [...new Set(known.flatMap((p) => Object.keys(p.byCurrency)))]
+    const currencies = [
+      ...new Set([
+        ...Object.keys(totalByCurrency),
+        ...known.flatMap((p) => Object.keys(p.byCurrency)),
+      ]),
+    ]
     for (const currency of currencies) {
-      // 均摊人数是全部可识别成员，没付过该币种的人按 0 计入，从而变成欠款方。
       const n = known.length
       const paid = known.map((p) => ({
         userId: p.userId,
         name: p.name,
-        amount: roundMoney(p.byCurrency[currency] || 0),
+        paidCents: toCents(p.byCurrency[currency] || 0),
       }))
-      const total = roundMoney(paid.reduce((sum, p) => sum + p.amount, 0))
-      if (total <= 0) continue
-      const share = roundMoney(total / n)
-      // delta > 0 多付（应收），delta < 0 少付（应补）。不足 1 分视为已结清，丢掉舍入零头。
-      const deltas = paid
-        .map((p) => ({ ...p, delta: roundMoney(p.amount - share) }))
-        .filter((p) => Math.abs(p.delta) >= 0.01)
+      const totalCents = paid.reduce((sum, p) => sum + p.paidCents, 0)
+      if (totalCents <= 0) continue
 
-      const creditors = deltas
-        .filter((p) => p.delta > 0)
+      // 人均向下取整到分；余分单独处理，避免展示人均×人数丢 1 分
+      const baseShareCents = Math.floor(totalCents / n)
+      let remCents = totalCents - baseShareCents * n
+      shareByCurrency[currency] = fromCents(baseShareCents)
+
+      // 展示用净收支（未加余分）
+      const rows = paid.map((p) => {
+        const displayNetCents = p.paidCents - baseShareCents
+        const bal = balanceMap.get(p.userId)
+        if (bal) bal.netByCurrency[currency] = fromCents(displayNetCents)
+        return {
+          userId: p.userId,
+          name: p.name,
+          // 转账用 delta（分）：先等于展示净收支，再把 rem 摊到欠款方
+          deltaCents: displayNetCents,
+        }
+      })
+
+      // 把余分加到欠款方（delta 更负）：欠得少的优先，名字稳定打平
+      const debtorIdx = rows
+        .map((row, index) => ({ index, row }))
+        .filter((x) => x.row.deltaCents < 0)
+        .sort((a, b) => {
+          const byAbs = Math.abs(a.row.deltaCents) - Math.abs(b.row.deltaCents)
+          if (byAbs !== 0) return byAbs
+          return a.row.name.localeCompare(b.row.name, 'zh')
+        })
+      for (const { index } of debtorIdx) {
+        if (remCents <= 0) break
+        rows[index].deltaCents -= 1
+        remCents -= 1
+      }
+      // 若无人欠款（极端），余分扣最大应收方，保证零和
+      if (remCents > 0) {
+        const creditorIdx = rows
+          .map((row, index) => ({ index, row }))
+          .filter((x) => x.row.deltaCents > 0)
+          .sort((a, b) => b.row.deltaCents - a.row.deltaCents)
+        for (const { index } of creditorIdx) {
+          if (remCents <= 0) break
+          rows[index].deltaCents -= 1
+          remCents -= 1
+        }
+      }
+
+      const creditors = rows
+        .filter((p) => p.deltaCents > 0)
         .map((p) => ({ ...p }))
-        .sort((a, b) => b.delta - a.delta)
-      // 欠款取绝对值，后面用 Math.min 对两笔正数余额，比较才有意义。
-      const debtors = deltas
-        .filter((p) => p.delta < 0)
-        .map((p) => ({ ...p, delta: -p.delta }))
-        .sort((a, b) => b.delta - a.delta)
+        .sort((a, b) => b.deltaCents - a.deltaCents)
+      const debtors = rows
+        .filter((p) => p.deltaCents < 0)
+        .map((p) => ({ ...p, deltaCents: -p.deltaCents }))
+        .sort((a, b) => b.deltaCents - a.deltaCents)
 
-      // 大额优先配对：当前欠得最多的人先还给垫得最多的人，一侧结清就换下一个人，笔数少于两两互转。
       let i = 0
       let j = 0
       while (i < debtors.length && j < creditors.length) {
-        const pay = Math.min(debtors[i].delta, creditors[j].delta)
-        const amount = roundMoney(pay)
-        // 不足 1 分不写进转账列表，避免出现 0 元建议。
-        if (amount >= 0.01) {
+        const payCents = Math.min(debtors[i].deltaCents, creditors[j].deltaCents)
+        if (payCents >= 1) {
           transfers.push({
             fromUserId: debtors[i].userId,
             fromName: debtors[i].name,
             toUserId: creditors[j].userId,
             toName: creditors[j].name,
-            amount,
+            amount: fromCents(payCents),
             currency,
           })
         }
-        debtors[i].delta = roundMoney(debtors[i].delta - amount)
-        creditors[j].delta = roundMoney(creditors[j].delta - amount)
-        if (debtors[i].delta < 0.01) i += 1
-        if (creditors[j].delta < 0.01) j += 1
+        debtors[i].deltaCents -= payCents
+        creditors[j].deltaCents -= payCents
+        if (debtors[i].deltaCents <= 0) i += 1
+        if (creditors[j].deltaCents <= 0) j += 1
       }
+    }
+  } else if (known.length === 1) {
+    for (const [currency, total] of Object.entries(totalByCurrency)) {
+      shareByCurrency[currency] = roundMoney(total)
+      const only = known[0]
+      const bal = balanceMap.get(only.userId)
+      if (bal) bal.netByCurrency[currency] = 0
     }
   }
 
-  return { payers, transfers, totalByCurrency }
+  // 余额列表顺序与 payers 中可识别成员一致
+  const balances = known
+    .map((p) => balanceMap.get(p.userId))
+    .filter((b): b is PayerBalance => Boolean(b))
+
+  return {
+    payers,
+    balances,
+    transfers,
+    totalByCurrency,
+    shareByCurrency,
+    expenseCount,
+    participantCount: known.length,
+  }
+}
+
+/** 按当前偏好格式化金额（结算 UI / 复制共用） */
+export function formatMoney(
+  amount: number,
+  currency: string,
+  mode: CurrencyDisplayMode = loadCurrencyDisplayMode(),
+): string {
+  return formatAmountWithCurrency(roundMoney(amount), currency, mode)
+}
+
+/** @deprecated 与 formatMoney 同义，保留旧名以免调用点大改 */
+export function formatAmountCode(
+  amount: number,
+  currency: string,
+  mode: CurrencyDisplayMode = loadCurrencyDisplayMode(),
+): string {
+  return formatMoney(amount, currency, mode)
+}
+
+export function joinCurrencyAmounts(
+  map: Record<string, number>,
+  formatter: (amount: number, currency: string) => string = formatMoney,
+): string {
+  const parts = orderedCurrencyEntries(map).map(([currency, amount]) =>
+    formatter(amount, currency),
+  )
+  return parts.join(' · ') || formatMoney(0, 'CNY')
+}
+
+export function payerPrimaryAndNotes(byCurrency: Record<string, number>): {
+  primary: string
+  notes: string[]
+} {
+  const entries = orderedCurrencyEntries(byCurrency)
+  if (entries.length === 0) return { primary: formatMoney(0, 'CNY'), notes: [] }
+  const cny = entries.find(([c]) => c === 'CNY' || c === '¥')
+  const primaryEntry = cny ?? entries[0]
+  const primary = formatMoney(primaryEntry[1], primaryEntry[0])
+  const notes = entries
+    .filter(([c]) => c !== primaryEntry[0])
+    .map(([c, a]) => `包含 ${formatMoney(a, c)}`)
+  return { primary, notes }
+}
+
+/** 净收支主币种文案：应收 / 应付 */
+export function formatNetBalance(netByCurrency: Record<string, number>): {
+  kind: 'receive' | 'pay' | 'even'
+  text: string
+} {
+  const entries = orderedCurrencyEntries(netByCurrency).filter(
+    ([, amount]) => Math.abs(amount) >= 0.01,
+  )
+  if (entries.length === 0) {
+    return { kind: 'even', text: '已持平' }
+  }
+  // 以主币种（CNY 优先）决定方向；多币种并列
+  const primaryNet = entries[0][1]
+  if (primaryNet > 0) {
+    return {
+      kind: 'receive',
+      text: `应收 ${entries.map(([c, a]) => formatAmountCode(a, c)).join(' · ')}`,
+    }
+  }
+  return {
+    kind: 'pay',
+    text: `应付 ${entries.map(([c, a]) => formatAmountCode(Math.abs(a), c)).join(' · ')}`,
+  }
+}
+
+export function transferConclusion(transfer: SettlementTransfer): string {
+  return `${transfer.fromName} 需要转给 ${transfer.toName} ${formatMoney(transfer.amount, transfer.currency)}`
 }
 
 /**
- * @description 把金额格式化成结算文案用的字符串。整数不带小数，其余保留两位；人民币显示 ¥ 前缀。
- * @param amount 原始金额，内部会先收到分。
- * @param currency 币种代码。`CNY` 或已经是 `¥` 时都渲染成人民币符号，其它币种贴在数字后面。
- * @returns 如 `¥12`、`¥12.50`、`3.00 USD`。
- */
-export function formatMoney(amount: number, currency: string): string {
-  const value = roundMoney(amount)
-  // 10 与 10.00 在收到分之后都是整数，省略小数更干净；10.5 则固定两位，避免聊天里位数不齐。
-  const text = Number.isInteger(value) ? String(value) : value.toFixed(2)
-  if (currency === 'CNY' || currency === '¥') return `¥${text}`
-  return `${text} ${currency}`
-}
-
-/**
- * @description 把结算结果拼成可直接复制的纯文本：谁付了多少、合计、以及建议谁给谁转账。
- * @param tripName 行程名，放在标题里。
- * @param result computeSettlement 的返回值。
- * @returns 以换行拼接的文案。没有建议转账时写明「当前无需互相转账」。
+ * @description 复制文案：总支出 → 人均 → 已垫付 → 应收/应付 → 最简转账。
  */
 export function buildSettlementCopyText(
   tripName: string,
   result: SettlementResult,
 ): string {
-  const lines: string[] = [`【${tripName}】行程结算`]
-  lines.push('')
-  for (const payer of result.payers) {
-    const parts = Object.entries(payer.byCurrency).map(([currency, amount]) =>
-      formatMoney(amount, currency),
-    )
-    // 极端情况下某人没有任何币种记录时，避免冒号后面空白。
-    lines.push(`${payer.name} 支付：${parts.join(' + ') || '0'}`)
-  }
-  const totalParts = Object.entries(result.totalByCurrency).map(([currency, amount]) =>
-    formatMoney(amount, currency),
+  const lines: string[] = [`【行程结算 - ${tripName}】`]
+
+  lines.push(
+    `总支出：${joinCurrencyAmounts(result.totalByCurrency, formatMoney)}（共${result.expenseCount}笔）`,
   )
-  lines.push(`合计：${totalParts.join(' + ') || '0'}`)
-  lines.push('')
+
+  if (result.participantCount >= 2 && Object.keys(result.shareByCurrency).length > 0) {
+    lines.push(
+      `人均应承担：${joinCurrencyAmounts(result.shareByCurrency, formatMoney)}（${result.participantCount}人平摊）`,
+    )
+  }
+
+  lines.push('---------------')
+  lines.push('各人已垫付：')
+  for (const payer of result.payers) {
+    const { notes } = payerPrimaryAndNotes(payer.byCurrency)
+    const hasCny = payer.byCurrency.CNY != null || payer.byCurrency['¥'] != null
+    const main = hasCny
+      ? formatMoney(payer.byCurrency.CNY ?? payer.byCurrency['¥'] ?? 0, 'CNY')
+      : joinCurrencyAmounts(payer.byCurrency, formatMoney)
+    lines.push(`${payer.name}：${main}`)
+    for (const note of notes) lines.push(`  ${note}`)
+  }
+
+  if (result.balances.length > 0) {
+    lines.push('---------------')
+    lines.push('净收支：')
+    for (const bal of result.balances) {
+      const net = formatNetBalance(bal.netByCurrency)
+      lines.push(`${bal.name}：${net.text}`)
+    }
+  }
+
+  lines.push('---------------')
   if (result.transfers.length === 0) {
-    lines.push('当前无需互相转账')
+    lines.push(
+      result.participantCount === 2
+        ? '💡 最终结算方案：哈哈，你们俩扯平啦！'
+        : '💡 最终结算方案：当前无需互相转账',
+    )
   } else {
-    lines.push('建议转账：')
+    lines.push('💡 最终结算方案（最简转账路径）：')
     for (const t of result.transfers) {
-      const from = t.fromName === '我' ? '我' : t.fromName
-      const to = t.toName === '我' ? '我' : t.toName
-      // 主语是「我」时换成第一人称，复制到聊天里可以直接发，不用再改称呼。
-      if (from === '我') {
-        lines.push(`我需要给 ${to} ${formatMoney(t.amount, t.currency)}`)
-      } else if (to === '我') {
-        lines.push(`${from} 需要给我 ${formatMoney(t.amount, t.currency)}`)
-      } else {
-        lines.push(`${from} 需要给 ${to} ${formatMoney(t.amount, t.currency)}`)
-      }
+      lines.push(transferConclusion(t))
     }
   }
   return lines.join('\n')

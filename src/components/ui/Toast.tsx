@@ -2,7 +2,7 @@
  * @file 全局轻提示
  * @description
  * `showToast` 为命令式 API，任意模块可调用；`ToastHost` 挂在 App 根部订阅。
- * 用 Set 多监听是为了热更新/多 Host 时不丢通知；实际生产通常只有一个 Host。
+ * 每次触发生成唯一 id 并作为 React key，强制重新挂载以完整重播入场动画。
  */
 import { useEffect, useRef, useState } from 'react'
 
@@ -62,88 +62,99 @@ function ToastIcon({ error }: { error: boolean }) {
   )
 }
 
+type ToastBubbleProps = {
+  message: string
+  onGone: () => void
+}
+
 /**
- * @description
- * Toast 宿主：双 rAF 先挂 DOM 再设 shown，保证入场动画；
- * 展示 1800ms 后淡出，再等 300ms（与 duration-300 对齐）卸 DOM，避免闪断。
- * ref 同步文案是为了短时间内重复同一句时只重置计时、不重播整段入场。
+ * @description 单次 Toast 气泡：挂载后入场 → 停留 → 淡出 → 通知 Host 卸 DOM
  */
-export function ToastHost() {
-  const [toastMsg, setToastMsg] = useState<string | null>(null)
-  const [toastShown, setToastShown] = useState(false)
-  const toastMsgRef = useRef<string | null>(null)
-  const toastShownRef = useRef(false)
-  const hideTimer = useRef<number | null>(null)
-  const clearTimer = useRef<number | null>(null)
+function ToastBubble({ message, onGone }: ToastBubbleProps) {
+  const [shown, setShown] = useState(false)
+  const onGoneRef = useRef(onGone)
+  onGoneRef.current = onGone
+  const error = isErrorToast(message)
 
+  // key 强制重挂载时只跑一轮：入场 → 停留 2s → 淡出 → 卸 DOM
   useEffect(() => {
-    function show(text: string) {
-      if (hideTimer.current != null) window.clearTimeout(hideTimer.current)
-      if (clearTimer.current != null) window.clearTimeout(clearTimer.current)
+    let hideTimer: number | null = null
+    let clearTimer: number | null = null
+    let raf2 = 0
 
-      if (toastMsgRef.current === text && toastShownRef.current) {
-        // 同一文案仍在展示：只续命，不重置 opacity
-        setToastShown(true)
-      } else if (toastMsgRef.current === text) {
-        toastShownRef.current = true
-        setToastShown(true)
-      } else {
-        toastMsgRef.current = text
-        toastShownRef.current = false
-        setToastMsg(text)
-        setToastShown(false)
-        // 双 rAF：等浏览器先提交「隐藏」帧再切到显示，transition 才生效
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            toastShownRef.current = true
-            setToastShown(true)
-          })
-        })
-      }
+    // 双 rAF：先提交「隐藏」帧再切显示，transition 才完整播放
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        setShown(true)
+        hideTimer = window.setTimeout(() => {
+          setShown(false)
+          // 300ms = CSS transition-all duration-300
+          clearTimer = window.setTimeout(() => {
+            onGoneRef.current()
+          }, 300)
+        }, 2000)
+      })
+    })
 
-      // 1800ms：可读完短句；过长会挡操作
-      hideTimer.current = window.setTimeout(() => {
-        toastShownRef.current = false
-        setToastShown(false)
-        // 300ms = CSS transition-all duration-300，淡出后再卸节点
-        clearTimer.current = window.setTimeout(() => {
-          toastMsgRef.current = null
-          setToastMsg(null)
-        }, 300)
-      }, 1800)
-    }
-
-    listeners.add(show)
     return () => {
-      listeners.delete(show)
-      if (hideTimer.current != null) window.clearTimeout(hideTimer.current)
-      if (clearTimer.current != null) window.clearTimeout(clearTimer.current)
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      if (hideTimer != null) window.clearTimeout(hideTimer)
+      if (clearTimer != null) window.clearTimeout(clearTimer)
     }
   }, [])
-
-  if (!toastMsg) return null
-
-  const error = isErrorToast(toastMsg)
 
   return (
     <div
       className="pointer-events-none fixed inset-x-0 z-[100] flex justify-center px-6"
       style={{
-        // safe-area + 自定义 --sat，兼容刘海与 Capacitor 注入
         top: 'calc(1rem + max(env(safe-area-inset-top, 0px), var(--sat, 0px)))',
       }}
     >
       <div
         role="status"
         className={`flex max-w-[min(100%,20rem)] items-center justify-center gap-2 rounded-full border border-[#d4d4cf]/30 bg-white px-4 py-2.5 text-[#4a5568] shadow-[0_8px_24px_rgba(55,53,47,0.08)] transition-all duration-300 ease-out ${
-          toastShown ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0'
+          shown ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0'
         }`}
       >
         <span className={error ? 'text-[#c4a0a0]' : 'text-[#7a8a9e]'}>
           <ToastIcon error={error} />
         </span>
-        <p className="text-center text-sm font-light leading-snug">{toastMsg}</p>
+        <p className="text-center text-sm font-light leading-snug">{message}</p>
       </div>
     </div>
+  )
+}
+
+/**
+ * @description
+ * Toast 宿主：每次 showToast 分配唯一 id，用 key 强制重新挂载气泡以重播入场动画。
+ */
+export function ToastHost() {
+  const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
+  const seqRef = useRef(0)
+
+  useEffect(() => {
+    function show(text: string) {
+      seqRef.current += 1
+      setToast({ id: seqRef.current, message: text })
+    }
+
+    listeners.add(show)
+    return () => {
+      listeners.delete(show)
+    }
+  }, [])
+
+  if (!toast) return null
+
+  return (
+    <ToastBubble
+      key={toast.id}
+      message={toast.message}
+      onGone={() => {
+        setToast((current) => (current?.id === toast.id ? null : current))
+      }}
+    />
   )
 }

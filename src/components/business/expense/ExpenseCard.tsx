@@ -17,12 +17,32 @@ import {
   OPEN_THRESHOLD,
 } from './expenseListConstants'
 import { suppressGhostClick } from '@/utils/suppressGhostClick'
+import { currencyLabel } from '@/utils/currencyDisplay'
+import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
 
 /**
  * @description
  * 单条账单卡片：左滑删除 + 轻触编辑 + 长按进多选。
  * 多选时保留水彩底与排版，仅叠小圆勾选与轻蒙层。
  */
+function TinyLockIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-3 w-3 text-gray-300"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
+  )
+}
+
 const ExpenseCard = memo(function ExpenseCard({
   expense,
   open,
@@ -34,6 +54,7 @@ const ExpenseCard = memo(function ExpenseCard({
   selectMode,
   checked,
   selfId,
+  showLock = false,
 }: {
   expense: Expense
   open: boolean
@@ -45,6 +66,8 @@ const ExpenseCard = memo(function ExpenseCard({
   selectMode: boolean
   checked: boolean
   selfId: string
+  /** 创建者开启「保护我的账单」且非本人时显示极淡锁标。 */
+  showLock?: boolean
 }) {
   const [offset, setOffset] = useState(open ? -DELETE_WIDTH : 0)
   const [dragging, setDragging] = useState(false)
@@ -69,6 +92,8 @@ const ExpenseCard = memo(function ExpenseCard({
     updatedMs - createdMs > 1500
   const amountColor = getAmountColor(expense.amount)
   const categoryDot = amountColor ?? categoryDotColor(expense.category)
+  const currencyMode = useCurrencyDisplayMode()
+  const currencyText = currencyLabel(expense.currency, currencyMode)
 
   function clearHoldTimer() {
     if (holdTimerRef.current != null) {
@@ -240,7 +265,7 @@ const ExpenseCard = memo(function ExpenseCard({
         <div className="flex shrink-0 flex-col items-end justify-center gap-1">
           <p className="flex items-baseline gap-0.5 leading-none">
             <span className="text-[10px] font-medium tracking-wide text-[#9b9a97]">
-              {expense.currency}
+              {currencyText}
             </span>
             <span className="text-[2rem] font-semibold tabular-nums tracking-tight text-[#111827]">
               {expense.amount}
@@ -248,8 +273,11 @@ const ExpenseCard = memo(function ExpenseCard({
           </p>
           {expense.isPending ? (
             <span className="text-[11px] font-light text-[#c4a484]">待同步</span>
-          ) : expense.paymentMethod ? (
-            <p className="text-[11px] font-light text-[#b0b8c4]">{expense.paymentMethod}</p>
+          ) : expense.paymentMethod || showLock ? (
+            <p className="flex items-center gap-1 text-[11px] font-light text-[#b0b8c4]">
+              {expense.paymentMethod ? <span>{expense.paymentMethod}</span> : null}
+              {showLock ? <TinyLockIcon /> : null}
+            </p>
           ) : null}
         </div>
       </div>
@@ -316,7 +344,8 @@ const ExpenseCard = memo(function ExpenseCard({
   prev.open === next.open &&
   prev.selfId === next.selfId &&
   prev.selectMode === next.selectMode &&
-  prev.checked === next.checked,
+  prev.checked === next.checked &&
+  prev.showLock === next.showLock,
 )
 
 export default ExpenseCard

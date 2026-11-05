@@ -150,10 +150,18 @@ export function MainShell({
   // 足迹封面列表：顶栏固定 + 列表区下拉刷新，外层禁用整页滚动，避免与 PTR 抢手势
   const isFootprintOverview =
     activeTab === 'list' && !selectedTrip && !editingExpense && !listComposer
+  // 行程详情同样：顶栏固定 + 内容区 PTR，外层禁用整页滚动
+  const isTripDetailView =
+    activeTab === 'list' && Boolean(selectedTrip) && !editingExpense && !listComposer
   // 行程详情 / 足迹内编辑·记一笔：二级页，不渲染底栏，避免误触跳 Tab
   const isSecondaryPage =
     showTripDetail || Boolean(editingExpense) || listComposer
   const showBottomNav = !isSecondaryPage && !isKeyboardOpen
+  const lockShellScroll =
+    activeTab === 'entry' ||
+    activeTab === 'ledger' ||
+    isFootprintOverview ||
+    isTripDetailView
 
   useEffect(() => {
     if (!isFootprintOverview) setTripSelectMode(false)
@@ -168,7 +176,7 @@ export function MainShell({
       */}
       <div
         className={`min-h-0 flex-1 overflow-x-hidden ${
-          activeTab === 'entry' || activeTab === 'ledger' || isFootprintOverview
+          lockShellScroll
             ? 'flex flex-col overflow-hidden'
             : 'overflow-y-auto overscroll-y-contain'
         } ${
@@ -190,9 +198,7 @@ export function MainShell({
         <div
           key={activeTab}
           className={`page-enter min-h-0 ${
-            activeTab === 'entry' || activeTab === 'ledger' || isFootprintOverview
-              ? 'flex h-full min-h-0 flex-1 flex-col'
-              : ''
+            lockShellScroll ? 'flex h-full min-h-0 flex-1 flex-col' : ''
           }`}
         >
           {activeTab === 'settings' ? <Settings onLogout={onLogout} /> : null}
@@ -200,7 +206,8 @@ export function MainShell({
           {activeTab === 'settings' || activeTab === 'ledger' ? null : loadError ? (
             // 1.75rem：无安全区时的顶距兜底；5rem：把错误文案从状态栏下移到接近视觉中心
             <div
-              className="space-y-4 pt-20 text-center"
+              key="shell-error"
+              className="soft-enter space-y-4 pt-20 text-center"
               style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 5rem)' }}
             >
               <p className="text-sm font-light text-[#787774]">加载失败：{loadError}</p>
@@ -215,7 +222,8 @@ export function MainShell({
           ) : !spaceReady || (loading && !currentSpaceId) ? (
             // 与失败态相同的 1.75rem + 5rem，让「同步中」和「加载失败」停在同一高度。
             <div
-              className="space-y-4 text-center"
+              key="shell-loading"
+              className="soft-enter space-y-4 text-center"
               style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 5rem)' }}
             >
               <p className="text-sm font-light text-[#787774]">同步中…</p>
@@ -261,11 +269,9 @@ export function MainShell({
                 <div
                   key={editingId ?? (listComposer ? 'compose' : selectedTrip ?? 'overview')}
                   className={
-                    selectedTrip && !editingExpense && !listComposer
-                      ? 'trip-view flex min-h-full flex-col'
-                      : isFootprintOverview
-                        ? 'trip-view flex min-h-0 flex-1 flex-col'
-                        : 'trip-view space-y-6'
+                    isTripDetailView || isFootprintOverview
+                      ? 'trip-view flex min-h-0 flex-1 flex-col'
+                      : 'trip-view space-y-6'
                   }
                 >
                   {editingExpense || listComposer ? (
@@ -309,6 +315,7 @@ export function MainShell({
                       onEdit={onEdit}
                       onDelete={onDeleteExpense}
                       onDeleteMany={onDeleteExpenses}
+                      onRefresh={onRefreshTrips}
                     />
                   ) : (
                     <>

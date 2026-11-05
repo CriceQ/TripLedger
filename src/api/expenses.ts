@@ -17,7 +17,13 @@ import { parseExpenseMetadata } from '@/lib/expenseMetadata'
 /** 新建/编辑表单提交体：不含服务端生成的 id / 创建人 / 时间戳字段 */
 export type ExpenseDraft = Omit<
   Expense,
-  'id' | 'createdById' | 'createdByName' | 'created' | 'updated' | 'isPending'
+  | 'id'
+  | 'createdById'
+  | 'createdByName'
+  | 'createdByProtectMyExpenses'
+  | 'created'
+  | 'updated'
+  | 'isPending'
 >
 
 /**
@@ -25,9 +31,13 @@ export type ExpenseDraft = Omit<
  * 从记录或 expand 解析记账人。PB 可能返回 relation id 字符串或 expand 对象，
  * 多路径取值是为了兼容不同 SDK/fields 裁剪结果。
  * @param record expenses 原始记录
- * @returns 用户 id 与展示名（名优先，否则邮箱前缀）
+ * @returns 用户 id、展示名、以及是否开启「保护我的账单」
  */
-function createdByMeta(record: RecordModel): { id: string; name: string } {
+function createdByMeta(record: RecordModel): {
+  id: string
+  name: string
+  protectMyExpenses: boolean
+} {
   const expanded = record.expand?.createdBy as RecordModel | undefined
   const raw = record.createdBy
   const id =
@@ -40,7 +50,11 @@ function createdByMeta(record: RecordModel): { id: string; name: string } {
       .split('@')[0]
       ?.trim() ||
     ''
-  return { id: id.trim(), name }
+  return {
+    id: id.trim(),
+    name,
+    protectMyExpenses: Boolean(expanded?.protectMyExpenses),
+  }
 }
 
 /**
@@ -73,6 +87,7 @@ export function toExpense(record: RecordModel): Expense {
     })(),
     createdById: createdBy.id,
     createdByName: createdBy.name,
+    createdByProtectMyExpenses: createdBy.protectMyExpenses,
     created: String(record.created ?? '').trim(),
     updated: String(record.updated ?? record.created ?? '').trim(),
   }
@@ -130,7 +145,8 @@ export async function fetchExpenses(spaceId: string): Promise<Expense[]> {
     // 每批 100 条：兼顾请求次数与单包体积
     batch: 100,
     expand: 'createdBy',
-    fields: '*,expand.createdBy.id,expand.createdBy.name,expand.createdBy.email',
+    fields:
+      '*,expand.createdBy.id,expand.createdBy.name,expand.createdBy.email,expand.createdBy.protectMyExpenses',
     requestKey: `expenses:${id}`,
   })
   return records.map(toExpense)
@@ -152,11 +168,19 @@ export async function createExpense(draft: ExpenseDraft, spaceId: string): Promi
   // 审计：创建成功后写 create 日志（失败不阻断主流程）
   void appendExpenseLog({ expenseId: expense.id, action: 'create', details: {} })
   // 部分环境 expand 权限导致 name 为空，列表会显示空白记账人——仅对自己做本地兜底
-  if (!expense.createdByName && userId && expense.createdById === userId) {
+  let next = expense
+  if (!next.createdByName && userId && next.createdById === userId) {
     const selfName = String(pb.authStore.record?.name ?? '').trim()
-    if (selfName) return { ...expense, createdByName: selfName }
+    if (selfName) next = { ...next, createdByName: selfName }
   }
-  return expense
+  // create 时 expand 偶发缺字段：自己的保护开关用 authStore 兜底
+  if (userId && next.createdById === userId) {
+    const selfProtect = Boolean(pb.authStore.record?.protectMyExpenses)
+    if (next.createdByProtectMyExpenses !== selfProtect) {
+      next = { ...next, createdByProtectMyExpenses: selfProtect }
+    }
+  }
+  return next
 }
 
 /**

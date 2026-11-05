@@ -1,10 +1,12 @@
 /**
  * @file 足迹页支出汇总卡
  * @description
- * 厚卡纸仪表盘：list / pie / bar 循环切换。
+ * 厚卡纸仪表盘：list / pie / line 循环切换。
+ * 初始 viewMode 读设置页默认统计图；页内临时切换不写回默认值。
  * 饼图上环下例；折线图按分类金额起伏（非按日）；禁用图表指针交互。
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { loadDefaultChartType, type SummaryChartType } from '@/storage'
 import {
   Area,
   AreaChart,
@@ -19,6 +21,18 @@ import {
 import type { Category, Expense } from '@/types'
 import { CATEGORIES, CURRENCIES } from '@/types'
 import { categoryAccent, getCategoryColor } from '@/theme'
+import SharePreviewModal from '@/components/business/SharePreviewModal'
+import { showToast } from '@/components/ui/Toast'
+import {
+  captureSummaryCardElement,
+  lightHaptic,
+  shareSummaryImageDataUrl,
+} from '@/lib/shareSummaryCard'
+import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
+import {
+  currencyLabel,
+  formatAmountWithCurrency,
+} from '@/utils/currencyDisplay'
 
 const LINE_STROKE = '#64b5f6'
 const AREA_GRADIENT_ID = 'summaryCategoryArea'
@@ -80,7 +94,7 @@ function CustomAmountLabel(props: {
   )
 }
 
-type ViewMode = 'list' | 'pie' | 'bar'
+type ViewMode = SummaryChartType
 
 type CurrencySummary = {
   currency: string
@@ -89,7 +103,7 @@ type CurrencySummary = {
   byCategory: { category: Category; total: number }[]
 }
 
-const VIEW_ORDER: ViewMode[] = ['list', 'pie', 'bar']
+const VIEW_ORDER: ViewMode[] = ['list', 'pie', 'line']
 
 const DASHBOARD_CARD =
   'rounded-2xl border border-[#e5e7eb] bg-[#fdfdfc] shadow-[0_2px_10px_rgba(0,0,0,0.04)]'
@@ -154,7 +168,7 @@ function ViewModeIcon({ mode }: { mode: ViewMode }) {
       </svg>
     )
   }
-  if (mode === 'bar') {
+  if (mode === 'line') {
     return (
       <svg className={common} viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path
@@ -186,13 +200,26 @@ type SummaryProps = {
   onSelectCategory: (category: string) => void
 }
 
+const LONG_PRESS_MS = 600
+const MOVE_CANCEL_PX = 12
+
 export default function Summary({
   tripName: _tripName,
   expenses,
   selectedCategory,
   onSelectCategory,
 }: SummaryProps) {
-  const [viewMode, setViewMode] = useState<ViewMode>('list')
+  // 仅作初始值；页内 cycle 不写 localStorage，退出再进仍用设置默认
+  const [viewMode, setViewMode] = useState<ViewMode>(() => loadDefaultChartType())
+  const currencyMode = useCurrencyDisplayMode()
+  const [pressing, setPressing] = useState(false)
+  const [previewImage, setPreviewImage] = useState<string | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [sharingOut, setSharingOut] = useState(false)
+  const summaryRef = useRef<HTMLElement>(null)
+  const longPressTimer = useRef<number | null>(null)
+  const pressOrigin = useRef<{ x: number; y: number } | null>(null)
+  const capturingRef = useRef(false)
 
   const visible = selectedCategory
     ? expenses.filter((expense) => expense.category === selectedCategory)
@@ -202,7 +229,7 @@ export default function Summary({
   const primary = summaries[0]
   const totalCount = visible.length
   const amount = primary?.total ?? 0
-  const currency = primary?.currency ?? 'CNY'
+  const currency = currencyLabel(primary?.currency ?? 'CNY', currencyMode)
   const categories = primary?.byCategory ?? []
   const isAll = !selectedCategory
 
@@ -210,6 +237,12 @@ export default function Summary({
   useEffect(() => {
     if (selectedCategory) setViewMode('list')
   }, [selectedCategory])
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimer.current != null) window.clearTimeout(longPressTimer.current)
+    }
+  }, [])
 
   /** 饼图 / 折线图共用：按分类聚合的主币种数据 */
   const categoryChartData = useMemo(
@@ -233,10 +266,109 @@ export default function Summary({
     setViewMode(VIEW_ORDER[(index + 1) % VIEW_ORDER.length])
   }
 
+  function clearLongPress() {
+    if (longPressTimer.current != null) {
+      window.clearTimeout(longPressTimer.current)
+      longPressTimer.current = null
+    }
+    pressOrigin.current = null
+    setPressing(false)
+  }
+
+  function closePreview() {
+    setPreviewOpen(false)
+    setPreviewImage(null)
+    setSharingOut(false)
+  }
+
+  async function triggerCapturePreview() {
+    clearLongPress()
+    const node = summaryRef.current
+    if (!node || capturingRef.current || previewOpen) return
+    capturingRef.current = true
+    showToast('正在生成海报...')
+    try {
+      const dataUrl = await captureSummaryCardElement(node)
+      setPreviewImage(dataUrl)
+      setPreviewOpen(true)
+      lightHaptic()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '生成失败'
+      showToast(message.startsWith('生成') ? message : `生成失败：${message}`)
+    } finally {
+      capturingRef.current = false
+    }
+  }
+
+  async function confirmShare() {
+    if (!previewImage || sharingOut) return
+    setSharingOut(true)
+    try {
+      await shareSummaryImageDataUrl(previewImage)
+      closePreview()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '分享失败'
+      if (!/abort|cancel|取消/i.test(message)) {
+        showToast(message.startsWith('分享') ? message : `分享失败：${message}`)
+      }
+      closePreview()
+    }
+  }
+
+  function beginLongPress(clientX: number, clientY: number, target: EventTarget | null) {
+    if ((target as HTMLElement | null)?.closest?.('button')) return
+    clearLongPress()
+    pressOrigin.current = { x: clientX, y: clientY }
+    setPressing(true)
+    longPressTimer.current = window.setTimeout(() => {
+      longPressTimer.current = null
+      void triggerCapturePreview()
+    }, LONG_PRESS_MS)
+  }
+
+  function moveLongPress(clientX: number, clientY: number) {
+    const origin = pressOrigin.current
+    if (!origin) return
+    if (
+      Math.hypot(clientX - origin.x, clientY - origin.y) > MOVE_CANCEL_PX
+    ) {
+      clearLongPress()
+    }
+  }
+
   const showHero = viewMode === 'list'
 
   return (
-    <section className={`${DASHBOARD_CARD} px-5 py-4 transition-[min-height] duration-300`}>
+    <>
+    <section
+      ref={summaryRef}
+      className={`touch-callout-none ${DASHBOARD_CARD} px-5 py-4 transition-[min-height,transform] duration-200 ${
+        pressing ? 'scale-[0.98]' : 'scale-100'
+      }`}
+      onContextMenu={(event) => event.preventDefault()}
+      onTouchStart={(event) => {
+        const touch = event.touches[0]
+        if (!touch) return
+        beginLongPress(touch.clientX, touch.clientY, event.target)
+      }}
+      onTouchMove={(event) => {
+        const touch = event.touches[0]
+        if (!touch) return
+        moveLongPress(touch.clientX, touch.clientY)
+      }}
+      onTouchEnd={clearLongPress}
+      onTouchCancel={clearLongPress}
+      onMouseDown={(event) => {
+        if (event.button !== 0) return
+        beginLongPress(event.clientX, event.clientY, event.target)
+      }}
+      onMouseMove={(event) => {
+        if (event.buttons !== 1) return
+        moveLongPress(event.clientX, event.clientY)
+      }}
+      onMouseUp={clearLongPress}
+      onMouseLeave={clearLongPress}
+    >
       <div className="flex items-center justify-between gap-3">
         <p className="text-[10px] font-light tracking-wide text-[#c4c0ba]">
           {selectedCategory ? selectedCategory : '总支出'}
@@ -258,178 +390,197 @@ export default function Summary({
         </div>
       </div>
 
-      {viewMode === 'pie' ? (
-        <div className="mt-2 flex items-baseline gap-1.5">
-          <p className="text-[22px] font-medium leading-none tabular-nums tracking-tight text-[#1e293b]">
-            {amount.toFixed(0)}
-          </p>
-          <p className="text-[11px] font-light leading-none text-[#c4c0ba]">{currency}</p>
-        </div>
-      ) : null}
-
-      {showHero ? (
-        <>
+      {/* key 强制重挂载 + soft-enter：文字/环/折线切换统一轻浮上场 */}
+      <div key={viewMode} className="soft-enter">
+        {viewMode === 'pie' ? (
           <div className="mt-2 flex items-baseline gap-1.5">
-            <p className="text-4xl font-medium tracking-tight tabular-nums text-[#1e293b]">
-              {amount.toFixed(2)}
+            <p className="text-[22px] font-medium leading-none tabular-nums tracking-tight text-[#1e293b]">
+              {amount.toFixed(0)}
             </p>
-            <p className="text-[11px] font-light text-[#9ca3af]">{currency}</p>
+            <p className="text-[11px] font-light leading-none text-[#c4c0ba]">{currency}</p>
           </div>
+        ) : null}
 
-          {summaries.length > 1 ? (
-            <div className="mt-1.5 space-y-0.5">
-              {summaries.slice(1).map((summary) => (
-                <p
-                  key={summary.currency}
-                  className="text-[10px] font-light tabular-nums text-[#b0b8c4]"
-                >
-                  {summary.currency} {summary.total.toFixed(2)} · {summary.count} 笔
-                </p>
-              ))}
+        {showHero ? (
+          <>
+            <div className="mt-2 flex items-baseline gap-1.5">
+              <p className="text-4xl font-medium tracking-tight tabular-nums text-[#1e293b]">
+                {amount.toFixed(2)}
+              </p>
+              <p className="text-[11px] font-light text-[#9ca3af]">{currency}</p>
             </div>
-          ) : null}
 
-          {isAll && categories.length > 0 ? (
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-              {categories.map((row) => (
-                <span
-                  key={row.category}
-                  className="inline-flex max-w-[calc(50%-0.5rem)] min-w-0 items-center gap-1.5"
-                >
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: getCategoryColor(row.category) }}
-                  />
-                  <span className="truncate text-[11px] font-light text-[#9b9a97]">
-                    {row.category}
-                  </span>
-                  <span className="shrink-0 text-[11px] font-medium tabular-nums text-[#64748b]">
-                    {row.total.toFixed(2)}
-                  </span>
-                </span>
-              ))}
-            </div>
-          ) : null}
-
-          {!isAll ? (
-            <p className="mt-2 text-[11px] font-light text-[#c4c0ba]">
-              该分类共计 {totalCount} 笔账单
-            </p>
-          ) : null}
-        </>
-      ) : null}
-
-      {viewMode === 'pie' ? (
-        <div className="mt-3 flex w-full flex-col items-center justify-center">
-          {categoryChartData.length === 0 ? (
-            <p className="flex h-[140px] items-center justify-center text-sm font-light text-[#c4c0ba]">
-              暂无分类数据
-            </p>
-          ) : (
-            <div className="flex w-full flex-col items-center gap-5">
-              {/* 苹果风圆环：间隙 + 圆角端头 */}
-              <div className="pointer-events-none relative h-[160px] w-full max-w-[180px] select-none [-webkit-tap-highlight-color:transparent] [&_svg]:outline-none">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-                    <Pie
-                      data={categoryChartData}
-                      dataKey="value"
-                      nameKey="name"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={50}
-                      outerRadius={70}
-                      paddingAngle={6}
-                      cornerRadius={8}
-                      stroke="none"
-                      activeShape={false}
-                      isAnimationActive={false}
-                    >
-                      {categoryChartData.map((entry) => (
-                        <Cell
-                          key={entry.category}
-                          fill={entry.fill}
-                          stroke="none"
-                          style={{ outline: 'none' }}
-                        />
-                      ))}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
+            {summaries.length > 1 ? (
+              <div className="mt-1.5 space-y-0.5">
+                {summaries.slice(1).map((summary) => (
+                  <p
+                    key={summary.currency}
+                    className="text-[10px] font-light tabular-nums text-[#b0b8c4]"
+                  >
+                    {formatAmountWithCurrency(
+                      summary.total,
+                      summary.currency,
+                      currencyMode,
+                    )}{' '}
+                    · {summary.count} 笔
+                  </p>
+                ))}
               </div>
+            ) : null}
 
-              <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 px-1">
-                {categoryChartData.map((row) => (
-                  <button
+            {isAll && categories.length > 0 ? (
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+                {categories.map((row) => (
+                  <span
                     key={row.category}
-                    type="button"
-                    className="inline-flex items-center gap-1.5 text-xs text-[#4a5568] transition-opacity active:opacity-70"
-                    onClick={() => {
-                      if (isAll) onSelectCategory(row.category)
-                    }}
+                    className="inline-flex max-w-[calc(50%-0.5rem)] min-w-0 items-center gap-1.5"
                   >
                     <span
                       className="h-1.5 w-1.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: row.fill }}
+                      style={{ backgroundColor: getCategoryColor(row.category) }}
                     />
-                    <span className="font-light">{row.category}</span>
-                    <span className="font-medium tabular-nums">
-                      {row.value.toFixed(2)}
+                    <span className="truncate text-[11px] font-light text-[#9b9a97]">
+                      {row.category}
                     </span>
-                  </button>
+                    <span className="shrink-0 text-[11px] font-medium tabular-nums text-[#64748b]">
+                      {row.total.toFixed(2)}
+                    </span>
+                  </span>
                 ))}
               </div>
-            </div>
-          )}
-        </div>
-      ) : null}
+            ) : null}
 
-      {viewMode === 'bar' ? (
-        <div className="pointer-events-none mt-2 h-[180px] w-full select-none [-webkit-tap-highlight-color:transparent] [&_svg]:outline-none">
-          {categoryChartData.length === 0 ? (
-            <p className="flex h-full items-center justify-center text-sm font-light text-[#c4c0ba]">
-              暂无分类数据
-            </p>
-          ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={categoryChartData}
-                margin={{ top: 20, right: 12, left: 12, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient id={AREA_GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={LINE_STROKE} stopOpacity={0.3} />
-                    <stop offset="100%" stopColor={LINE_STROKE} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <XAxis
-                  dataKey="category"
-                  tick={{ fill: '#9ca3af', fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                  interval={0}
-                  dy={2}
-                />
-                <YAxis hide />
-                <Area
-                  type="monotone"
-                  dataKey="amount"
-                  name="分类支出"
-                  stroke={LINE_STROKE}
-                  strokeWidth={2.5}
-                  fill={`url(#${AREA_GRADIENT_ID})`}
-                  dot={<CustomDot />}
-                  activeDot={false}
-                  isAnimationActive={false}
+            {!isAll ? (
+              <p className="mt-2 text-[11px] font-light text-[#c4c0ba]">
+                该分类共计 {totalCount} 笔账单
+              </p>
+            ) : null}
+          </>
+        ) : null}
+
+        {viewMode === 'pie' ? (
+          <div className="mt-3 flex w-full flex-col items-center justify-center">
+            {categoryChartData.length === 0 ? (
+              <p className="flex h-[140px] items-center justify-center text-sm font-light text-[#c4c0ba]">
+                暂无分类数据
+              </p>
+            ) : (
+              <div className="flex w-full flex-col items-center gap-5">
+                {/* 苹果风圆环：间隙 + 圆角端头 */}
+                <div className="pointer-events-none relative h-[160px] w-full max-w-[180px] select-none [-webkit-tap-highlight-color:transparent] [&_svg]:outline-none">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+                      <Pie
+                        data={categoryChartData}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={50}
+                        outerRadius={70}
+                        paddingAngle={6}
+                        cornerRadius={8}
+                        stroke="none"
+                        activeShape={false}
+                        isAnimationActive={false}
+                      >
+                        {categoryChartData.map((entry) => (
+                          <Cell
+                            key={entry.category}
+                            fill={entry.fill}
+                            stroke="none"
+                            style={{ outline: 'none' }}
+                          />
+                        ))}
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 px-1">
+                  {categoryChartData.map((row) => (
+                    <button
+                      key={row.category}
+                      type="button"
+                      className="inline-flex items-center gap-1.5 text-xs text-[#4a5568] transition-opacity active:opacity-70"
+                      onClick={() => {
+                        if (isAll) onSelectCategory(row.category)
+                      }}
+                    >
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: row.fill }}
+                      />
+                      <span className="font-light">{row.category}</span>
+                      <span className="font-medium tabular-nums">
+                        {row.value.toFixed(2)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        {viewMode === 'line' ? (
+          <div className="pointer-events-none mt-2 h-[180px] w-full select-none [-webkit-tap-highlight-color:transparent] [&_svg]:outline-none">
+            {categoryChartData.length === 0 ? (
+              <p className="flex h-full items-center justify-center text-sm font-light text-[#c4c0ba]">
+                暂无分类数据
+              </p>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={categoryChartData}
+                  margin={{ top: 20, right: 12, left: 12, bottom: 0 }}
                 >
-                  <LabelList dataKey="amount" content={<CustomAmountLabel />} />
-                </Area>
-              </AreaChart>
-            </ResponsiveContainer>
-          )}
-        </div>
-      ) : null}
+                  <defs>
+                    <linearGradient id={AREA_GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={LINE_STROKE} stopOpacity={0.3} />
+                      <stop offset="100%" stopColor={LINE_STROKE} stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <XAxis
+                    dataKey="category"
+                    tick={{ fill: '#9ca3af', fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                    interval={0}
+                    dy={2}
+                  />
+                  <YAxis hide />
+                  <Area
+                    type="monotone"
+                    dataKey="amount"
+                    name="分类支出"
+                    stroke={LINE_STROKE}
+                    strokeWidth={2.5}
+                    fill={`url(#${AREA_GRADIENT_ID})`}
+                    dot={<CustomDot />}
+                    activeDot={false}
+                    isAnimationActive={false}
+                  >
+                    <LabelList dataKey="amount" content={<CustomAmountLabel />} />
+                  </Area>
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        ) : null}
+      </div>
     </section>
+
+    <SharePreviewModal
+      open={previewOpen}
+      previewImage={previewImage}
+      sharing={sharingOut}
+      onClose={closePreview}
+      onShare={() => {
+        void confirmShare()
+      }}
+    />
+    </>
   )
 }
 

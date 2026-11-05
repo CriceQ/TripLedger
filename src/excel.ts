@@ -361,7 +361,16 @@ export async function exportExpensesToCsv(expenses: Expense[]): Promise<void> {
 
 /** 导入结果：可直接补 id 后入库的草稿，以及因缺必填项被跳过的行数。 */
 export type SpreadsheetImportResult = {
-  drafts: Omit<Expense, 'id' | 'createdById' | 'createdByName' | 'created' | 'updated' | 'isPending'>[]
+  drafts: Omit<
+    Expense,
+    | 'id'
+    | 'createdById'
+    | 'createdByName'
+    | 'createdByProtectMyExpenses'
+    | 'created'
+    | 'updated'
+    | 'isPending'
+  >[]
   skipped: number
 }
 
@@ -379,7 +388,13 @@ function rowsFromSheetMatrix(matrix: unknown[][]): SpreadsheetImportResult {
 
   const drafts: Omit<
     Expense,
-    'id' | 'createdById' | 'createdByName' | 'created' | 'updated' | 'isPending'
+    | 'id'
+    | 'createdById'
+    | 'createdByName'
+    | 'createdByProtectMyExpenses'
+    | 'created'
+    | 'updated'
+    | 'isPending'
   >[] = []
   let skipped = 0
 

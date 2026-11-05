@@ -26,13 +26,13 @@ function UpdateSpinner({ className = 'h-4 w-4' }: { className?: string }) {
   )
 }
 
-/** Lucide RefreshCw 线描 */
+/** Lucide RefreshCw 线描，与偏好卡图标统一 */
 function RefreshCwIcon() {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      className="h-5 w-5 shrink-0 text-[#7a8a9e]"
+      className="h-5 w-5"
       fill="none"
       stroke="currentColor"
       strokeWidth={1.5}
@@ -52,7 +52,7 @@ function ChevronIcon() {
     <svg
       aria-hidden="true"
       viewBox="0 0 20 20"
-      className="h-4 w-4 text-[#9ca3af]"
+      className="h-4 w-4 shrink-0 text-[#9ca3af]"
       fill="none"
       stroke="currentColor"
       strokeWidth={1.5}
@@ -80,7 +80,9 @@ export default function SettingsAboutUpdateRow({
         void checkForUpdate()
       }}
     >
-      <RefreshCwIcon />
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center text-[#7a8a9e]">
+        <RefreshCwIcon />
+      </span>
       <span className="min-w-0 flex-1 text-sm font-light text-[#4a5568]">检查更新</span>
       <span className="flex items-center gap-1 text-xs font-light text-[#9ca3af]">
         {updateState === 'checking' ? (

@@ -1,17 +1,64 @@
 /**
  * @file 记账表单的草稿类型、字段样式与纯函数
+ * @description
+ * FormDraft 是「全局草稿池」：交通/住宿/门票专属字段与通用字段并列平铺，
+ * 切换分类只改 category，绝不清空其它字段；提交时再裁成 metadata。
  */
-import type { Expense } from '@/types'
+import type { Category, Expense } from '@/types'
+import { CATEGORIES } from '@/types'
+import type { ExpenseMetadata } from '@/lib/expenseMetadata'
+import { parseExpenseMetadata } from '@/lib/expenseMetadata'
+import {
+  formatAmountWithCurrency,
+  type CurrencyDisplayMode,
+} from '@/utils/currencyDisplay'
 
 /** 提交给上层的草稿：去掉服务端/本地生成的 id、创建者、时间戳与 pending 标记。 */
 export type ExpenseDraft = Omit<
   Expense,
-  'id' | 'createdById' | 'createdByName' | 'created' | 'updated' | 'isPending'
+  | 'id'
+  | 'createdById'
+  | 'createdByName'
+  | 'createdByProtectMyExpenses'
+  | 'created'
+  | 'updated'
+  | 'isPending'
 >
+
 /**
- * 表单内部草稿：金额保持字符串，避免受控 input 在输入过程中被 Number 截断小数点。
+ * 表单全局草稿池。
+ * 金额保持字符串，避免受控 input 在输入过程中被 Number 截断小数点。
+ * 专属字段平铺（不用单一 metadata），分类切换时全部保留。
  */
-export type FormDraft = Omit<ExpenseDraft, 'amount'> & { amount: string }
+export type FormDraft = {
+  date: string
+  time: string
+  location: string
+  tripName: string
+  category: Category | ''
+  item: string
+  amount: string
+  currency: string
+  paymentMethod: string
+  receipt: string
+  note: string
+  /** 交通：出发地 */
+  origin: string
+  /** 交通：目的地 */
+  destination: string
+  /** 交通：航班/车次（对外 metadata 仍用 transportNo） */
+  transportNo: string
+  /** 住宿：酒店/民宿名 */
+  lodgingName: string
+  /** 门票：景点/场馆 */
+  spot: string
+}
+
+/** 挂载时的日期/时间基线：用于判断用户是否改过时间（仅改时间也要落盘） */
+export type DraftTimeBaseline = {
+  date: string
+  time: string
+}
 
 /**
  * 统一下划线控件样式：并排字段（日期/时间、支付/备注）必须同高同内边距，
@@ -49,6 +96,16 @@ export function todayLocal(): string {
 }
 
 /**
+ * @description 本地当前时间 HH:mm，与 TimePicker 格式一致。
+ */
+export function nowLocalTime(): string {
+  const now = new Date()
+  const hours = String(now.getHours()).padStart(2, '0')
+  const minutes = String(now.getMinutes()).padStart(2, '0')
+  return `${hours}:${minutes}`
+}
+
+/**
  * @description
  * 为当前行程挑一个合理默认日期：
  * - 行程无有效日期 → 今天
@@ -78,15 +135,78 @@ export function datesFor(trips: { name: string; dates: string[] }[], name: strin
 }
 
 /**
- * @description
- * 主币种展示：CNY/¥ 用人民币符号紧贴金额，其它币种用「代码 + 空格」，
- * 避免多币种混排时观感不一致。
- * @param currency 币种代码或符号
- * @param amount 该币种合计
- * @returns 主行金额文案
+ * @description 主币种合计文案，跟随「币种显示」偏好。
  */
-export function formatPrimaryAmount(currency: string, amount: number) {
-  // 固定两位小数，和次行 toFixed(2) 对齐，避免主次行位数不齐
-  const value = amount.toFixed(2)
-  return currency === 'CNY' || currency === '¥' ? `¥${value}` : `${currency} ${value}`
+export function formatPrimaryAmount(
+  currency: string,
+  amount: number,
+  mode: CurrencyDisplayMode = 'code',
+) {
+  return formatAmountWithCurrency(amount, currency, mode)
+}
+
+/** 草稿池专属字段形状 */
+export type DraftPoolFields = {
+  origin: string
+  destination: string
+  transportNo: string
+  lodgingName: string
+  spot: string
+}
+
+/** 草稿池专属字段的空值 */
+export const EMPTY_POOL_FIELDS: DraftPoolFields = {
+  origin: '',
+  destination: '',
+  transportNo: '',
+  lodgingName: '',
+  spot: '',
+}
+
+/**
+ * @description 把 PB/旧草稿里的 metadata 摊平进池字段。
+ */
+export function poolFieldsFromMetadata(raw: unknown): DraftPoolFields {
+  const meta = parseExpenseMetadata(raw)
+  return {
+    origin: meta.origin ?? '',
+    destination: meta.destination ?? '',
+    transportNo: meta.transportNo ?? '',
+    lodgingName: meta.lodgingName ?? '',
+    spot: meta.spot ?? '',
+  }
+}
+
+/**
+ * @description 草稿池 → 供校验/拼标题/裁剪用的 metadata 视图（含空串，不裁剪）。
+ */
+export function draftPoolAsMetadata(draft: FormDraft): ExpenseMetadata {
+  return {
+    origin: draft.origin,
+    destination: draft.destination,
+    transportNo: draft.transportNo,
+    lodgingName: draft.lodgingName,
+    spot: draft.spot,
+  }
+}
+
+/**
+ * @description
+ * 恢复时的智能分类：已有合法 category 则沿用；
+ * 否则按池里已有专属数据推断（出发地→交通，酒店→住宿，景点→门票）。
+ */
+export function inferCategoryFromPool(draft: FormDraft): Category | '' {
+  if ((CATEGORIES as readonly string[]).includes(draft.category)) {
+    return draft.category
+  }
+  if (
+    draft.origin.trim() !== '' ||
+    draft.destination.trim() !== '' ||
+    draft.transportNo.trim() !== ''
+  ) {
+    return '交通'
+  }
+  if (draft.lodgingName.trim() !== '') return '住宿'
+  if (draft.spot.trim() !== '') return '门票'
+  return ''
 }
