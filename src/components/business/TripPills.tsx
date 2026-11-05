@@ -10,6 +10,7 @@ import CenterModal from '@/components/ui/CenterModal'
 import { DROPDOWN_PANEL } from '@/components/ui/dropdownStyles'
 import { showToast } from '@/components/ui/Toast'
 import WheelSelect from '@/components/ui/WheelSelect'
+import { registerModalDismiss } from '@/hooks/modalDismissGate'
 
 const lineField =
   'w-full min-w-0 border-b border-[#d4d4cf]/80 bg-transparent px-0 py-1.5 font-light text-[#4a5568] focus:outline-none focus:border-b-gray-400'
@@ -111,6 +112,23 @@ function PlusIcon({ className = 'h-[1.125rem] w-[1.125rem]' }: { className?: str
   )
 }
 
+/** @description 搜索框右侧关闭（X），略小于放大镜以免抢视觉。 */
+function CloseIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+    >
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+  )
+}
+
 /**
  * @description 行程胶囊。搜索只过滤已有行程；新建把「城市+年+月」拼成名字后选中。
  * @param props.trips 当前账本的行程名
@@ -153,6 +171,22 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
     return map
   }, [trips])
 
+  /**
+   * 顶部胶囊强制按城市去重：同城多个行程（如珠海6月/10月）只出一个「珠海」标签。
+   * 顺序跟随 trips 里该城市首次出现的位置。
+   */
+  const uniqueCityPills = useMemo(() => {
+    const seen = new Set<string>()
+    const cities: string[] = []
+    for (const name of trips) {
+      const city = tripCityLabel(name)
+      if (seen.has(city)) continue
+      seen.add(city)
+      cities.push(city)
+    }
+    return cities
+  }, [trips])
+
   const filteredTrips = useMemo(() => {
     const q = queryTrimmed.toLowerCase()
     // 空关键字不做过滤；下拉另由 dropdownOpen 控制，避免一聚焦就铺全表
@@ -169,18 +203,29 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
     selectedRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
   }, [value, searchOpen, dropdownOpen])
 
+  /** 清空关键词并收起搜索，恢复顶部行程胶囊 */
+  function closeSearch() {
+    setQuery('')
+    setSearchOpen(false)
+  }
+
   // 打开即聚焦。点搜索区域外清空并收起，避免半截关键字留在胶囊条上
   useEffect(() => {
     if (!searchOpen) return
     searchInputRef.current?.focus()
     function onPointerDown(event: MouseEvent) {
       if (!searchWrapRef.current?.contains(event.target as Node)) {
-        setQuery('')
-        setSearchOpen(false)
+        closeSearch()
       }
     }
     document.addEventListener('mousedown', onPointerDown)
     return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [searchOpen])
+
+  // 物理返回 / 侧滑：优先收起搜索框，不触发「再按一次退出」
+  useEffect(() => {
+    if (!searchOpen) return
+    return registerModalDismiss(closeSearch)
   }, [searchOpen])
 
   // 点城市输入框外只收起联想，已输入的城市名留给确认
@@ -198,8 +243,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
     if (!next) return
     const changed = next !== (value ?? '').trim()
     onChange(next)
-    setQuery('')
-    setSearchOpen(false)
+    closeSearch()
     setPickCity(null)
     if (!toast || !changed) return
     const cityLabel = tripCityLabel(next)
@@ -208,13 +252,12 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
   }
 
   /**
-   * 点胶囊：同城仅 1 条直接切；≥2 条打开年月选择，避免误切到错误月份。
+   * 点城市胶囊：同城仅 1 条直接切；≥2 条打开年月选择，避免误切到错误月份。
    */
-  function handlePillClick(tripName: string) {
-    const cityLabel = tripCityLabel(tripName)
+  function handleCityPillClick(cityLabel: string) {
     const siblings = tripsForCity(trips, cityLabel)
     if (siblings.length <= 1) {
-      selectTrip(siblings[0] ?? tripName)
+      selectTrip(siblings[0] ?? cityLabel)
       return
     }
     setPickCity(cityLabel)
@@ -269,25 +312,34 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
       <div ref={searchWrapRef} className="relative">
         {searchOpen ? (
           <>
-            <label className="relative block">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[#9ca3af]">
+            <div className="relative block">
+              <span className="pointer-events-none absolute inset-y-0 left-0 flex w-10 items-center justify-center text-[#9ca3af]">
                 <SearchIcon />
               </span>
               <input
                 ref={searchInputRef}
-                className="w-full min-w-0 rounded-full border border-[#d4d4cf]/80 bg-white/70 py-1.5 pr-4 pl-9 text-sm font-light text-[#4a5568] outline-none placeholder:text-[#9ca3af] focus:border-gray-400"
-                type="search"
+                className="h-9 w-full min-w-0 rounded-full border border-[#d4d4cf]/80 bg-white/70 py-0 pl-10 pr-10 text-sm font-light leading-none text-[#4a5568] outline-none placeholder:text-[#9ca3af] focus:border-gray-400"
+                type="text"
+                inputMode="search"
+                enterKeyHint="search"
                 placeholder="搜索行程"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Escape') {
-                    setQuery('')
-                    setSearchOpen(false)
+                    closeSearch()
                   }
                 }}
               />
-            </label>
+              <button
+                type="button"
+                aria-label="取消搜索"
+                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-[#94a3b8] transition-colors active:text-[#64748b]"
+                onClick={closeSearch}
+              >
+                <CloseIcon />
+              </button>
+            </div>
             {dropdownOpen ? (
               <div className={DROPDOWN_PANEL}>
                 {filteredTrips.length === 0 ? (
@@ -329,13 +381,12 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
             {/* 未选浅灰字；选中白底深字 + 轻阴影悬浮，不与主按钮撞色 */}
             <div className="scrollbar-hide min-w-0 flex-1 overflow-x-auto py-0.5 pr-[5.75rem]">
               <div className="flex w-max items-center gap-1">
-                {trips.map((name) => {
-                  const selected = name === value
-                  const cityLabel = tripCityLabel(name)
+                {uniqueCityPills.map((cityLabel) => {
+                  const selected = value != null && tripCityLabel(value) === cityLabel
                   const multi = (cityCounts.get(cityLabel) ?? 0) > 1
                   return (
                     <button
-                      key={name}
+                      key={cityLabel}
                       ref={selected ? selectedRef : undefined}
                       type="button"
                       className={`${pillBase} ${
@@ -343,7 +394,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
                           ? 'bg-white font-semibold text-[#1e293b] shadow-[0_2px_8px_rgba(0,0,0,0.05)]'
                           : 'bg-transparent font-light text-[#94a3b8] shadow-none'
                       }`}
-                      onClick={() => handlePillClick(name)}
+                      onClick={() => handleCityPillClick(cityLabel)}
                     >
                       {cityLabel}
                       {multi ? (
@@ -392,7 +443,7 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
               {pickCity}
             </p>
           ) : null}
-          <ul>
+          <ul className="divide-y divide-gray-100">
             {pickSiblings.map((name) => {
               const selected = name === value
               const label = tripPickLabel(name, pickSiblings)
@@ -400,10 +451,8 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
                 <li key={name}>
                   <button
                     type="button"
-                    className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-sm ${
-                      selected
-                        ? 'bg-[#4a5568]/5 font-medium text-[#1e293b]'
-                        : 'font-light text-[#4a5568] active:bg-[#f8fafc]'
+                    className={`flex w-full items-center justify-between gap-3 px-3 py-3 text-left text-sm text-[#1e293b] active:bg-gray-50 ${
+                      selected ? 'bg-[#4a5568]/5 font-medium' : 'font-light'
                     }`}
                     onClick={() => selectTrip(name)}
                   >

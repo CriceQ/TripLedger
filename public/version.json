@@ -1,9 +1,9 @@
 {
-  "version": "1.2.56",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.2.56/TripLedger-1.2.56-android.apk",
+  "version": "1.2.57",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.2.57/TripLedger-1.2.57-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "✨ 重点更新：\n- 同城多行程：胶囊只显示城市\n- 点击弹出年月选择\n- 避免误切"
+    "🐞 问题修复：\n- 同城行程标签去重；选择行程列表加分割线；搜索展开时返回键优先收起；搜索框图标与关闭按钮修复"
   ],
-  "notes": "同城多行程：胶囊只显示城市，点击弹出年月选择，避免误切"
+  "notes": "同城行程标签去重；选择行程列表加分割线；搜索展开时返回键优先收起；搜索框图标与关闭按钮修复"
 }

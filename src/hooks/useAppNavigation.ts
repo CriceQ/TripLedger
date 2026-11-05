@@ -20,7 +20,7 @@ export type NavState = {
 
 /**
  * Tab、行程详情、足迹编辑态、历史栈与物理返回键拦截。
- * handleAppBack 优先级：扫码 > 弹窗 > 多选 > 编辑 > Tab 回退 > 再按退出。
+ * handleAppBack 优先级：扫码 > 弹窗/行程搜索 > 多选 > 编辑 > Tab 回退 > 再按退出。
  */
 export function useAppNavigation() {
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -83,7 +83,7 @@ export function useAppNavigation() {
   }
 
   /**
-   * 统一处理系统返回。优先级：扫码 > 弹窗 > 多选 > 足迹编辑 > 行程详情 > Tab > 再按退出。
+   * 统一处理系统返回。优先级：扫码 > 弹窗/行程搜索 > 多选 > 足迹编辑 > 行程详情 > Tab > 再按退出。
    */
   function handleAppBack() {
     // 优先级 1 扫码浮层：硬件返回只关扫码。随后 pushGuard，补回被消费的历史，下一次返回仍留在应用内。
@@ -92,7 +92,7 @@ export function useAppNavigation() {
       return
     }
 
-    // 优先级 2 任意可关闭弹窗（CenterModal / ActionSheet）：优先关弹窗，不退出页。
+    // 优先级 2 可关闭层（CenterModal / ActionSheet / 行程搜索框）：优先收起，不退出页、不提示再按退出。
     if (tryDismissTopModal()) {
       pushGuard()
       return
