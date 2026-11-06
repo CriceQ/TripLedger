@@ -1,0 +1,457 @@
+/**
+ * @file 账单变更：CRUD、保护校验、导入导出与编辑态跳转
+ */
+import { useRef, type Dispatch, type SetStateAction } from 'react'
+import { Capacitor } from '@capacitor/core'
+import {
+  createExpense,
+  deleteExpense as removeExpense,
+  updateExpense as saveExpense,
+  type ExpenseDraft,
+} from '@/api/expenses'
+import {
+  appendPendingExpense,
+  buildPendingExpense,
+  loadPendingExpenses,
+  removePendingExpense,
+  savePendingExpenses,
+} from '@/api/pendingExpenses'
+import { pb, withTimeout } from '@/api/pocketbase'
+import { ensureTrip, ensureTrips } from '@/api/trips'
+import { showToast } from '@/components/ui/Toast'
+import { exportExpensesToExcel, parseSpreadsheetFile } from '@/excel'
+import type { Expense } from '@/types'
+import { sortExpenses } from '@/utils/tripOverview'
+import {
+  expenseProtectedToast,
+  expenseProtectVerifyFailToast,
+  resolveExpenseProtectedLive,
+} from '@/lib/expenseProtection'
+import type { UseExpensesControllerArgs } from '@/hooks/expense/types'
+
+type UseExpenseMutationsArgs = Pick<
+  UseExpensesControllerArgs,
+  | 'currentSpaceId'
+  | 'onSessionExpired'
+  | 'editingId'
+  | 'selectedTrip'
+  | 'setEditingId'
+  | 'setListComposer'
+  | 'setSelectedTrip'
+  | 'setActiveTab'
+  | 'formRef'
+  | 'chooseTrip'
+  | 'setSavedTrips'
+> & {
+  expenses: Expense[]
+  setExpenses: Dispatch<SetStateAction<Expense[]>>
+}
+
+/**
+ * @description 账单增删改、导入导出与编辑入口；依赖 sync 提供的 expenses 状态。
+ */
+export function useExpenseMutations({
+  currentSpaceId,
+  onSessionExpired,
+  editingId,
+  selectedTrip,
+  setEditingId,
+  setListComposer,
+  setSelectedTrip,
+  setActiveTab,
+  formRef,
+  chooseTrip,
+  setSavedTrips,
+  expenses,
+  setExpenses,
+}: UseExpenseMutationsArgs) {
+  const editGuardBusyRef = useRef(false)
+
+  /** 把某创建者的最新保护开关写回内存列表，锁标与后续拦截立刻一致 */
+  function patchCreatorProtectFlag(creatorId: string, protect: boolean) {
+    const id = creatorId.trim()
+    if (!id) return
+    setExpenses((current) =>
+      current.map((item) =>
+        item.createdById === id
+          ? { ...item, createdByProtectMyExpenses: protect }
+          : item,
+      ),
+    )
+  }
+
+  /**
+   * @description 改删前实时核对创建者保护开关；拦截时 toast 并返回 false。
+   */
+  async function guardProtectedMutation(expense: Expense | undefined): Promise<boolean> {
+    if (!expense) return false
+    const selfId = String(pb.authStore.record?.id ?? '')
+    try {
+      const result = await resolveExpenseProtectedLive(expense, selfId)
+      if (result.creatorId) {
+        patchCreatorProtectFlag(result.creatorId, result.protectMyExpenses)
+      }
+      if (result.blocked) {
+        showToast(expenseProtectedToast())
+        return false
+      }
+      return true
+    } catch {
+      showToast(expenseProtectVerifyFailToast())
+      return false
+    }
+  }
+
+  /**
+   * 在线保存走不通时，把草稿放进本地 pending 并立刻插进列表，返回 true 表示界面可以当「已收下」。
+   */
+  function stashExpenseLocally(
+    draft: ExpenseDraft,
+    spaceId: string,
+    toastMessage = '当前无网络，已暂存至本地',
+  ): boolean {
+    const selfId = String(pb.authStore.record?.id ?? '')
+    // record 为空或没有昵称时作者显示「我」，避免暂存账单的创建者是空白。
+    const selfName =
+      String(pb.authStore.record?.name ?? '').trim() || '我'
+    const pending = buildPendingExpense(draft, spaceId, {
+      id: selfId,
+      name: selfName,
+    })
+    appendPendingExpense(pending)
+    setExpenses((current) =>
+      sortExpenses([
+        pending,
+        ...current.filter((item) => item.id !== pending.id),
+      ]),
+    )
+    if (draft.tripName.trim()) {
+      setSavedTrips((current) => {
+        const name = draft.tripName.trim()
+        return current.includes(name) ? current : [name, ...current]
+      })
+    }
+    showToast(toastMessage)
+    return true
+  }
+
+  /**
+   * 新增账单。明确离线时直接暂存；在线则先确保行程再创建。失败且不是登录失效时同样暂存。
+   * 返回 false 表示没有收下（未选账本或登录已失效），调用方不要清空表单。
+   */
+  async function addExpense(draft: ExpenseDraft): Promise<boolean> {
+    if (!currentSpaceId) {
+      showToast('请先选择群组')
+      return false
+    }
+    const spaceId = currentSpaceId
+
+    // 没有 navigator 的环境不走离线短路。明确离线则跳过 PocketBase，避免白等超时。
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return stashExpenseLocally(draft, spaceId)
+    }
+
+    try {
+      if (draft.tripName.trim()) {
+        // 8000ms：写账单前的附属请求，短于保存本身，避免行程接口挂死拖住整次提交。
+        await withTimeout(ensureTrip(draft.tripName, spaceId), 8000, '创建行程超时')
+      }
+      // 12000ms：单笔保存的超时上限。超时会掉进下面的 catch，转本地暂存。
+      const created = await withTimeout(
+        createExpense(draft, spaceId),
+        12000,
+        '保存超时',
+      )
+      setExpenses((current) =>
+        sortExpenses([...current.filter((item) => item.id !== created.id), created]),
+      )
+      showToast('添加成功')
+      return true
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error ?? '')
+      if (/登录已失效|重新登录|valid record authorization|unauthorized|401/i.test(message)) {
+        // 登录失效不能塞进本地冒充成功，返回 false 让表单留着，并回到登录门闸。
+        onSessionExpired()
+        return false
+      }
+      // 登录失效已在上面返回。超时/断网/服务端校验失败都会到这里：先落本地防丢单。
+      // 非网络类错误带上真实原因，避免一律显示「无网络」误导排查。
+      const looksNetwork =
+        /timeout|超时|network|failed to fetch|load failed|abort|ECONN|ENOTFOUND|offline/i.test(
+          message,
+        )
+      if (!looksNetwork && message.trim()) {
+        return stashExpenseLocally(
+          draft,
+          spaceId,
+          `云端保存失败：${message.slice(0, 80)}，已暂存本地`,
+        )
+      }
+      return stashExpenseLocally(draft, spaceId)
+    }
+  }
+
+  /**
+   * 更新一条账单。local_ 前缀是离线暂存，只改本地队列；其余走 PocketBase 更新。
+   */
+  async function updateExpenseRecord(id: string, draft: ExpenseDraft) {
+    if (!currentSpaceId) {
+      showToast('请先选择群组')
+      return
+    }
+    const existingOnline = expenses.find((item) => item.id === id)
+    if (existingOnline && !(await guardProtectedMutation(existingOnline))) {
+      return
+    }
+    // local_ 在服务端不存在，打更新接口一定会失败，所以只改本地队列。
+    if (id.startsWith('local_')) {
+      const existing = loadPendingExpenses().find((item) => item.id === id)
+      if (!existing) {
+        // 队列里已经没有这条（被别的同步清掉）时停止，避免写出一条孤儿编辑。
+        showToast('本地暂存已失效')
+        return
+      }
+      const next = {
+        ...existing,
+        ...draft,
+        id: existing.id,
+        spaceId: existing.spaceId,
+        isPending: true as const,
+        createdById: existing.createdById,
+        createdByName: existing.createdByName,
+        createdByProtectMyExpenses: existing.createdByProtectMyExpenses,
+        created: existing.created,
+        updated: new Date().toISOString(),
+      }
+      savePendingExpenses(
+        loadPendingExpenses().map((item) => (item.id === id ? next : item)),
+      )
+      setExpenses((current) =>
+        sortExpenses(current.map((expense) => (expense.id === id ? next : expense))),
+      )
+      setEditingId(null)
+      setListComposer(false)
+      const trip = next.tripName.trim()
+      if (trip) setSelectedTrip(trip)
+      setActiveTab('list')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      showToast('已更新本地暂存')
+      return
+    }
+    try {
+      const updated = await saveExpense(id, draft, currentSpaceId)
+      setExpenses((current) =>
+        sortExpenses(current.map((expense) => (expense.id === id ? updated : expense))),
+      )
+      setEditingId(null)
+      setListComposer(false)
+      const trip = updated.tripName.trim()
+      if (trip) setSelectedTrip(trip)
+      setActiveTab('list')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      showToast('已保存修改')
+    } catch (error) {
+      // 更新失败留在编辑页，只提示。非 Error 抛出时也要有文案，避免 toast 空白。
+      showToast(error instanceof Error ? error.message : '更新失败')
+    }
+  }
+
+  /**
+   * 删除一条账单。离线暂存只删本地队列；在线记录删服务端成功后再从列表移除。
+   */
+  async function deleteExpenseRecord(id: string) {
+    const target = expenses.find((item) => item.id === id)
+    if (target && !(await guardProtectedMutation(target))) {
+      return
+    }
+    // 与更新相同：local_ 没有服务端记录，只删本地，失败也不会留下脏的远程数据。
+    if (id.startsWith('local_')) {
+      removePendingExpense(id)
+      setExpenses((current) => current.filter((expense) => expense.id !== id))
+      if (editingId === id) setEditingId(null)
+      return
+    }
+    try {
+      await removeExpense(id)
+      setExpenses((current) => current.filter((expense) => expense.id !== id))
+      if (editingId === id) setEditingId(null)
+    } catch (error) {
+      // 删除失败时列表保留该条，避免界面已经消失、服务端还在。非 Error 同样给兜底文案。
+      showToast(error instanceof Error ? error.message : '删除失败')
+    }
+  }
+
+  /**
+   * 并发批量删除账单；成功的从列表移除，全部失败则抛错给调用方。
+   */
+  async function deleteExpenseRecords(ids: string[]) {
+    const unique = [...new Set(ids.map((id) => id.trim()).filter(Boolean))]
+    if (unique.length === 0) return
+
+    const allowed: string[] = []
+    let blocked = 0
+    for (const id of unique) {
+      const target = expenses.find((item) => item.id === id)
+      if (target && !(await guardProtectedMutation(target))) {
+        blocked += 1
+        continue
+      }
+      allowed.push(id)
+    }
+    if (allowed.length === 0) {
+      if (blocked > 0) return
+      return
+    }
+
+    const results = await Promise.allSettled(
+      allowed.map(async (id) => {
+        if (id.startsWith('local_')) {
+          removePendingExpense(id)
+          return id
+        }
+        await removeExpense(id)
+        return id
+      }),
+    )
+
+    const deleted = results
+      .filter((item): item is PromiseFulfilledResult<string> => item.status === 'fulfilled')
+      .map((item) => item.value)
+    const failed = results.length - deleted.length
+
+    if (deleted.length > 0) {
+      const deletedSet = new Set(deleted)
+      setExpenses((current) => current.filter((expense) => !deletedSet.has(expense.id)))
+      if (editingId && deletedSet.has(editingId)) setEditingId(null)
+    }
+
+    if (failed > 0 && deleted.length === 0) {
+      throw new Error('删除失败')
+    }
+    if (failed > 0) {
+      showToast(`${deleted.length} 笔已删，${failed} 笔失败`)
+    }
+  }
+
+  /**
+   * 从详情进入编辑。若账单带行程名，先把详情行程对齐到它，返回时还能回到同一条行程。
+   * 进页前实时核对创建者保护开关，避免对方刚开启保护时仍能进入编辑。
+   */
+  async function handleEdit(id: string) {
+    if (editGuardBusyRef.current) return
+    const expense = expenses.find((item) => item.id === id)
+    if (!expense) return
+    editGuardBusyRef.current = true
+    try {
+      if (!(await guardProtectedMutation(expense))) return
+      if (expense.tripName.trim()) {
+        setSelectedTrip(expense.tripName.trim())
+      }
+      setListComposer(false)
+      setEditingId(id)
+      setActiveTab('list')
+      requestAnimationFrame(() => {
+        formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      })
+    } finally {
+      editGuardBusyRef.current = false
+    }
+  }
+
+  /** 在当前打开的行程里记一笔。没有选中行程时直接返回，避免写出空行程账单。 */
+  function handleAddToTrip() {
+    if (!selectedTrip) return
+    setEditingId(null)
+    chooseTrip(selectedTrip)
+    setListComposer(true)
+    setActiveTab('list')
+    window.scrollTo({ top: 0 })
+  }
+
+  /**
+   * 足迹里的新增。addExpense 返回 false（没选账本或登录失效）时留在表单，不切回列表。
+   */
+  async function handleListAddExpense(draft: ExpenseDraft) {
+    const ok = await addExpense(draft)
+    if (!ok) return
+    setListComposer(false)
+    setActiveTab('list')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  /** 导出给定账单。用户取消系统分享框时静默返回。 */
+  async function handleExportExcel(list: Expense[]) {
+    showToast(
+      Capacitor.isNativePlatform()
+        ? '请在弹出的系统窗口中选择保存位置'
+        : '已开始下载',
+    )
+    try {
+      await exportExpensesToExcel(list)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '导出失败'
+      // 用户关掉分享/保存框时错误信息带 cancel 或 abort，这不是导出失败，不弹错误。
+      if (/cancel|abort|canceled|cancelled/i.test(message)) return
+      showToast(message)
+    }
+  }
+
+  /**
+   * 把表格导入当前账本：先确保行程，再逐笔创建。没有账本时不解析文件。
+   */
+  function handleImportFile(file: File) {
+    if (!currentSpaceId) {
+      showToast('请先选择群组')
+      return
+    }
+    const spaceId = currentSpaceId
+    // 不阻塞点击处理；解析和 PocketBase 写入都在异步里，失败由 catch 提示，避免未处理的 rejection。
+    void (async () => {
+      try {
+        const { drafts, skipped } = await parseSpreadsheetFile(file)
+        if (drafts.length === 0) {
+          showToast(
+            skipped > 0
+              ? `成功导入 0 笔，跳过 ${skipped} 笔无效数据`
+              : '未解析到有效数据',
+          )
+          return
+        }
+
+        const tripNames = [
+          ...new Set(drafts.map((draft) => draft.tripName.trim()).filter(Boolean)),
+        ]
+        const ensured = await ensureTrips(tripNames, spaceId)
+        setSavedTrips((current) => {
+          const merged = new Set([...current, ...ensured, ...tripNames])
+          return [...merged]
+        })
+
+        const created = await Promise.all(
+          drafts.map((draft) => createExpense(draft, spaceId)),
+        )
+        const createdIds = new Set(created.map((item) => item.id))
+        // 实时订阅可能已经把这些新建记录推进列表。这里按 id 换掉旧的，避免一次导入在界面上出现两份。
+        setExpenses((prev) =>
+          sortExpenses([...prev.filter((item) => !createdIds.has(item.id)), ...created]),
+        )
+        showToast(`成功导入 ${created.length} 笔，跳过 ${skipped} 笔无效数据`)
+      } catch (error) {
+        // 解析或批量创建抛错时只提示，不把异常抛到渲染树。非 Error 抛出用兜底文案。
+        showToast(error instanceof Error ? error.message : '导入失败')
+      }
+    })()
+  }
+
+  return {
+    addExpense,
+    updateExpenseRecord,
+    deleteExpenseRecord,
+    deleteExpenseRecords,
+    handleEdit,
+    handleAddToTrip,
+    handleListAddExpense,
+    handleExportExcel,
+    handleImportFile,
+  }
+}
