@@ -332,7 +332,6 @@ export async function downloadCsvTemplate(): Promise<void> {
  */
 export async function exportExpensesToExcel(expenses: Expense[]): Promise<void> {
   const sorted = sortExpensesForExport(expenses)
-  console.log('准备导出的数据:', sorted)
   if (sorted.length === 0) {
     throw new Error('没有可导出的账单')
   }

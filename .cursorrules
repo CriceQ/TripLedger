@@ -39,3 +39,9 @@ Android `versionCode` 仅在正式发版时 +1，与上述 `versionName` 同步�
 - [ ] 我是否在未收到「发版」指令时运行了 `npm run release`？→ 若是，立即停止，以后禁止。
 - [ ] 本次是否只改了代码并（在需要时）`git commit`？→ 正确。
 - [ ] 用户若只说「修一下 / 改 UI / 提交」，是否把发版当成附带步骤？→ 禁止。
+
+## 五、Android 打包环境（禁止探测系统 JDK）
+
+- 任何涉及 Android 打包的终端命令，请直接依赖 `android/gradle.properties`（`org.gradle.java.home`）和 `android/local.properties`（`sdk.dir`）中配置的绝对路径，不要再尝试探测系统环境变量、不要先试 JAVA_HOME=JDK8 再重试。
+- 本机工具目录参考：`D:\private\project\Tool\`（含 `jdk21`、`jdk17`、`android-sdk`）。换机后只改上述两个 properties 文件中的绝对路径。
+- 详情见 `docs/DEVELOPMENT.md`「本地打包环境说明」。

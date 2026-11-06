@@ -16,16 +16,36 @@
 
 ### Java 提示
 
-- 若 `assembleDebug` 报错要求 `languageVersion=21`，请将 `JAVA_HOME` 指向 JDK 21。
-- 本机可参考：`D:\private\project\Tool\jdk21\...`（路径因电脑而异，以你本机安装为准）。
+- 本仓库 Android 构建需 **JDK 21**（AGP / `languageVersion=21`）。勿用系统默认的 JDK 8。
+- **优先**依赖 `android/gradle.properties` 里的 `org.gradle.java.home`，不必再改系统 `JAVA_HOME`。
 
-PowerShell 临时指定 JDK 示例：
+---
 
-```powershell
-$env:JAVA_HOME = "D:\private\project\Tool\jdk21\jdk-21.0.13+9"
-$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
-java -version
-```
+## 本地打包环境说明
+
+本项目的 Android 打包路径已锁死在配置文件中；Agent / 脚本应直接使用这些绝对路径，**不要探测系统环境变量、不要先试默认 JDK 再重试**。
+
+| 配置文件 | 键 | 本机当前值 | 是否进 Git |
+|----------|----|------------|------------|
+| `android/gradle.properties` | `org.gradle.java.home` | `D:\private\project\Tool\jdk21\jdk-21.0.13+9` | **提交**（无密码；换机改路径） |
+| `android/local.properties` | `sdk.dir` | `D:\private\project\Tool\android-sdk` | **忽略**（勿提交） |
+
+本机工具目录：`D:\private\project\Tool\`（含 `jdk21`、`jdk17`、`android-sdk`、`gradle-9.3.1`）。打包必须用 **JDK 21**；`jdk17` 仅作备用，勿用系统 `E:\Software\Office\Java\jdk1.8.0_202`。
+
+换新电脑拉取代码后：
+
+1. 编辑 `android/gradle.properties`，把 `org.gradle.java.home` 改成新机器上的 JDK 21 绝对路径（Windows 用双反斜杠，如 `D:\\path\\to\\jdk-21`）。
+2. 创建或编辑 `android/local.properties`（已被 `.gitignore`），写入：
+   ```properties
+   sdk.dir=D\:\\private\\project\\Tool\\android-sdk
+   ```
+3. 验证（无需设置 `JAVA_HOME`）：
+   ```powershell
+   cd android
+   .\gradlew.bat -version
+   .\gradlew.bat assembleDebug
+   ```
+   `-version` 里 Daemon JVM 应指向 `gradle.properties` 中的 JDK。
 
 ---
 

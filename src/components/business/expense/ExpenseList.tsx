@@ -3,8 +3,11 @@
  * @description
  * 手势在卡片内完成：纵向交给页面滚动，横向只允许左滑露出删除。
  * 单条删除一律先确认。改删拦截由上层 handleEdit / delete 实时核对创建者保护开关。
+ *
+ * 性能：列表级回调用 useCallback 稳住引用；每行再经 memo 行组件绑定 id，
+ * 避免 map 内联箭头导致 ExpenseCard 的 memo 失效。
  */
-import { useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useState } from 'react'
 import { pb } from '@/api/pocketbase'
 import type { Expense } from '@/types'
 import CenterModal from '@/components/ui/CenterModal'
@@ -22,6 +25,72 @@ type ExpenseListProps = {
   onEnterSelect?: (id: string) => void
   onToggleSelect?: (id: string) => void
 }
+
+type ExpenseListItemProps = {
+  expense: Expense
+  open: boolean
+  selectMode: boolean
+  checked: boolean
+  selfId: string
+  showLock: boolean
+  onOpenChange: (id: string, next: boolean) => void
+  onEdit: (id: string) => void
+  onRequestDelete: (id: string) => void
+  onEnterSelect: (id: string) => void
+  onToggleSelect: (id: string) => void
+}
+
+/**
+ * @description 单行适配层：把「带 id 的稳定列表回调」绑成 ExpenseCard 要的无参回调。
+ */
+const ExpenseListItem = memo(function ExpenseListItem({
+  expense,
+  open,
+  selectMode,
+  checked,
+  selfId,
+  showLock,
+  onOpenChange,
+  onEdit,
+  onRequestDelete,
+  onEnterSelect,
+  onToggleSelect,
+}: ExpenseListItemProps) {
+  const id = expense.id
+  const handleOpenChange = useCallback(
+    (next: boolean) => onOpenChange(id, next),
+    [id, onOpenChange],
+  )
+  const handleEdit = useCallback(() => onEdit(id), [id, onEdit])
+  const handleRequestDelete = useCallback(
+    () => onRequestDelete(id),
+    [id, onRequestDelete],
+  )
+  const handleEnterSelect = useCallback(
+    () => onEnterSelect(id),
+    [id, onEnterSelect],
+  )
+  const handleToggleSelect = useCallback(
+    () => onToggleSelect(id),
+    [id, onToggleSelect],
+  )
+
+  return (
+    <ExpenseCard
+      expense={expense}
+      open={open}
+      onOpenChange={handleOpenChange}
+      onEdit={handleEdit}
+      onRequestDelete={handleRequestDelete}
+      onEnterSelect={handleEnterSelect}
+      onToggleSelect={handleToggleSelect}
+      selectMode={selectMode}
+      checked={checked}
+      selfId={selfId}
+      showLock={showLock}
+    />
+  )
+})
 
 /**
  * @description 账单列表：左滑删除、短按编辑、长按进多选；删除前二次确认。
@@ -44,6 +113,47 @@ export default function ExpenseList({
     setOpenId(null)
   }, [resetKey, selectMode])
 
+  const handleOpenChange = useCallback((id: string, next: boolean) => {
+    setOpenId(next ? id : null)
+  }, [])
+
+  const handleEdit = useCallback(
+    (id: string) => {
+      setOpenId(null)
+      onEdit(id)
+    },
+    [onEdit],
+  )
+
+  const handleRequestDelete = useCallback((id: string) => {
+    setConfirmId(id)
+  }, [])
+
+  const handleEnterSelect = useCallback(
+    (id: string) => {
+      onEnterSelect?.(id)
+    },
+    [onEnterSelect],
+  )
+
+  const handleToggleSelect = useCallback(
+    (id: string) => {
+      onToggleSelect?.(id)
+    },
+    [onToggleSelect],
+  )
+
+  const handleCloseConfirm = useCallback(() => {
+    setConfirmId(null)
+  }, [])
+
+  const handleConfirmDelete = useCallback(() => {
+    if (!confirmId) return
+    onDelete(confirmId)
+    setConfirmId(null)
+    setOpenId(null)
+  }, [confirmId, onDelete])
+
   if (expenses.length === 0) {
     return <p className="text-sm font-light text-[#9ca3af]">还没有记录</p>
   }
@@ -52,22 +162,19 @@ export default function ExpenseList({
     <>
       <div className={`flex flex-col gap-3 ${selectMode ? 'pb-40' : ''}`}>
         {expenses.map((expense) => (
-          <ExpenseCard
+          <ExpenseListItem
             key={expense.id}
             expense={expense}
             open={!selectMode && openId === expense.id}
-            onOpenChange={(next) => setOpenId(next ? expense.id : null)}
-            onEdit={() => {
-              setOpenId(null)
-              onEdit(expense.id)
-            }}
-            onRequestDelete={() => setConfirmId(expense.id)}
-            onEnterSelect={() => onEnterSelect?.(expense.id)}
-            onToggleSelect={() => onToggleSelect?.(expense.id)}
             selectMode={selectMode}
             checked={Boolean(selectedIds?.has(expense.id))}
             selfId={selfId}
             showLock={shouldShowExpenseProtectLock(expense, selfId)}
+            onOpenChange={handleOpenChange}
+            onEdit={handleEdit}
+            onRequestDelete={handleRequestDelete}
+            onEnterSelect={handleEnterSelect}
+            onToggleSelect={handleToggleSelect}
           />
         ))}
       </div>
@@ -75,13 +182,8 @@ export default function ExpenseList({
       <CenterModal
         open={Boolean(confirmId) && !selectMode}
         title="删除这笔账单？"
-        onClose={() => setConfirmId(null)}
-        onConfirm={() => {
-          if (!confirmId) return
-          onDelete(confirmId)
-          setConfirmId(null)
-          setOpenId(null)
-        }}
+        onClose={handleCloseConfirm}
+        onConfirm={handleConfirmDelete}
         confirmLabel="确认删除"
         cancelLabel="取消"
       >
