@@ -5,7 +5,7 @@
  * 预算 / 图表 / 长按导出已拆至同目录子模块；本文件只组合状态与布局。
  */
 import { useEffect, useMemo, useState } from 'react'
-import { loadDefaultChartType } from '@/lib/storage'
+import { loadDefaultChartType, type ExpenseSortBy } from '@/lib/storage'
 import type { Expense } from '@/types'
 import { getCategoryColor } from '@/config/theme'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
@@ -37,6 +37,9 @@ type SummaryProps = {
   budget?: number | null
   selectedCategory: string
   onSelectCategory: (category: string) => void
+  /** 账单列表排序（消费时间 / 记录时间） */
+  sortBy: ExpenseSortBy
+  onToggleSort: () => void
 }
 
 export default function Summary({
@@ -45,6 +48,8 @@ export default function Summary({
   budget = null,
   selectedCategory,
   onSelectCategory,
+  sortBy,
+  onToggleSort,
 }: SummaryProps) {
   // 仅作初始值；页内 cycle 不写 localStorage，退出再进仍用设置默认
   const [viewMode, setViewMode] = useState<ViewMode>(() => loadDefaultChartType())
@@ -133,6 +138,8 @@ export default function Summary({
           isAll={isAll}
           viewMode={viewMode}
           onCycleViewMode={cycleViewMode}
+          sortBy={sortBy}
+          onToggleSort={onToggleSort}
         />
 
         {/* key 强制重挂载 + soft-enter：文字/环/折线切换统一轻浮上场 */}

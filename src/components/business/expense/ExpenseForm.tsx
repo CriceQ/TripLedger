@@ -66,6 +66,11 @@ type TripOverview = {
 type ExpenseFormProps = {
   /** 编辑模式传入已有账单；缺省则为新建。 */
   initial?: Expense
+  /**
+   * 从行程明细带入的默认分类。
+   * 有草稿时只覆盖 category，金额/备注等其它字段保留；无草稿时作为初始分类。
+   */
+  preferredCategory?: Category
   trips: TripChoice[]
   /** 全局当前行程；新建时用于锁定 tripName。 */
   currentTrip: string | null
@@ -127,6 +132,7 @@ function formDraftFromExpense(expense: Expense, tripName: string): FormDraft {
  */
 export default function ExpenseForm({
   initial,
+  preferredCategory,
   trips,
   currentTrip,
   tripOverview,
@@ -140,6 +146,11 @@ export default function ExpenseForm({
   const pendingRestoreToastRef = useRef(false)
   const [draft, setDraft] = useState<FormDraft>(() => {
     if (initial) return formDraftFromExpense(initial, startingTrip)
+    const preferred =
+      preferredCategory &&
+      (CATEGORIES as readonly string[]).includes(preferredCategory)
+        ? preferredCategory
+        : null
     const saved = loadExpenseDraft()
     if (saved && isExpenseDraftMeaningful(saved)) {
       pendingRestoreToastRef.current = true
@@ -148,12 +159,13 @@ export default function ExpenseForm({
         ...saved,
         tripName: trip || saved.tripName,
         time: saved.time,
-        // 有草稿：绝对以草稿 category 为准，不用 last_category 覆盖
-        category: inferCategoryFromPool(saved),
+        // 明细页带入分类时覆盖草稿 category；金额/备注等其它字段保留
+        category: preferred ?? inferCategoryFromPool(saved),
         receipt: '',
       }
     }
-    return emptyCreateDraft(trips, startingTrip)
+    const base = emptyCreateDraft(trips, startingTrip)
+    return preferred ? { ...base, category: preferred } : base
   })
   /** 首屏已同步读完草稿/默认分类，可直接落盘 */
   const [draftReady] = useState(true)

@@ -60,6 +60,7 @@ export default function AppMain({
     selectedTrip: nav.selectedTrip,
     setEditingId: nav.setEditingId,
     setListComposer: nav.setListComposer,
+    setComposeCategory: nav.setComposeCategory,
     setSelectedTrip: nav.setSelectedTrip,
     setActiveTab: nav.setActiveTab,
     formRef: nav.formRef,
@@ -171,6 +172,7 @@ export default function AppMain({
         editing={editing}
         editingId={nav.editingId}
         listComposer={nav.listComposer}
+        composeCategory={nav.composeCategory}
         selectedTrip={nav.selectedTrip}
         listedExpenses={tripsCtrl.listedExpenses}
         formRef={nav.formRef}

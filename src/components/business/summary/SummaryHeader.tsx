@@ -1,8 +1,10 @@
 /**
- * @file 汇总卡顶栏：标题、笔数、视图切换
+ * @file 汇总卡顶栏：标题、笔数、排序、视图切换
  */
+import { SortArrowIcon } from '@/components/layout/icons'
 import ViewModeIcon from '@/components/business/summary/ViewModeIcon'
 import type { ViewMode } from '@/components/business/summary/summaryModel'
+import type { ExpenseSortBy } from '@/lib/storage'
 
 type SummaryHeaderProps = {
   selectedCategory: string
@@ -10,6 +12,8 @@ type SummaryHeaderProps = {
   isAll: boolean
   viewMode: ViewMode
   onCycleViewMode: () => void
+  sortBy: ExpenseSortBy
+  onToggleSort: () => void
 }
 
 export default function SummaryHeader({
@@ -18,16 +22,33 @@ export default function SummaryHeader({
   isAll,
   viewMode,
   onCycleViewMode,
+  sortBy,
+  onToggleSort,
 }: SummaryHeaderProps) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <p className="text-[10px] font-light tracking-wide text-[#c4c0ba]">
+    <div className="flex items-center justify-between gap-2">
+      <p className="min-w-0 truncate text-[10px] font-light tracking-wide text-[#c4c0ba]">
         {selectedCategory ? selectedCategory : '总支出'}
       </p>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         <span className="rounded-full bg-[#f3f4f6] px-2 py-0.5 text-[10px] font-light text-[#9ca3af]">
           共 {totalCount} 笔
         </span>
+        <button
+          type="button"
+          aria-label={
+            sortBy === 'expense'
+              ? '当前按消费时间，点击改为按记录时间'
+              : '当前按记录时间，点击改为按消费时间'
+          }
+          className="flex items-center gap-0.5 rounded-full px-1 py-0.5 text-[10px] font-light text-[#9ca3af] transition-opacity active:opacity-60"
+          onClick={onToggleSort}
+        >
+          <SortArrowIcon flipped={sortBy === 'created'} />
+          <span key={sortBy} className="soft-enter whitespace-nowrap">
+            {sortBy === 'expense' ? '消费时间' : '记录时间'}
+          </span>
+        </button>
         {isAll ? (
           <button
             type="button"

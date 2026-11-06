@@ -5,6 +5,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { TabId } from '@/components/layout/BottomNav'
 import type { NavState } from '@/hooks/useAppNavigation'
+import type { Category } from '@/types'
 
 /** 账单控制器入参（对外组合 Hook 与子 Hook 共用） */
 export type UseExpensesControllerArgs = {
@@ -16,6 +17,7 @@ export type UseExpensesControllerArgs = {
   selectedTrip: string | null
   setEditingId: Dispatch<SetStateAction<string | null>>
   setListComposer: Dispatch<SetStateAction<boolean>>
+  setComposeCategory: Dispatch<SetStateAction<Category | null>>
   setSelectedTrip: Dispatch<SetStateAction<string | null>>
   setActiveTab: Dispatch<SetStateAction<TabId>>
   formRef: RefObject<HTMLDivElement | null>

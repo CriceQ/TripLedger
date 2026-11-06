@@ -10,7 +10,7 @@ import LedgerPage from '@/pages/LedgerPage'
 import Settings from '@/pages/Settings'
 import TripCovers from '@/components/business/trip/TripCovers'
 import type { TripOverview } from '@/utils/tripOverview'
-import type { Expense } from '@/types'
+import type { Category, Expense } from '@/types'
 import { EntryHeader } from '@/components/layout/EntryHeader'
 import { FootprintHeader } from '@/components/layout/FootprintHeader'
 import {
@@ -70,6 +70,8 @@ type MainShellProps = {
   editing: Expense | undefined
   editingId: string | null
   listComposer: boolean
+  /** 从行程明细带入的默认分类；仅足迹内新建表单使用 */
+  composeCategory: Category | null
   selectedTrip: string | null
   listedExpenses: Expense[]
   formRef: RefObject<HTMLDivElement | null>
@@ -86,7 +88,7 @@ type MainShellProps = {
   onListAddExpense: (draft: ExpenseDraft) => void
   onCloseTrip: () => void
   onExportListed: () => void
-  onAddToTrip: () => void
+  onAddToTrip: (category?: string) => void
   onEdit: (id: string) => void
   onDeleteExpense: (id: string) => void
   onDeleteExpenses: (ids: string[]) => Promise<void>
@@ -129,6 +131,7 @@ export function MainShell({
   editing: editingExpense,
   editingId,
   listComposer,
+  composeCategory,
   selectedTrip,
   listedExpenses,
   formRef,
@@ -280,7 +283,12 @@ export function MainShell({
               ) : null}
               {activeTab === 'list' ? (
                 <div
-                  key={editingId ?? (listComposer ? 'compose' : selectedTrip ?? 'overview')}
+                  key={
+                    editingId ??
+                    (listComposer
+                      ? `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}`
+                      : selectedTrip ?? 'overview')
+                  }
                   className={
                     isTripDetailView || isFootprintOverview
                       ? 'trip-view flex min-h-0 flex-1 flex-col'
@@ -289,7 +297,10 @@ export function MainShell({
                 >
                   {editingExpense || listComposer ? (
                     <FormPageInteractionGate
-                      lockKey={editingId ?? `compose-${selectedTrip ?? 'new'}`}
+                      lockKey={
+                        editingId ??
+                        `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}`
+                      }
                     >
                       <div
                         className="space-y-6"
@@ -309,8 +320,14 @@ export function MainShell({
                         </div>
                         <div ref={formRef}>
                           <ExpenseForm
-                            key={editingId ?? `compose-${selectedTrip ?? 'new'}`}
+                            key={
+                              editingId ??
+                              `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}`
+                            }
                             initial={editingExpense}
+                            preferredCategory={
+                              editingExpense ? undefined : composeCategory ?? undefined
+                            }
                             trips={tripChoices}
                             currentTrip={selectedTrip ?? currentTrip}
                             onSubmit={editingId ? onUpdateExpense : onListAddExpense}

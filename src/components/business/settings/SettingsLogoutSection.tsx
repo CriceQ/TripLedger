@@ -1,8 +1,9 @@
 /**
  * @file 设置页退出登录
- * @description 退出按钮、版本页脚，以及确认退出弹窗。
+ * @description 退出按钮、关于署名页脚，以及确认退出弹窗。
  */
 import { useState } from 'react'
+import SettingsAboutFooter from '@/components/business/settings/SettingsAboutFooter'
 import CenterModal from '@/components/ui/CenterModal'
 import { showToast } from '@/components/ui/Toast'
 
@@ -13,7 +14,7 @@ type SettingsLogoutSectionProps = {
 }
 
 /**
- * @description 退出登录按钮和版本说明。确认后立刻清会话。
+ * @description 退出登录按钮和关于署名。确认后立刻清会话。
  */
 export default function SettingsLogoutSection({
   onLogout,
@@ -23,7 +24,7 @@ export default function SettingsLogoutSection({
 
   return (
     <>
-      <div className="mt-10 space-y-4 pb-4">
+      <div className="mt-10 space-y-5 pb-4">
         <div className="flex justify-center">
           <button
             type="button"
@@ -33,9 +34,7 @@ export default function SettingsLogoutSection({
             退出登录
           </button>
         </div>
-        <p className="text-center text-[11px] font-light text-[#9ca3af]">
-          拾旅 {versionLabel} · 旅行记账
-        </p>
+        <SettingsAboutFooter versionLabel={versionLabel} />
       </div>
 
       <CenterModal

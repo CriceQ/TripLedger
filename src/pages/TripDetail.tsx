@@ -1,6 +1,5 @@
 import {
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -29,7 +28,7 @@ import {
   type ExpenseSortBy,
 } from '@/lib/storage'
 import { CATEGORIES, type Expense } from '@/types'
-import { ExportNavIcon, SettleIcon, SortArrowIcon } from '@/components/layout/icons'
+import { ExportNavIcon, SettleIcon } from '@/components/layout/icons'
 import { sortExpensesBy } from '@/utils/tripOverview'
 
 /**
@@ -58,7 +57,8 @@ export function TripDetail({
   budget: number | null
   onBack: () => void
   onExport: () => void
-  onAdd: () => void
+  /** 打开记一笔；传入当前筛选分类时表单预选该分类（「全部」不传） */
+  onAdd: (category?: string) => void
   onEdit: (id: string) => void
   onDelete: (id: string) => void
   onDeleteMany: (ids: string[]) => Promise<void>
@@ -70,8 +70,6 @@ export function TripDetail({
   const [swipeResetKey, setSwipeResetKey] = useState(0)
   const [settlementOpen, setSettlementOpen] = useState(false)
   const [settlementEnabled, setSettlementEnabled] = useState(loadSettlementEnabled)
-  const categoryTabsRef = useRef<HTMLDivElement>(null)
-  const [categoryBar, setCategoryBar] = useState({ left: 0, width: 0 })
   const touchStartRef = useRef<{
     x: number
     y: number
@@ -111,19 +109,6 @@ export function TripDetail({
   useEffect(() => {
     setSettlementEnabled(loadSettlementEnabled())
   }, [tripName])
-
-  useLayoutEffect(() => {
-    const root = categoryTabsRef.current
-    if (!root) return
-    const selected = root.querySelector(
-      '[data-category-selected="true"]',
-    ) as HTMLElement | null
-    if (!selected) return
-    setCategoryBar({
-      left: selected.offsetLeft,
-      width: selected.offsetWidth,
-    })
-  }, [detailCategory, tripName, select.selectMode])
 
   function switchCategory(next: string) {
     if (next === detailCategory) return
@@ -244,10 +229,10 @@ export function TripDetail({
                     <span className="text-[10px] font-light leading-none">导出</span>
                   </button>
                 </div>
-                <button
+                  <button
                   type="button"
                   className="rounded-full bg-[#4a5568] px-3.5 py-1.5 text-sm font-light text-white transition-opacity active:opacity-80"
-                  onClick={onAdd}
+                  onClick={() => onAdd(detailCategory || undefined)}
                 >
                   + 记一笔
                 </button>
@@ -257,55 +242,31 @@ export function TripDetail({
               <h2 className="text-xl font-extralight tracking-wide text-[#4a5568]">
                 {tripName}
               </h2>
-              <div className="flex items-end gap-2">
-                <div
-                  ref={categoryTabsRef}
-                  className="scrollbar-hide relative min-w-0 flex-1 flex gap-4 overflow-x-auto pb-1.5"
-                >
-                  {['全部', ...CATEGORIES].map((category) => {
-                    const value = category === '全部' ? '' : category
-                    const selected = detailCategory === value
-                    return (
-                      <button
-                        key={category}
-                        type="button"
-                        data-category-selected={selected ? 'true' : 'false'}
-                        className={`relative z-[1] min-h-9 shrink-0 pb-1.5 text-sm font-light whitespace-nowrap transition-colors duration-[450ms] ease-in-out ${
-                          selected ? 'text-[#4a5568]' : 'text-[#9ca3af]'
+              <div className="flex w-full items-center justify-between">
+                {['全部', ...CATEGORIES].map((category) => {
+                  const value = category === '全部' ? '' : category
+                  const selected = detailCategory === value
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      className={`relative flex min-h-9 flex-1 flex-col items-center justify-end pb-1.5 text-[13px] font-light tracking-tight transition-colors duration-[450ms] ease-in-out ${
+                        selected
+                          ? 'font-medium text-[#4a5568]'
+                          : 'text-[#9ca3af]'
+                      }`}
+                      onClick={() => switchCategory(value)}
+                    >
+                      <span className="whitespace-nowrap">{category}</span>
+                      <span
+                        aria-hidden="true"
+                        className={`mt-1 h-0.5 w-4 rounded-full transition-opacity duration-[450ms] ease-in-out ${
+                          selected ? 'bg-[#4a5568] opacity-100' : 'opacity-0'
                         }`}
-                        onClick={() => switchCategory(value)}
-                      >
-                        {category}
-                      </button>
-                    )
-                  })}
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute bottom-0 h-0.5 rounded-full bg-[#4a5568] transition-all duration-[450ms] ease-in-out"
-                    style={{
-                      left: categoryBar.left,
-                      width: categoryBar.width,
-                    }}
-                  />
-                </div>
-                <button
-                  type="button"
-                  aria-label={
-                    sortBy === 'expense'
-                      ? '当前按消费时间，点击改为按记录时间'
-                      : '当前按记录时间，点击改为按消费时间'
-                  }
-                  className="mb-1.5 flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1 text-[11px] font-light text-[#9ca3af] transition-opacity active:opacity-60"
-                  onClick={toggleSortBy}
-                >
-                  <SortArrowIcon flipped={sortBy === 'created'} />
-                  <span
-                    key={sortBy}
-                    className="soft-enter whitespace-nowrap tabular-nums"
-                  >
-                    {sortBy === 'expense' ? '按消费时间' : '按记录时间'}
-                  </span>
-                </button>
+                      />
+                    </button>
+                  )
+                })}
               </div>
             </div>
           </>
@@ -336,6 +297,8 @@ export function TripDetail({
               budget={budget}
               selectedCategory={detailCategory}
               onSelectCategory={switchCategory}
+              sortBy={sortBy}
+              onToggleSort={toggleSortBy}
             />
           ) : null}
           <div className="flex flex-col">

@@ -286,7 +286,7 @@ const ExpenseCard = memo(function ExpenseCard({
           <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
             <p className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-medium tabular-nums text-[#64748b]">
               <CalendarTinyIcon />
-              <span>消费 {consumeLabel || expense.date}</span>
+              <span>{consumeLabel || expense.date}</span>
             </p>
             {creator ? <CreatorBadge creator={creator} /> : null}
           </div>
