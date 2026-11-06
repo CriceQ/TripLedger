@@ -1,15 +1,16 @@
 /**
  * @file 行程封面卡片（必应风景图 + 本地 SVG 兜底）
  * @description
- * 每张卡展示城市、周期和分币种合计；长按进多选；「…」打开编辑或删除。
+ * 每张卡展示城市、周期和分币种合计；「管理」进多选；长按打开单条编辑；「…」打开菜单。
  * 支持按行程年月 / 创建时间双排序，偏好写入 localStorage。
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Expense } from '@/types'
 import TripCard from '@/components/business/TripCard'
 import TripCoverDeleteModal from '@/components/business/TripCoverDeleteModal'
 import TripCoverEditModal from '@/components/business/TripCoverEditModal'
 import TripCoverMenuSheet from '@/components/business/TripCoverMenuSheet'
+import SharePreviewModal from '@/components/business/SharePreviewModal'
 import { SortArrowIcon } from '@/components/layout/icons'
 import {
   BatchDeleteConfirmModal,
@@ -17,6 +18,11 @@ import {
   SelectModeHeader,
 } from '@/components/ui/SelectModeChrome'
 import { showToast } from '@/components/ui/Toast'
+import {
+  captureSummaryCardElement,
+  lightHaptic,
+  shareSummaryImageDataUrl,
+} from '@/lib/shareSummaryCard'
 import { useListSelectMode } from '@/hooks/useListSelectMode'
 import {
   loadTripSortPref,
@@ -52,8 +58,12 @@ type TripCoversProps = {
   ) => Promise<void>
   onDeleteTrip: (name: string) => Promise<void>
   onDeleteTrips: (names: string[]) => Promise<void>
+  /** 导出某行程下账单 */
+  onExportTrip: (tripName: string) => void
   /** 通知外层隐藏页头 / 禁用下拉刷新 */
   onSelectModeChange?: (active: boolean) => void
+  /** 把「进入多选」交给页头「管理」按钮调用 */
+  onProvideEnterManage?: (enter: () => void) => void
 }
 
 function parseBudgetInput(raw: string): number | null | 'invalid' {
@@ -66,7 +76,7 @@ function parseBudgetInput(raw: string): number | null | 'invalid' {
 }
 
 /**
- * @description 行程封面列表。长按多选批量删除；「…」可改名或单删。
+ * @description 行程封面列表。「管理」多选批量删除；长按/「…」可改名或单删。
  */
 export default function TripCovers({
   trips,
@@ -78,7 +88,9 @@ export default function TripCovers({
   onRenameTrip,
   onDeleteTrip,
   onDeleteTrips,
+  onExportTrip,
   onSelectModeChange,
+  onProvideEnterManage,
 }: TripCoversProps) {
   const [sheetTrip, setSheetTrip] = useState<string | null>(null)
   const [editingTrip, setEditingTrip] = useState<string | null>(null)
@@ -89,6 +101,9 @@ export default function TripCovers({
   const [budgetText, setBudgetText] = useState('')
   const [busy, setBusy] = useState(false)
   const [tripSortBy, setTripSortBy] = useState<TripSortBy>(loadTripSortPref)
+  const [previewImage, setPreviewImage] = useState<string | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [sharingOut, setSharingOut] = useState(false)
 
   const cards = useMemo(() => {
     function resolveCreated(tripName: string, rows: Expense[]): string {
@@ -164,6 +179,14 @@ export default function TripCovers({
     onSelectModeChange?.(select.selectMode)
   }, [select.selectMode, onSelectModeChange])
 
+  const enterManageRef = useRef(select.enterSelectMode)
+  enterManageRef.current = select.enterSelectMode
+  useEffect(() => {
+    onProvideEnterManage?.(() => {
+      enterManageRef.current()
+    })
+  }, [onProvideEnterManage])
+
   const deleteCount = confirmDelete
     ? expenses.filter((expense) => expense.tripName.trim() === confirmDelete).length
     : 0
@@ -177,6 +200,46 @@ export default function TripCovers({
     setBudgetText(existing != null && existing > 0 ? String(existing) : '')
     setSheetTrip(null)
     setEditingTrip(name)
+  }
+
+  async function shareTripPoster(name: string) {
+    setSheetTrip(null)
+    const el = document.querySelector(
+      `[data-trip-card="${CSS.escape(name)}"]`,
+    ) as HTMLElement | null
+    if (!el) {
+      showToast('生成失败：找不到行程卡片')
+      return
+    }
+    showToast('正在生成海报...')
+    try {
+      const dataUrl = await captureSummaryCardElement(el)
+      setPreviewImage(dataUrl)
+      setPreviewOpen(true)
+      lightHaptic()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '生成失败'
+      showToast(message.startsWith('生成') ? message : `生成失败：${message}`)
+    }
+  }
+
+  async function confirmSharePoster() {
+    if (!previewImage || sharingOut) return
+    setSharingOut(true)
+    try {
+      await shareSummaryImageDataUrl(previewImage)
+      setPreviewOpen(false)
+      setPreviewImage(null)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '分享失败'
+      if (!/abort|cancel|取消/i.test(message)) {
+        showToast(message.startsWith('分享') ? message : `分享失败：${message}`)
+      }
+      setPreviewOpen(false)
+      setPreviewImage(null)
+    } finally {
+      setSharingOut(false)
+    }
   }
 
   async function confirmEdit() {
@@ -280,10 +343,7 @@ export default function TripCovers({
             onClick={toggleTripSort}
           >
             <SortArrowIcon flipped={tripSortBy === 'created'} />
-            <span
-              key={tripSortBy}
-              className="soft-enter whitespace-nowrap"
-            >
+            <span key={tripSortBy} className="soft-enter whitespace-nowrap">
               {tripSortBy === 'tripDate' ? '按行程时间' : '按创建时间'}
             </span>
           </button>
@@ -304,7 +364,7 @@ export default function TripCovers({
             selectMode={select.selectMode}
             checked={select.selectedIds.has(card.name)}
             onSelect={() => onSelect(card.name)}
-            onEnterSelect={() => select.enterSelectMode(card.name)}
+            onLongPress={() => setSheetTrip(card.name)}
             onToggleSelect={() => select.toggleSelect(card.name)}
             onMore={() => setSheetTrip(card.name)}
           />
@@ -348,9 +408,31 @@ export default function TripCovers({
         onEdit={() => {
           if (sheetTrip) openEdit(sheetTrip)
         }}
+        onShare={() => {
+          if (sheetTrip) void shareTripPoster(sheetTrip)
+        }}
+        onExport={() => {
+          if (!sheetTrip) return
+          const name = sheetTrip
+          setSheetTrip(null)
+          onExportTrip(name)
+        }}
         onDelete={() => {
           setConfirmDelete(sheetTrip)
           setSheetTrip(null)
+        }}
+      />
+
+      <SharePreviewModal
+        open={previewOpen && !select.selectMode}
+        previewImage={previewImage}
+        sharing={sharingOut}
+        onClose={() => {
+          setPreviewOpen(false)
+          setPreviewImage(null)
+        }}
+        onShare={() => {
+          void confirmSharePoster()
         }}
       />
 

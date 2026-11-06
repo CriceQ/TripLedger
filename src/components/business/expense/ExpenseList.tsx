@@ -1,8 +1,8 @@
 /**
- * @file 账单列表（左滑删除 / 短按编辑 / 长按多选）
+ * @file 账单列表（左滑删除 / 短按编辑 / 长按进多选）
  * @description
  * 手势在卡片内完成：纵向交给页面滚动，横向只允许左滑露出删除。
- * 单条删除一律先确认。改删拦截由上层 handleEdit / delete 实时核对创建者保护开关。
+ * 长按进入多选并预勾该项；单条删除（左滑）一律先确认。
  *
  * 性能：列表级回调用 useCallback 稳住引用；每行再经 memo 行组件绑定 id，
  * 避免 map 内联箭头导致 ExpenseCard 的 memo 失效。
@@ -22,8 +22,9 @@ type ExpenseListProps = {
   onDelete: (id: string) => void
   selectMode?: boolean
   selectedIds?: Set<string>
-  onEnterSelect?: (id: string) => void
   onToggleSelect?: (id: string) => void
+  /** 长按进入多选，并预勾该账单 */
+  onEnterSelect?: (id: string) => void
 }
 
 type ExpenseListItemProps = {
@@ -36,7 +37,7 @@ type ExpenseListItemProps = {
   onOpenChange: (id: string, next: boolean) => void
   onEdit: (id: string) => void
   onRequestDelete: (id: string) => void
-  onEnterSelect: (id: string) => void
+  onLongPress: (id: string) => void
   onToggleSelect: (id: string) => void
 }
 
@@ -53,7 +54,7 @@ const ExpenseListItem = memo(function ExpenseListItem({
   onOpenChange,
   onEdit,
   onRequestDelete,
-  onEnterSelect,
+  onLongPress,
   onToggleSelect,
 }: ExpenseListItemProps) {
   const id = expense.id
@@ -66,10 +67,7 @@ const ExpenseListItem = memo(function ExpenseListItem({
     () => onRequestDelete(id),
     [id, onRequestDelete],
   )
-  const handleEnterSelect = useCallback(
-    () => onEnterSelect(id),
-    [id, onEnterSelect],
-  )
+  const handleLongPress = useCallback(() => onLongPress(id), [id, onLongPress])
   const handleToggleSelect = useCallback(
     () => onToggleSelect(id),
     [id, onToggleSelect],
@@ -82,7 +80,7 @@ const ExpenseListItem = memo(function ExpenseListItem({
       onOpenChange={handleOpenChange}
       onEdit={handleEdit}
       onRequestDelete={handleRequestDelete}
-      onEnterSelect={handleEnterSelect}
+      onLongPress={handleLongPress}
       onToggleSelect={handleToggleSelect}
       selectMode={selectMode}
       checked={checked}
@@ -93,7 +91,7 @@ const ExpenseListItem = memo(function ExpenseListItem({
 })
 
 /**
- * @description 账单列表：左滑删除、短按编辑、长按进多选；删除前二次确认。
+ * @description 账单列表：左滑删除、短按编辑、长按进多选。
  */
 export default function ExpenseList({
   expenses,
@@ -102,8 +100,8 @@ export default function ExpenseList({
   onDelete,
   selectMode = false,
   selectedIds,
-  onEnterSelect,
   onToggleSelect,
+  onEnterSelect,
 }: ExpenseListProps) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
@@ -129,8 +127,9 @@ export default function ExpenseList({
     setConfirmId(id)
   }, [])
 
-  const handleEnterSelect = useCallback(
+  const handleLongPress = useCallback(
     (id: string) => {
+      setOpenId(null)
       onEnterSelect?.(id)
     },
     [onEnterSelect],
@@ -173,7 +172,7 @@ export default function ExpenseList({
             onOpenChange={handleOpenChange}
             onEdit={handleEdit}
             onRequestDelete={handleRequestDelete}
-            onEnterSelect={handleEnterSelect}
+            onLongPress={handleLongPress}
             onToggleSelect={handleToggleSelect}
           />
         ))}

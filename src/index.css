@@ -193,6 +193,34 @@ html.barcode-scanner-active #root {
   }
 }
 
+/* 足迹预算环：纯色 stroke 切换平滑过渡 */
+.budget-ring-progress {
+  transition: stroke 0.3s ease;
+}
+
+/* 足迹预算环流光：pathLength=100，一周 -100；略放慢以适配均匀描边后的观感 */
+@keyframes budget-ring-shimmer {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+.budget-ring-shimmer {
+  animation: budget-ring-shimmer 3.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .budget-ring-progress {
+    transition: none;
+  }
+  .budget-ring-shimmer {
+    animation: none;
+  }
+}
+
 .trip-view {
   animation: trip-fade 300ms ease-out;
 }

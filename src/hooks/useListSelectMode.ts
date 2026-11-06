@@ -1,5 +1,5 @@
 /**
- * @file 通用列表多选（长按进选、全选、history/返回键拦截）
+ * @file 通用列表多选（「管理」进选、全选、history/返回键拦截）
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { registerSelectModeCancel } from '@/hooks/selectModeGate'
@@ -14,7 +14,7 @@ type UseListSelectModeArgs = {
 }
 
 /**
- * @description 长按多选、全选与返回键闸门；删除确认由调用方处理。
+ * @description 「管理」进多选、全选与返回键闸门；删除确认由调用方处理。
  */
 export function useListSelectMode({
   itemIds,
@@ -54,10 +54,11 @@ export function useListSelectMode({
     clearSelectUi()
   }
 
-  function enterSelectMode(id: string) {
+  /** 进入多选；可预勾一项，不传则空选（顶部「管理」入口） */
+  function enterSelectMode(id?: string) {
     onEnterSideEffects?.()
     setSelectMode(true)
-    setSelectedIds(new Set([id]))
+    setSelectedIds(id ? new Set([id]) : new Set())
     setConfirmOpen(false)
     if (!selectHistoryPushed.current) {
       selectHistoryPushed.current = true

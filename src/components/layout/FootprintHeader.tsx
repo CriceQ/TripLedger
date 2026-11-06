@@ -6,18 +6,21 @@ import { downloadImportTemplate } from '@/excel'
 import { DownloadIcon, UploadIcon } from '@/components/layout/icons'
 
 /**
- * 足迹列表页头：账本名、人数、导出，以及导入弹层（模板下载 / 选文件）。
+ * 足迹列表页头：账本名、人数、导出/导入，以及「管理」进多选。
  */
 export function FootprintHeader({
   spaceLabel,
   memberCount,
   onExport,
   onImportFile,
+  onManage,
 }: {
   spaceLabel: string
   memberCount: number
   onExport: () => void
   onImportFile: (file: File) => void
+  /** 进入行程多选管理模式 */
+  onManage?: () => void
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [importOpen, setImportOpen] = useState(false)
@@ -50,6 +53,16 @@ export function FootprintHeader({
             >
               <UploadIcon />
             </button>
+            {onManage ? (
+              <button
+                type="button"
+                aria-label="管理行程"
+                className="ml-0.5 rounded-full px-2.5 py-1.5 text-xs font-light text-[#4a5568] transition-opacity active:opacity-70"
+                onClick={onManage}
+              >
+                管理
+              </button>
+            ) : null}
             <input
               ref={fileInputRef}
               className="hidden"

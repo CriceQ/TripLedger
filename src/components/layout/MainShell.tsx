@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import PullToRefresh from 'react-simple-pull-to-refresh'
 import type { ExpenseDraft } from '@/api/expenses'
 import type { SpaceInfo } from '@/api/spaces'
@@ -91,6 +91,7 @@ type MainShellProps = {
   onDeleteExpense: (id: string) => void
   onDeleteExpenses: (ids: string[]) => Promise<void>
   onExportAll: () => void
+  onExportTrip: (tripName: string) => void
   onImportFile: (file: File) => void
   onOpenTrip: (tripName: string) => void
   /** 记账页统计条：切到足迹并打开该行程详情。 */
@@ -147,6 +148,7 @@ export function MainShell({
   onDeleteExpense,
   onDeleteExpenses,
   onExportAll,
+  onExportTrip,
   onImportFile,
   onOpenTrip,
   onNavigateToTripDetail,
@@ -157,6 +159,7 @@ export function MainShell({
   onRefreshTrips,
 }: MainShellProps) {
   const [tripSelectMode, setTripSelectMode] = useState(false)
+  const enterTripManageRef = useRef<(() => void) | null>(null)
   // 足迹封面列表：顶栏固定 + 列表区下拉刷新，外层禁用整页滚动，避免与 PTR 抢手势
   const isFootprintOverview =
     activeTab === 'list' && !selectedTrip && !editingExpense && !listComposer
@@ -342,6 +345,7 @@ export function MainShell({
                             memberCount={spaceMemberCount}
                             onExport={onExportAll}
                             onImportFile={onImportFile}
+                            onManage={() => enterTripManageRef.current?.()}
                           />
                           <VerifyBanner />
                         </div>
@@ -368,7 +372,11 @@ export function MainShell({
                             onRenameTrip={onRenameTrip}
                             onDeleteTrip={onDeleteTrip}
                             onDeleteTrips={onDeleteTrips}
+                            onExportTrip={onExportTrip}
                             onSelectModeChange={setTripSelectMode}
+                            onProvideEnterManage={(enter) => {
+                              enterTripManageRef.current = enter
+                            }}
                           />
                         </div>
                       </PullToRefresh>

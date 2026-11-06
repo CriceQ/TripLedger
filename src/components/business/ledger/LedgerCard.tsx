@@ -58,7 +58,7 @@ function LedgerAvatar({ name, active }: { name: string; active: boolean }) {
 }
 
 /**
- * @description 副文案：人数 / 笔数 / 可选群主，单行截断
+ * @description 副文案：人数 / 笔数；他人群主才显示。允许换行，避免被右侧挤没。
  */
 function LedgerMeta({
   space,
@@ -69,24 +69,23 @@ function LedgerMeta({
 }) {
   const countPart =
     space.memberCount <= 1
-      ? `仅自己 · ${space.expenseCount}笔账单`
-      : `${space.memberCount}人共享 · ${space.expenseCount}笔账单`
+      ? `仅自己  ${space.expenseCount}笔账单`
+      : `${space.memberCount}人共享  ${space.expenseCount}笔账单`
 
   let ownerPart = ''
   if (space.memberCount > 1) {
     const ownerId = String(space.ownerId ?? '').trim()
-    if (ownerId && ownerId === selfUserId) {
-      ownerPart = '群主：我'
-    } else {
+    // 自己是群主：不写「群主：我」，省横向空间
+    if (!(ownerId && ownerId === selfUserId)) {
       const name = String(space.ownerName ?? '').trim()
-      if (name) ownerPart = `群主：${name}`
+      ownerPart = name ? `群主: ${name}` : '群主: 未知'
     }
   }
 
   return (
-    <p className="mt-1 truncate text-xs font-light leading-snug text-[#94a3b8]">
+    <p className="mt-1 break-words text-xs font-light leading-snug text-[#64748b]">
       {countPart}
-      {ownerPart ? ` · ${ownerPart}` : ''}
+      {ownerPart ? `  ${ownerPart}` : ''}
     </p>
   )
 }
@@ -121,7 +120,7 @@ export default function LedgerCard({
   const title = String(space.name ?? '').trim() || '未命名账本'
 
   const shellClass = [
-    'flex items-center gap-1 rounded-2xl px-3.5 py-4 select-none',
+    'flex items-center gap-0.5 rounded-2xl px-3.5 py-4 select-none',
     'shadow-[0_4px_16px_rgba(0,0,0,0.02)] transition-all duration-200 active:scale-[0.98]',
     isCurrent && !selectMode
       ? 'border border-[#cbd5e1] bg-[#f8fafc] ring-1 ring-[#94a3b8]/30 active:bg-[#f1f5f9]'
@@ -130,39 +129,37 @@ export default function LedgerCard({
         : 'border border-transparent bg-[#fdfdfc] active:bg-[#fafaf8]',
   ].join(' ')
 
-  const titleBlock = (
-    <div className="min-w-0 flex-1 pl-1.5">
-      <p className="truncate text-[17px] font-medium leading-snug text-[#1e293b]">
-        {title}
-      </p>
-      <LedgerMeta space={space} selfUserId={selfUserId} />
-    </div>
-  )
-
   const inUseLabel = (
-    <span className="shrink-0 rounded-full bg-[#eef2f7] px-2 py-0.5 text-xs font-medium text-[#4a5568]">
+    <span className="shrink-0 rounded-full bg-[#eef2f7] px-2 py-0.5 text-[11px] font-medium leading-none text-[#4a5568]">
       使用中
     </span>
   )
 
-  const rightCluster = !selectMode ? (
-    <div className="flex shrink-0 items-center gap-1.5 self-center pl-1">
-      {isCurrent ? inUseLabel : null}
-      <button
-        type="button"
-        aria-label={`${title} 更多操作`}
-        className="flex items-center justify-center rounded-full p-2 text-[#94a3b8] transition-colors active:bg-black/5"
-        onClick={(event) => {
-          event.stopPropagation()
-          if (longPress.suppressClickAfterLongPress(event)) return
-          onMore()
-        }}
-      >
-        <MoreIcon />
-      </button>
+  const titleBlock = (
+    <div className="min-w-0 flex-1 pl-1.5">
+      <div className="flex min-w-0 items-center gap-2">
+        <p className="min-w-0 truncate text-[17px] font-medium leading-snug text-[#1e293b]">
+          {title}
+        </p>
+        {isCurrent ? inUseLabel : null}
+      </div>
+      <LedgerMeta space={space} selfUserId={selfUserId} />
     </div>
-  ) : isCurrent ? (
-    <span className="shrink-0 self-center pl-2">{inUseLabel}</span>
+  )
+
+  const moreButton = !selectMode ? (
+    <button
+      type="button"
+      aria-label={`${title} 更多操作`}
+      className="ml-0.5 flex shrink-0 items-center justify-center self-start rounded-full p-1.5 text-[#94a3b8] transition-colors active:bg-black/5"
+      onClick={(event) => {
+        event.stopPropagation()
+        if (longPress.suppressClickAfterLongPress(event)) return
+        onMore()
+      }}
+    >
+      <MoreIcon />
+    </button>
   ) : null
 
   return (
@@ -202,7 +199,7 @@ export default function LedgerCard({
           {titleBlock}
         </button>
       )}
-      {rightCluster}
+      {moreButton}
     </div>
   )
 }

@@ -23,17 +23,17 @@ export function isSharedLedger(space: LedgerRow): boolean {
 }
 
 /**
- * @description 共享账本旁的群主角标文案；单人账本返回 null（不展示）
+ * @description 共享账本旁的群主角标文案；单人账本或自己是群主返回 null（不展示）
  * @param space 列表行
- * @param selfUserId 当前登录用户，用于显示「群主：我」
+ * @param selfUserId 当前登录用户
  */
 export function ownerBadgeText(space: LedgerRow, selfUserId: string): string | null {
   if (space.memberCount <= 1) return null
   const ownerId = String(space.ownerId ?? '').trim()
-  if (ownerId && ownerId === selfUserId) return '（群主：我）'
+  if (ownerId && ownerId === selfUserId) return null
   const name = String(space.ownerName ?? '').trim()
-  if (name) return `（群主：${name}）`
-  return '（群主：未知）'
+  if (name) return `群主: ${name}`
+  return '群主: 未知'
 }
 
 export function dangerLabel(space: LedgerRow): string {

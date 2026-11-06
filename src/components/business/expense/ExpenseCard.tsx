@@ -1,5 +1,5 @@
 /**
- * @file 单条账单卡片（左滑删除 / 短按编辑 / 长按多选）
+ * @file 单条账单卡片（左滑删除 / 短按编辑 / 长按进多选）
  */
 import { memo, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
@@ -27,7 +27,7 @@ import { convertToBase, formatBaseApprox } from '@/utils/fx'
 
 /**
  * @description
- * 单条账单卡片：左滑删除 + 轻触编辑 + 长按进多选。
+ * 单条账单卡片：左滑删除 + 轻触编辑 + 长按进多选（预勾该项）。
  * 多选时保留水彩底与排版，仅叠小圆勾选与轻蒙层。
  */
 function TinyLockIcon() {
@@ -72,7 +72,7 @@ const ExpenseCard = memo(function ExpenseCard({
   onOpenChange,
   onEdit,
   onRequestDelete,
-  onEnterSelect,
+  onLongPress,
   onToggleSelect,
   selectMode,
   checked,
@@ -84,7 +84,8 @@ const ExpenseCard = memo(function ExpenseCard({
   onOpenChange: (open: boolean) => void
   onEdit: () => void
   onRequestDelete: () => void
-  onEnterSelect: () => void
+  /** 非多选时长按：进入多选并预勾本条 */
+  onLongPress: () => void
   onToggleSelect: () => void
   selectMode: boolean
   checked: boolean
@@ -170,7 +171,7 @@ const ExpenseCard = memo(function ExpenseCard({
       setOffset(0)
       onOpenChange(false)
       suppressGhostClick()
-      onEnterSelect()
+      onLongPress()
     }, LONG_PRESS_MS)
     setDragging(true)
   }

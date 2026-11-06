@@ -203,6 +203,12 @@ export default function AppMain({
         onExportAll={() => {
           void expensesCtrl.handleExportExcel(expensesCtrl.expenses)
         }}
+        onExportTrip={(tripName) => {
+          const rows = expensesCtrl.expenses.filter(
+            (row) => row.tripName.trim() === tripName.trim(),
+          )
+          void expensesCtrl.handleExportExcel(rows)
+        }}
         onImportFile={expensesCtrl.handleImportFile}
         onOpenTrip={nav.openTrip}
         onNavigateToTripDetail={(tripName) => {

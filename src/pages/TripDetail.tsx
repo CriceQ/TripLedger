@@ -38,7 +38,7 @@ import { sortExpensesBy } from '@/utils/tripOverview'
 const DETAIL_CATEGORY_VALUES = ['', ...CATEGORIES] as const
 
 /**
- * 足迹里打开的单条行程：分类筛选、左右滑切分类、结算、导出和记一笔入口；长按账单可多选删除。
+ * 足迹里打开的单条行程：分类筛选、左右滑切分类、结算、导出、长按多选和记一笔入口。
  */
 export function TripDetail({
   tripName,
@@ -358,8 +358,8 @@ export function TripDetail({
                   onDelete={onDelete}
                   selectMode={select.selectMode}
                   selectedIds={select.selectedIds}
-                  onEnterSelect={select.enterSelectMode}
                   onToggleSelect={select.toggleSelect}
+                  onEnterSelect={select.enterSelectMode}
                 />
                 {filteredList.length > 0 ? (
                   <p className="mt-6 mb-12 text-center text-xs text-[#b0b8c4]">
