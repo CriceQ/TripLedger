@@ -10,6 +10,7 @@ import '@ncdai/react-wheel-picker/style.css'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { TouchEvent as ReactTouchEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { useOverlayPresence } from '@/hooks/useOverlayPresence'
 import {
   WHEEL_ITEM_HEIGHT,
   WHEEL_VISIBLE_COUNT,
@@ -157,7 +158,7 @@ export default function DatePicker({
   const isBlock = variant === 'block'
   const parsed = parseIsoDate(value)
   const [open, setOpen] = useState(false)
-  const [shown, setShown] = useState(false)
+  const { mounted, shown } = useOverlayPresence(open)
   const [monthPickerOpen, setMonthPickerOpen] = useState(false)
   const [draftYear, setDraftYear] = useState(() => String(todayCursor().year))
   const [draftMonth, setDraftMonth] = useState(() => String(todayCursor().month))
@@ -177,15 +178,6 @@ export default function DatePicker({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null)
   /** 本次触摸已判定为切月滑动，吞掉随后的日期点击 */
   const swipeConsumedRef = useRef(false)
-
-  useEffect(() => {
-    if (!open) {
-      setShown(false)
-      return
-    }
-    const frame = window.requestAnimationFrame(() => setShown(true))
-    return () => window.cancelAnimationFrame(frame)
-  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -366,13 +358,13 @@ export default function DatePicker({
           <path d="M8 3.5v3M16 3.5v3M4 10h16" strokeLinecap="round" />
         </svg>
       )}
-      {open
+      {mounted
         ? createPortal(
             <div className="fixed inset-0 z-50 flex items-center justify-center px-[5%]">
               <button
                 type="button"
                 aria-label="关闭"
-                className={`absolute inset-0 bg-black/25 transition-opacity duration-300 ${
+                className={`absolute inset-0 bg-black/25 transition-opacity duration-300 ease-out ${
                   shown ? 'opacity-100' : 'opacity-0'
                 }`}
                 onClick={closeWithoutCommit}
@@ -382,8 +374,8 @@ export default function DatePicker({
                 role="dialog"
                 aria-modal="true"
                 aria-label="选择日期"
-                className={`relative z-10 w-[90%] max-w-sm max-h-[80vh] overflow-y-auto rounded-2xl border border-[#d4d4cf]/30 bg-[#fcfbf9] p-4 shadow-[0_20px_50px_rgba(0,0,0,0.1)] transition-opacity duration-300 scrollbar-hide ${
-                  shown ? 'opacity-100' : 'opacity-0'
+                className={`relative z-10 w-[90%] max-w-sm max-h-[80vh] overflow-y-auto rounded-2xl border border-[#d4d4cf]/30 bg-[#fcfbf9] p-4 shadow-[0_20px_50px_rgba(0,0,0,0.1)] transition-[opacity,transform] duration-300 ease-out will-change-transform scrollbar-hide ${
+                  shown ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
                 }`}
                 onClick={(event) => event.stopPropagation()}
               >

@@ -3,6 +3,7 @@
  * @description 应用根组件与登录门闸。主界面逻辑见 AppMain / useSpaceSession。
  *
  * - 登录门闸：向 PocketBase 刷新会话，且邮箱已验证后才进入主界面，否则进登录页。
+ * - 表单登录成功经淡出 → 切换 → 淡入，避免硬切闪现。
  * - 返回键等主界面行为由 AppMain → useAppNavigation 处理。
  */
 import { useCallback, useEffect, useState } from 'react'
@@ -13,14 +14,22 @@ import {
 import CenterModal from '@/components/ui/CenterModal'
 import DevEnvWatermark from '@/components/layout/DevEnvWatermark'
 import AppMain from '@/components/layout/AppMain'
+import Onboarding from '@/components/business/onboarding/Onboarding'
 import Login from '@/pages/Login'
 import { SelectionCopyMenu } from '@/components/ui/SelectionCopyMenu'
 import { ToastHost } from '@/components/ui/Toast'
+import { hasSeenOnboarding } from '@/lib/onboardingStorage'
 import {
   clearInviteCodeFromUrl,
   readInviteCodeFromLocation,
   savePendingInviteCode,
 } from '@/utils/inviteLink'
+
+const GATE_FADE_MS = 420
+
+function isVerifiedSession(): boolean {
+  return pb.authStore.isValid && Boolean(pb.authStore.record?.verified)
+}
 
 /**
  * 根组件，也是登录门闸：authReady 之前只显示加载；已验证会话进 AppMain，否则进 Login。
@@ -28,6 +37,10 @@ import {
 function App() {
   const [authReady, setAuthReady] = useState(false)
   const [authed, setAuthed] = useState(false)
+  /** 已登录但尚未看过新手引导时先出 Onboarding */
+  const [needsOnboarding, setNeedsOnboarding] = useState(false)
+  /** 根层透明度：登录成功切换前后先淡出再淡入 */
+  const [gateOpaque, setGateOpaque] = useState(true)
   const [sessionExpiredOpen, setSessionExpiredOpen] = useState(false)
 
   /**
@@ -35,6 +48,8 @@ function App() {
    */
   const handleSessionExpired = useCallback(() => {
     pb.authStore.clear()
+    setGateOpaque(true)
+    setNeedsOnboarding(false)
     setAuthed(false)
     setSessionExpiredOpen(true)
   }, [])
@@ -42,6 +57,38 @@ function App() {
   /** 只关闭「登录已失效」弹窗。真正的重新登录由 Login 完成。 */
   const dismissSessionExpired = useCallback(() => {
     setSessionExpiredOpen(false)
+  }, [])
+
+  /**
+   * 登录页验证通过后调用：先淡出登录页，再进入主界面（或新手引导）并淡入。
+   * 不在 authStore.onChange 里直接 setAuthed(true)，否则会跳过过渡。
+   */
+  const enterAuthedWithFade = useCallback(() => {
+    if (!isVerifiedSession()) return
+    setGateOpaque(false)
+    window.setTimeout(() => {
+      const showGuide = !hasSeenOnboarding()
+      setNeedsOnboarding(showGuide)
+      setAuthed(true)
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          setGateOpaque(true)
+        })
+      })
+    }, GATE_FADE_MS)
+  }, [])
+
+  /** 引导结束：已写入 localStorage；门闸淡出后换主界面再淡入 */
+  const finishOnboarding = useCallback(() => {
+    setGateOpaque(false)
+    window.setTimeout(() => {
+      setNeedsOnboarding(false)
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          setGateOpaque(true)
+        })
+      })
+    }, GATE_FADE_MS)
   }, [])
 
   // 依赖 []：根组件只水合一次会话，并监听 PocketBase 客户端被替换（用户改了服务器地址）。
@@ -79,8 +126,11 @@ function App() {
         pb.authStore.clear()
       }
       if (!cancelled) {
-        // verified 缺失按未登录。cancelled 时不再 setState，避免写到已卸载的根组件。
-        setAuthed(pb.authStore.isValid && Boolean(pb.authStore.record?.verified))
+        // 冷启动：有会话则进主界面或引导；不做门闸淡入（避免启动闪一下透明）。
+        const ok = isVerifiedSession()
+        setAuthed(ok)
+        setNeedsOnboarding(ok && !hasSeenOnboarding())
+        setGateOpaque(true)
         setAuthReady(true)
       }
     }
@@ -88,12 +138,18 @@ function App() {
     function bindAuthStore() {
       unsub()
       unsub = pb.authStore.onChange(() => {
-        const ok = pb.authStore.isValid && Boolean(pb.authStore.record?.verified)
-        // 登录过程中若变成「有效但未验证」，立刻清掉，避免这里把 authed 设为 true 闪进主界面。
+        // 登录过程中若变成「有效但未验证」，立刻清掉，避免门闸误判。
         if (pb.authStore.isValid && !pb.authStore.record?.verified) {
           pb.authStore.clear()
+          return
         }
-        setAuthed(ok)
+        // 只降级：会话失效时退回登录页。升级进主界面由 hydrateAuth / enterAuthedWithFade 负责，
+        // 否则 authWithPassword 会经 onChange 瞬间 setAuthed(true)，跳过淡入淡出。
+        if (!isVerifiedSession()) {
+          setNeedsOnboarding(false)
+          setAuthed(false)
+          setGateOpaque(true)
+        }
       })
     }
 
@@ -133,23 +189,30 @@ function App() {
         <div className="mx-auto flex h-[100dvh] max-w-lg items-center justify-center bg-[#f5f5f4] text-sm font-light text-[#9b9a97]">
           加载中…
         </div>
-      ) : authed ? (
-        <AppMain
-          onSessionExpired={handleSessionExpired}
-          onLogout={() => {
-            pb.authStore.clear()
-            setAuthed(false)
-          }}
-        />
       ) : (
-        <Login
-          onAuthed={() => {
-            // 只有会话有效且邮箱已验证才进主界面。Login 回调时若仍未验证，保持停在登录页。
-            if (pb.authStore.isValid && pb.authStore.record?.verified) {
-              setAuthed(true)
-            }
-          }}
-        />
+        <div
+          className={`transition-opacity duration-500 ease-out ${
+            gateOpaque ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          {authed ? (
+            needsOnboarding ? (
+              <Onboarding onComplete={finishOnboarding} />
+            ) : (
+              <AppMain
+                onSessionExpired={handleSessionExpired}
+                onLogout={() => {
+                  pb.authStore.clear()
+                  setGateOpaque(true)
+                  setNeedsOnboarding(false)
+                  setAuthed(false)
+                }}
+              />
+            )
+          ) : (
+            <Login onAuthed={enterAuthedWithFade} />
+          )}
+        </div>
       )}
 
       <CenterModal

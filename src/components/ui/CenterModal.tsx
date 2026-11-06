@@ -5,10 +5,10 @@
  * 打开：opacity + 轻微 scale；关闭：先淡出再卸载（约 300ms）。
  * 关闭：点遮罩 / Escape / 系统返回键（modalDismissGate）。
  */
-import { useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { registerModalDismiss } from '@/hooks/modalDismissGate'
+import { useOverlayPresence } from '@/hooks/useOverlayPresence'
 
 type CenterModalProps = {
   /** 是否打开；false 时整棵 Portal 不渲染 */
@@ -34,10 +34,8 @@ type CenterModalProps = {
   children: ReactNode
 }
 
-const EXIT_MS = 280
-
 /**
- * @description 居中 Modal 容器
+ * @description 居中 Modal 容器：遮罩淡入 + 卡片 scale/opacity。
  */
 export default function CenterModal({
   open,
@@ -53,19 +51,7 @@ export default function CenterModal({
   size = 'default',
   children,
 }: CenterModalProps) {
-  const [mounted, setMounted] = useState(open)
-  const [shown, setShown] = useState(false)
-
-  useEffect(() => {
-    if (open) {
-      setMounted(true)
-      const frame = window.requestAnimationFrame(() => setShown(true))
-      return () => window.cancelAnimationFrame(frame)
-    }
-    setShown(false)
-    const timer = window.setTimeout(() => setMounted(false), EXIT_MS)
-    return () => window.clearTimeout(timer)
-  }, [open])
+  const { mounted, shown } = useOverlayPresence(open)
 
   useEffect(() => {
     if (!open || !dismissible) return
@@ -111,7 +97,7 @@ export default function CenterModal({
         role="dialog"
         aria-modal="true"
         aria-label={title || '对话框'}
-        className={`relative z-10 w-full rounded-2xl border border-[#e8e8e3] bg-white shadow-[0_12px_40px_rgba(55,53,47,0.08)] transition-[opacity,transform] duration-300 ease-out ${
+        className={`relative z-10 w-full rounded-2xl border border-[#e8e8e3] bg-white shadow-[0_12px_40px_rgba(55,53,47,0.08)] transition-[opacity,transform] duration-300 ease-out will-change-transform ${
           size === 'lg' ? 'max-w-md' : 'max-w-sm'
         } ${overflowVisible ? 'overflow-visible' : 'overflow-hidden'} ${
           shown ? 'scale-100 opacity-100' : 'scale-95 opacity-0'

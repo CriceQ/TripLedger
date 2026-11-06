@@ -4,15 +4,17 @@
  * 打开瞬间手指仍在屏幕上时，松开可能立刻点到菜单项——用 INTERACT_DELAY_MS
  * 延迟可交互，吞掉「打开手势」的同一次 click。
  * 关闭：点遮罩 / Escape / 系统返回键（modalDismissGate）。无 Emoji，图标为纯线框 SVG。
+ * UI：拖拽条 + 弱化标题 + 小号图标，贴近 iOS / 微信底栏质感。
  */
 import { createPortal } from 'react-dom'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { registerModalDismiss } from '@/hooks/modalDismissGate'
+import { OVERLAY_EXIT_MS, useOverlayPresence } from '@/hooks/useOverlayPresence'
 
 export type ActionSheetItem = {
   label: string
   onClick: () => void
-  /** 左侧线框图标（w-5 h-5） */
+  /** 左侧线框图标；外层统一缩到约 18px */
   icon?: ReactNode
   /** 危险操作（如删除）用浅红字与图标色 */
   danger?: boolean
@@ -25,34 +27,25 @@ type ActionSheetProps = {
   onClose: () => void
 }
 
-const INTERACT_DELAY_MS = 280
-const EXIT_MS = 280
+const INTERACT_DELAY_MS = OVERLAY_EXIT_MS
 
 /**
- * @description 底部操作菜单弹层
+ * @description 底部操作菜单弹层：遮罩淡入 + 面板自下而上滑入。
  */
 export default function ActionSheet({ open, title, actions, onClose }: ActionSheetProps) {
-  const [mounted, setMounted] = useState(open)
-  const [shown, setShown] = useState(false)
+  const { mounted, shown } = useOverlayPresence(open)
   const interactiveRef = useRef(false)
 
   useEffect(() => {
-    if (open) {
+    if (!open) {
       interactiveRef.current = false
-      setMounted(true)
-      const frame = window.requestAnimationFrame(() => setShown(true))
-      const timer = window.setTimeout(() => {
-        interactiveRef.current = true
-      }, INTERACT_DELAY_MS)
-      return () => {
-        window.cancelAnimationFrame(frame)
-        window.clearTimeout(timer)
-      }
+      return
     }
-    setShown(false)
     interactiveRef.current = false
-    const exitTimer = window.setTimeout(() => setMounted(false), EXIT_MS)
-    return () => window.clearTimeout(exitTimer)
+    const timer = window.setTimeout(() => {
+      interactiveRef.current = true
+    }, INTERACT_DELAY_MS)
+    return () => window.clearTimeout(timer)
   }, [open])
 
   useEffect(() => {
@@ -92,25 +85,30 @@ export default function ActionSheet({ open, title, actions, onClose }: ActionShe
         role="dialog"
         aria-modal="true"
         aria-label={title || '操作'}
-        className={`relative z-10 w-full max-w-lg overflow-hidden rounded-t-2xl bg-white shadow-[0_-8px_30px_rgba(0,0,0,0.08)] transition-transform duration-300 ease-out ${
+        className={`relative z-10 w-full max-w-lg overflow-hidden rounded-t-2xl bg-white shadow-[0_-8px_30px_rgba(0,0,0,0.08)] transition-transform duration-300 ease-out will-change-transform ${
           shown ? 'translate-y-0' : 'translate-y-full'
         }`}
-        style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+        style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
         onClick={(event) => event.stopPropagation()}
       >
+        <div className="flex justify-center pt-3 pb-1" aria-hidden="true">
+          <span className="h-1 w-8 rounded-full bg-gray-200" />
+        </div>
         {title ? (
-          <div className="border-b border-gray-100 px-5 py-3">
-            <p className="truncate text-center text-sm font-light text-[#787774]">{title}</p>
-          </div>
-        ) : null}
-        <div className="flex flex-col">
+          <p className="truncate px-5 pb-2.5 pt-1 text-center text-xs font-light text-[#94a3b8]">
+            {title}
+          </p>
+        ) : (
+          <div className="h-1" aria-hidden="true" />
+        )}
+        <div className="flex flex-col border-t border-gray-100">
           {actions.map((action, index) => {
             const isLast = index === actions.length - 1
             return (
               <button
                 key={action.label}
                 type="button"
-                className={`flex w-full items-center gap-3 px-5 py-3.5 text-left text-base font-light transition-opacity active:opacity-70 ${
+                className={`flex w-full items-center gap-3 px-5 py-3.5 text-left text-sm font-light transition-opacity active:opacity-70 ${
                   isLast ? '' : 'border-b border-gray-100'
                 } ${action.danger ? 'text-[#e8a0a8]' : 'text-[#4a5568]'}`}
                 onClick={() =>
@@ -122,14 +120,14 @@ export default function ActionSheet({ open, title, actions, onClose }: ActionShe
               >
                 {action.icon ? (
                   <span
-                    className={`inline-flex h-5 w-5 shrink-0 items-center justify-center ${
+                    className={`inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center [&>svg]:h-full [&>svg]:w-full ${
                       action.danger ? 'text-[#e8a0a8]' : 'text-[#4a5568]'
                     }`}
                   >
                     {action.icon}
                   </span>
                 ) : null}
-                <span className="min-w-0 flex-1">{action.label}</span>
+                <span className="min-w-0 flex-1 leading-none">{action.label}</span>
               </button>
             )
           })}

@@ -153,6 +153,26 @@ export function TrashIcon({ className = LINE_ICON }: { className?: string }) {
   )
 }
 
+/** Lucide 风格：退出登录 */
+export function LogOutIcon({ className = LINE_ICON }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="m16 17 5-5-5-5" />
+      <path d="M21 12H9" />
+    </svg>
+  )
+}
+
 /** 列表双排序切换旁的上下箭头；flipped 时旋转示意当前模式 */
 export function SortArrowIcon({ flipped = false }: { flipped?: boolean }) {
   return (

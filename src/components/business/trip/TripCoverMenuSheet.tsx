@@ -5,8 +5,6 @@ import {
   ShareIcon,
   TrashIcon,
 } from '@/components/layout/icons'
-import { splitTripName } from '@/utils/tripCover'
-
 type TripCoverMenuSheetProps = {
   tripName: string | null
   onClose: () => void
@@ -28,7 +26,6 @@ export default function TripCoverMenuSheet({
   return (
     <ActionSheet
       open={Boolean(tripName)}
-      title={tripName ? splitTripName(tripName).city : undefined}
       onClose={onClose}
       actions={[
         {

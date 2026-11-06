@@ -14,6 +14,7 @@ import {
   type ExpenseLogChangeRow,
 } from '@/api/expenseLogs'
 import { registerModalDismiss } from '@/hooks/modalDismissGate'
+import { useOverlayPresence } from '@/hooks/useOverlayPresence'
 
 type ExpenseHistorySheetProps = {
   open: boolean
@@ -118,27 +119,17 @@ export default function ExpenseHistorySheet({
   expenseId,
   onClose,
 }: ExpenseHistorySheetProps) {
-  const [mounted, setMounted] = useState(open)
-  const [shown, setShown] = useState(false)
+  const { mounted, shown } = useOverlayPresence(open)
   const [loading, setLoading] = useState(false)
   const [logs, setLogs] = useState<ExpenseLog[]>([])
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (open) {
-      setMounted(true)
-      const frame = window.requestAnimationFrame(() => setShown(true))
-      return () => window.cancelAnimationFrame(frame)
-    }
-    setShown(false)
-    const timer = window.setTimeout(() => {
-      setMounted(false)
-      setLogs([])
-      setError('')
-      setLoading(false)
-    }, 280)
-    return () => window.clearTimeout(timer)
-  }, [open])
+    if (open || mounted) return
+    setLogs([])
+    setError('')
+    setLoading(false)
+  }, [open, mounted])
 
   useEffect(() => {
     if (!open || !expenseId.trim()) return
@@ -194,7 +185,7 @@ export default function ExpenseHistorySheet({
         role="dialog"
         aria-modal="true"
         aria-label="账单修改记录"
-        className={`relative z-10 flex max-h-[70vh] w-full max-w-lg flex-col rounded-t-2xl border border-[#d4d4cf]/80 bg-[#fafaf8] transition-transform duration-300 ease-out ${
+        className={`relative z-10 flex max-h-[70vh] w-full max-w-lg flex-col rounded-t-2xl border border-[#d4d4cf]/80 bg-[#fafaf8] transition-transform duration-300 ease-out will-change-transform ${
           shown ? 'translate-y-0' : 'translate-y-full'
         }`}
         style={{ paddingBottom: 'max(1rem, var(--sab, 0px))' }}

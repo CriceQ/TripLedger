@@ -28,6 +28,7 @@ import {
 } from '@/api/spaces'
 import { ensureTrips, fetchTrips, normalizeTripBudget } from '@/api/trips'
 import type { Expense } from '@/types'
+import { clearLogoutLocalCaches } from '@/lib/logoutCleanup'
 import { sortExpenses } from '@/utils/tripOverview'
 
 /** 账单/行程控制器注入点（避免与 useExpensesController 循环依赖） */
@@ -172,12 +173,14 @@ export function useSpaceSession({
   )
 
   /**
-   * 退出登录：退订账单和行程的实时通道，清掉本地会话，并通知外层门闸。
+   * 退出登录：退订实时通道、清会话与本机草稿缓存，再通知外层门闸。
    */
   function handleLogout() {
     void pb.collection('expenses').unsubscribe('*')
     void pb.collection('trips').unsubscribe('*')
     pb.authStore.clear()
+    // 草稿 / pending / 本地账单镜像留给下一用户会串数据；邮箱记忆单独保留。
+    clearLogoutLocalCaches()
     // 必须显式通知外层 App。切换 PocketBase 地址后，authStore.onChange 可能还绑在旧客户端上，清会话不一定触发它。
     onLogout()
   }

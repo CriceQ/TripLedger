@@ -546,3 +546,33 @@ export function subscribeFx(onStoreChange: () => void): () => void {
     fxListeners.delete(onStoreChange)
   }
 }
+
+/** 仅记住上次登录邮箱；绝不存密码 */
+const REMEMBERED_EMAIL_KEY = 'shilv.rememberedEmail'
+
+/**
+ * @description 读取上次成功登录留下的邮箱；无则空串。
+ */
+export function loadRememberedEmail(): string {
+  try {
+    return localStorage.getItem(REMEMBERED_EMAIL_KEY)?.trim() ?? ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * @description 登录成功后只持久化邮箱（小写规范化空白）；空串则删除。
+ */
+export function saveRememberedEmail(email: string): void {
+  const next = email.trim()
+  try {
+    if (!next) {
+      localStorage.removeItem(REMEMBERED_EMAIL_KEY)
+      return
+    }
+    localStorage.setItem(REMEMBERED_EMAIL_KEY, next)
+  } catch {
+    /* ignore */
+  }
+}

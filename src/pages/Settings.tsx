@@ -6,7 +6,6 @@
  * Android 下载 APK 再调起安装；iOS 打开 App Store。更换服务器成功后立刻登出，避免旧 token 打到新 PocketBase。
  */
 import { useState } from 'react'
-import SettingsLogoutSection from '@/components/business/settings/SettingsLogoutSection'
 import SettingsPreferencesSection from '@/components/business/settings/SettingsPreferencesSection'
 import SettingsProfileSection from '@/components/business/settings/SettingsProfileSection'
 import SettingsVerifyBanner from '@/components/business/settings/SettingsVerifyBanner'
@@ -36,11 +35,14 @@ export default function Settings({ onLogout }: SettingsProps) {
         <p className="mt-1 text-xs font-light text-[#9ca3af]">个人中心</p>
       </header>
 
-      <div className="space-y-6 px-6">
+      <div className="space-y-6 px-6 pb-10">
         <SettingsVerifyBanner busy={busy} setBusy={setBusy} />
-        <SettingsProfileSection busy={busy} setBusy={setBusy} />
+        <SettingsProfileSection
+          busy={busy}
+          setBusy={setBusy}
+          onLogout={onLogout}
+        />
         <SettingsPreferencesSection onLogout={onLogout} updateFlow={updateFlow} />
-        <SettingsLogoutSection onLogout={onLogout} />
       </div>
     </div>
   )

@@ -102,10 +102,10 @@ export function SettingsPreferencesMainRows() {
                     type="button"
                     className="flex w-full items-center justify-between border-b border-[#f1f5f9] py-3.5 text-left last:border-b-0 active:opacity-70"
                     onClick={() => {
+                      if (option.value === defaultChartType) return
                       setDefaultChartType(option.value)
                       saveDefaultChartType(option.value)
-                      setChartOpen(false)
-                      showToast(`默认统计图已设为${option.short}`)
+                      showToast(`已切换为${option.label}`)
                     }}
                   >
                     <span

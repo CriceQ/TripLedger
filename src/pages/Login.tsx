@@ -17,6 +17,7 @@ import { PendingVerifyPanel } from '@/components/business/auth/PendingVerifyPane
 import { RegisterPanel } from '@/components/business/auth/RegisterPanel'
 import { showToast } from '@/components/ui/Toast'
 import { clearPendingAuth, readPendingAuth, usePendingAuth } from '@/hooks/usePendingAuth'
+import { loadRememberedEmail, saveRememberedEmail } from '@/lib/storage'
 import {
   formatAuthError,
   isEmailAlreadyRegistered,
@@ -41,11 +42,15 @@ export default function Login({ onAuthed }: LoginProps) {
   // 刷新后 session 里还有待验证凭据就停在 pending，避免用户以为注册丢了
   const [phase, setPhase] = useState<Phase>(() => (initialPending ? 'pending' : 'login'))
   const [displayName, setDisplayName] = useState('')
-  // 没有暂存邮箱时用空串，保证受控 input 的 value 不是 undefined
-  const [email, setEmail] = useState(() => initialPending?.email ?? '')
+  // pending 优先；否则回填上次登录邮箱（只存邮箱，不存密码）
+  const [email, setEmail] = useState(
+    () => initialPending?.email ?? loadRememberedEmail(),
+  )
   const [password, setPassword] = useState(() => initialPending?.password ?? '')
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [busy, setBusy] = useState(false)
+  /** 登录 API 已成功：按钮锁定为「登录成功...」，短延迟后再 onAuthed 做淡入 */
+  const [loginSucceeded, setLoginSucceeded] = useState(false)
   const [forceServerConfig, setForceServerConfig] = useState(() =>
     needsForcedServerConfig(),
   )
@@ -114,6 +119,7 @@ export default function Login({ onAuthed }: LoginProps) {
     }
 
     setBusy(true)
+    let didSucceed = false
     try {
       if (phase === 'register') {
         try {
@@ -194,8 +200,16 @@ export default function Login({ onAuthed }: LoginProps) {
         return
       }
       clearPendingAuth()
-      showToast('登录成功')
+      saveRememberedEmail(identity)
+      didSucceed = true
+      setLoginSucceeded(true)
+      showToast('欢迎回来')
+      // 先让用户看清成功态，再由 App 淡出登录页并切入主界面
+      await new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 600)
+      })
       onAuthed()
+      return
     } catch (error) {
       // authWithPassword 失败：密码错直接提示；未验证则发信并进 pending；其余用 formatAuthError
       if (isFailedAuthenticate(error) && !isUnverifiedAuthError(error)) {
@@ -215,7 +229,8 @@ export default function Login({ onAuthed }: LoginProps) {
       }
       showToast(`登录失败：${formatAuthError(error, 'login')}`)
     } finally {
-      setBusy(false)
+      // 成功路径保持按钮「登录成功...」直到卸载，不要把 busy 清掉
+      if (!didSucceed) setBusy(false)
     }
   }
 
@@ -271,6 +286,8 @@ export default function Login({ onAuthed }: LoginProps) {
       password={password}
       setPassword={setPassword}
       busy={busy}
+      succeeded={loginSucceeded}
+      focusPassword={Boolean(email.trim()) && !password && !loginSucceeded}
       setPhase={setPhase}
       setPasswordConfirm={setPasswordConfirm}
       setDisplayName={setDisplayName}
