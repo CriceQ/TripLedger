@@ -1,4 +1,8 @@
 /**
+ * @deprecated Schema 部分已收编到 pb_migrations/。
+ * 本脚本仅保留「业务数据回填 / 清理」用途；不要用它代替迁移加字段。
+ */
+/**
  * 用途：给账本相关关系打开 cascadeDelete，并清理孤儿行程。
  * 覆盖 trips.space、expenses.space、space_members.space，以及已存在的 expenses.trip；
  * 必要时补 trips.space，按账单回填行程所属账本，再删除无账本或无账单的行程。

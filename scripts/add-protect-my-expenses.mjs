@@ -1,4 +1,8 @@
 /**
+ * @deprecated Schema 已收编到 pb_migrations/。请勿再对生产库执行本脚本。
+ * 新变更请新增官方迁移文件；数据回填类运维见 scripts/README.md。
+ */
+/**
  * 用途：为 users 集合增加 Boolean 字段 `protectMyExpenses`（默认 false）。
  * 开启后，同账本其他人不可改删该用户创建的账单（前端按 expand.createdBy 判断）。
  *

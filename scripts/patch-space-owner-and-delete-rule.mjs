@@ -1,4 +1,8 @@
 /**
+ * @deprecated Schema 已收编到 pb_migrations/。请勿再对生产库执行本脚本。
+ * 新变更请新增官方迁移文件；数据回填类运维见 scripts/README.md。
+ */
+/**
  * 用途：补 spaces.owner 并按最早成员回填；把 space_members.deleteRule 收成只能删自己。
  * 不修改 spaces 自身的 update / delete（那一步见 enable-space-owner-and-leave-rules 或 patch-spaces-owner-rules）。
  *

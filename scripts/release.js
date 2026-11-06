@@ -22,6 +22,8 @@ import {
 } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { stdin as input, stdout as output } from 'node:process'
+import readline from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -167,6 +169,60 @@ function readArgNotes() {
   // npm run release -- "desc" → argv 里在 -- 之后；直接 node 时为 argv[2..]
   const args = process.argv.slice(2).filter((a) => a !== '--')
   return args.join(' ').trim()
+}
+
+/**
+ * 发版前 Schema 闸门：有库表变更时必须先完成服务端迁移，再打客户端包。
+ * 跳过方式：RELEASE_SKIP_SCHEMA_GATE=1（仅自动化/紧急场景）。
+ */
+async function confirmSchemaMigrationGate() {
+  if (String(process.env.RELEASE_SKIP_SCHEMA_GATE || '').trim() === '1') {
+    log(c.yellow, '⚠ 已跳过 Schema 闸门（RELEASE_SKIP_SCHEMA_GATE=1）')
+    return
+  }
+
+  const rl = readline.createInterface({ input, output })
+  try {
+    const ans = await rl.question(
+      `${c.yellow}⚠️ 本次更新是否包含 PocketBase 的 Schema 变更（加表/加字段）？(y/N) ${c.reset}`,
+    )
+    if (!/^y(es)?$/i.test(String(ans || '').trim())) {
+      log(c.dim, '（无 Schema 变更，继续客户端发版）')
+      return
+    }
+
+    console.log('')
+    log(c.yellow, '请先完成服务端数据库迁移，再继续打包：')
+    log(
+      c.dim,
+      '  1) 将最新代码/镜像部署到服务器（pb_migrations 已打进镜像）',
+    )
+    log(
+      c.dim,
+      '  2) 重建并启动容器后，PocketBase serve 会自动执行未应用迁移',
+    )
+    log(
+      c.dim,
+      '  3) 或进入容器手动执行：./pocketbase migrate up 后重启 serve',
+    )
+    log(
+      c.dim,
+      '  详情见 docs/DEPLOYMENT.md「数据库变更与升级」',
+    )
+    console.log('')
+
+    const done = await rl.question(
+      `${c.yellow}已确认服务端迁移完成？继续客户端发版 (y/N) ${c.reset}`,
+    )
+    if (!/^y(es)?$/i.test(String(done || '').trim())) {
+      fail(
+        '已中止发版：请先登录服务器完成迁移（migrate up / 重建容器）后再运行 npm run release',
+      )
+    }
+    log(c.green, '✓ 已确认 Schema 迁移完成，继续客户端发版')
+  } finally {
+    rl.close()
+  }
 }
 
 function gitLastCommitMessage() {
@@ -397,6 +453,9 @@ async function main() {
   }
 
   log(c.bold, '\n═══ 拾旅一键发版 ═══\n')
+
+  // 0) Schema 闸门（在升版本 / build / 打 APK 之前）
+  await confirmSchemaMigrationGate()
 
   // 1) 升版本
   const { version } = bumpVersions()

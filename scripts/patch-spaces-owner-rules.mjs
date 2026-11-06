@@ -1,4 +1,8 @@
 /**
+ * @deprecated Schema 已收编到 pb_migrations/。请勿再对生产库执行本脚本。
+ * 新变更请新增官方迁移文件；数据回填类运维见 scripts/README.md。
+ */
+/**
  * 用途：把 spaces 的 updateRule / deleteRule 收成仅当前 owner。不回填 owner，不改其他集合。
  *
  * 前置环境变量：ADMIN_EMAIL、ADMIN_PASSWORD（必填，不读取 PB_ADMIN_*）

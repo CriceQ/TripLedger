@@ -32,6 +32,10 @@ RUN curl -fsSL \
 # Vite dist → PocketBase static hosting
 COPY --from=builder /app/dist /app/pb_public
 
+# Schema migrations：serve 启动时自动 migrate up（勿被空目录 volume 盖住）
+COPY pb_migrations /app/pb_migrations
+
 EXPOSE 8090
 
+# serve 会自动执行 pb_migrations 中尚未应用的迁移
 CMD ["./pocketbase", "serve", "--http=0.0.0.0:8090"]

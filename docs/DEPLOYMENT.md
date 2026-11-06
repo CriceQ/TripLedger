@@ -20,11 +20,11 @@ docker compose up -d --build
 然后：
 
 1. 打开 `http://服务器IP:8090/_/`，创建 PocketBase 管理员  
-2. 按 [scripts/README.md](../scripts/README.md) 导入集合与访问规则（**首次部署必要**）  
+2. 首次：用 [scripts/setup-pb.cjs](../scripts/setup-pb.cjs) 初始化基础集合与规则；镜像内 `pb_migrations/` 会在 `serve` 时自动补齐后续 Schema  
 3. 网页版：`http://服务器IP:8090/`  
 4. 扫码页：`http://服务器IP:8090/connect.html`  
 
-数据目录挂载为 `./pb_data`（或生产机上的绝对路径）。升级时保留该目录即可不丢库：
+数据目录挂载为 `./pb_data`（或生产机上的绝对路径）。升级时保留该目录即可不丢库；`pb_migrations` 变更随镜像生效：
 
 ```bash
 git pull
@@ -180,7 +180,72 @@ git push origin v1.2.41
 
 ---
 
+## 四、数据库变更与升级
+
+Schema 变更统一放在仓库根目录 [`pb_migrations/`](../pb_migrations/)（PocketBase 官方 JS Migration）。  
+**不要再**用 `scripts/add-*.mjs` / `scripts/patch-*.mjs` 改线上库（已收编；仅数据回填类脚本可保留作运维）。
+
+### 自动迁移（推荐）
+
+生产 `docker-compose.prod.yml` **不挂载**宿主机 `pb_migrations`，迁移文件由镜像 `COPY` 打入 `/app/pb_migrations`。
+
+服务端有 Schema 更新时：
+
+```bash
+cd /opt/tripledger   # 或你的部署目录
+git pull
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+PocketBase 容器执行 `serve` 时会**自动**对尚未应用的迁移跑 `migrate up`，一般无需手工操作。
+
+本地开发（`docker-compose.yml`）会把 `./pb_migrations` 挂进容器，改迁移后重启容器即可。
+
+### 与客户端发版的顺序
+
+1. 合并并部署含新 `pb_migrations` 的服务端镜像（上一步）  
+2. 确认迁移成功（见下节「如何验证」）  
+3. 再跑 `npm run release` 打 APK  
+
+`npm run release` 在升版本 / `build` / 打 APK **之前**会强制询问是否含 Schema 变更；答 `y` 时须确认服务端已迁移，否则中止发版。
+
+### 手动迁移（排障）
+
+若自动迁移未生效，可进容器执行：
+
+```bash
+docker exec -it tripledger ./pocketbase migrate up
+docker restart tripledger
+```
+
+`migrate up` 后需要重启 `serve`，以便刷新集合缓存。
+
+### 如何验证
+
+```bash
+# 容器日志里应出现 Applied … 或无新迁移可应用
+docker logs tripledger 2>&1 | tail -n 80
+
+# 在 Admin UI：http://服务器/_/ → Collections，确认新字段/新表已存在
+# 或查内部表（只读排查）：
+docker exec -it tripledger ./pocketbase migrate history
+```
+
+首次把历史散装脚本收编进 `pb_migrations` 时：迁移文件写成**幂等**（字段已存在则跳过）。生产库若早已改过 Schema，首次部署只会写入 `_migrations` 历史、不会重复加字段。
+
+### 新增迁移的开发流程
+
+```bash
+# 本机或容器内
+./pocketbase migrate create "add_xxx_field"
+# 编辑 pb_migrations/<timestamp>_add_xxx_field.js
+# 提交仓库 → 发服务端镜像 → 再发客户端
+```
+
+---
+
 ## 相关文档
 
 - [DEVELOPMENT.md](./DEVELOPMENT.md) — 本机与跨设备开发  
 - [SECURITY.md](./SECURITY.md) — 密钥与敏感文件规范  
+- [pb_migrations/README.md](../pb_migrations/README.md) — 迁移目录约定

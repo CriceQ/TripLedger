@@ -1,4 +1,8 @@
 /**
+ * @deprecated Schema 部分已收编到 pb_migrations/。
+ * 本脚本仅保留「业务数据回填 / 清理」用途；不要用它代替迁移加字段。
+ */
+/**
  * 用途：补 spaces.owner（按最早一名成员回填），并收紧退出与账本改删规则。
  *   1) 没有 owner 时新增指向 users 的关系（不级联删除用户）
  *   2) space_members.deleteRule 改为只能删除自己的成员记录

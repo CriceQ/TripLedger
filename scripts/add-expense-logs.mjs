@@ -1,4 +1,8 @@
 /**
+ * @deprecated Schema 已收编到 pb_migrations/。请勿再对生产库执行本脚本。
+ * 新变更请新增官方迁移文件；数据回填类运维见 scripts/README.md。
+ */
+/**
  * 用途：创建 expense_logs 集合（账单修改审计）。
  * 字段：expense → expenses（cascadeDelete）、action、user → users、details（json）
  * 规则：同账本成员可读可写创建；禁止普通更新；删除靠级联或成员删除。

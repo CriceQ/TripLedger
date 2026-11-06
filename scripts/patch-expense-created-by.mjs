@@ -1,4 +1,8 @@
 /**
+ * @deprecated Schema 已收编到 pb_migrations/。请勿再对生产库执行本脚本。
+ * 新变更请新增官方迁移文件；数据回填类运维见 scripts/README.md。
+ */
+/**
  * Add expenses.createdBy -> users relation (optional).
  *
  *   set ADMIN_EMAIL=...

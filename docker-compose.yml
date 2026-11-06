@@ -8,3 +8,5 @@ services:
     volumes:
       # PocketBase data (users, collections, files) — keep across upgrades
       - ./pb_data:/app/pb_data
+      # 本地开发可直接改仓库里的迁移而不必每次重建镜像
+      - ./pb_migrations:/app/pb_migrations

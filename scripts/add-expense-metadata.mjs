@@ -1,4 +1,8 @@
 /**
+ * @deprecated Schema 已收编到 pb_migrations/。请勿再对生产库执行本脚本。
+ * 新变更请新增官方迁移文件；数据回填类运维见 scripts/README.md。
+ */
+/**
  * 用途：为 expenses 集合增加可选 JSON 字段 `metadata`（分类专属扩展）。
  * 前置：ADMIN_EMAIL、ADMIN_PASSWORD；可选 PB_URL（默认 http://127.0.0.1:8090）。
  * 说明：若无超管密码，也可在服务器上对 pb_data/data.db 做等价 schema 补丁（见运维记录）。

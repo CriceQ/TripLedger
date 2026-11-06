@@ -1,4 +1,8 @@
 /**
+ * @deprecated Schema 已收编到 pb_migrations/。请勿再对生产库执行本脚本。
+ * 新变更请新增官方迁移文件；数据回填类运维见 scripts/README.md。
+ */
+/**
  * 用途：让成员列表能稳定排序，并允许同账本成员互相看到用户资料（expand:user）。
  *   1) 给 space_members 补 autodate 的 created / updated
  *   2) 放宽 users 的 listRule / viewRule 为「本人或同账本成员」
