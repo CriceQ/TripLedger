@@ -30,12 +30,15 @@ export function saveCurrentSpaceId(id: string | null): void {
 }
 
 /**
- * @deprecated 遗留：按用户名拼「xx的账本」。UI 标题禁止再用；仅 reclaim 启发式匹配旧数据。
- * @param name 用户展示名
- * @returns 拼接后的旧式账本名
+ * @description
+ * 个人默认账本命名：有展示名则「{名}的账本」，否则「我的账本」。
+ * 仅用于**新建**首本/兜底本；列表标题仍只信库内 `spaces.name`，禁止在 UI 里动态改写。
+ * @param name 用户昵称或邮箱前缀
+ * @returns 账本名称
  */
 export function spaceNameFromUser(name?: string | null): string {
-  const label = name?.trim() || '我'
+  const label = name?.trim()
+  if (!label || label === '我') return '我的账本'
   return `${label}的账本`
 }
 

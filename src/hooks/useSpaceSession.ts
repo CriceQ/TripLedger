@@ -290,7 +290,14 @@ export function useSpaceSession({
       let list = (await listUserSpaces(userId)).filter((item) => item.id !== removedSpaceId)
       // 最后一本也离开了就必须有默认账本，否则没有 spaceId，账单页无法继续用。
       if (list.length === 0) {
-        const created = await ensureDefaultSpace(userId)
+        const displayName = String(pb.authStore.record?.name ?? '').trim()
+        const emailPrefix = String(pb.authStore.record?.email ?? '')
+          .split('@')[0]
+          .trim()
+        const created = await ensureDefaultSpace(
+          userId,
+          displayName || emailPrefix || '我',
+        )
         list = [created]
       }
 

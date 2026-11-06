@@ -363,6 +363,7 @@ export function MainShell({
                             onExport={onExportAll}
                             onImportFile={onImportFile}
                             onManage={() => enterTripManageRef.current?.()}
+                            onCreateTrip={onCreateTrip}
                           />
                           <VerifyBanner />
                         </div>

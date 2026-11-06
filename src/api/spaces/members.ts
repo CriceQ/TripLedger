@@ -93,11 +93,10 @@ function toSpaceInfo(member: RecordModel): SpaceInfo | null {
  * @throws PB 权限/网络错误
  */
 export async function listUserSpaces(userId: string): Promise<SpaceInfo[]> {
+  // 不收窄 fields：过严的 expand.space.* 字段过滤会导致 name 丢失，UI 落成「未命名账本」
   const members = await pb.collection('space_members').getFullList({
     filter: `user = "${userId}"`,
     expand: 'space,space.owner',
-    fields:
-      '*,expand.space.id,expand.space.name,expand.space.owner,expand.space.expand.owner.id,expand.space.expand.owner.name,expand.space.expand.owner.email',
     requestKey: `user-spaces:${userId}`,
   })
   return members

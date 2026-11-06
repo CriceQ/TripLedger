@@ -198,26 +198,31 @@ html.barcode-scanner-active #root {
   transition: stroke 0.3s ease;
 }
 
-/* 足迹预算环流光：pathLength=100，一周 -100；略放慢以适配均匀描边后的观感 */
-@keyframes budget-ring-shimmer {
-  from {
-    stroke-dashoffset: 0;
+/* ≥80% 预算：透明度 + 光晕同步呼吸；--budget-glow 由组件按主题色注入 */
+@keyframes budget-ring-breath {
+  0%,
+  100% {
+    opacity: 0.3;
+    filter: drop-shadow(0 0 0 transparent);
   }
-  to {
-    stroke-dashoffset: -100;
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 6px var(--budget-glow, rgba(236, 72, 153, 0.6)));
   }
 }
 
-.budget-ring-shimmer {
-  animation: budget-ring-shimmer 3.2s linear infinite;
+.budget-ring-breath {
+  animation: budget-ring-breath 2.5s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .budget-ring-progress {
     transition: none;
   }
-  .budget-ring-shimmer {
+  .budget-ring-breath {
     animation: none;
+    opacity: 1;
+    filter: none;
   }
 }
 

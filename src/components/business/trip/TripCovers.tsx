@@ -328,8 +328,8 @@ export default function TripCovers({
           />
         </div>
       ) : (
-        <div className="mb-3 flex items-center justify-between gap-3 px-0.5">
-          <p className="min-w-0 truncate text-[11px] font-light text-[#9ca3af]">
+        <div className="mb-3 mt-0.5 flex items-center justify-between gap-3 px-0.5">
+          <p className="min-w-0 truncate text-[11px] font-light text-[#b0b7c0]">
             共 {cards.length} 本
           </p>
           <button
@@ -339,7 +339,7 @@ export default function TripCovers({
                 ? '当前按行程时间，点击改为按创建时间'
                 : '当前按创建时间，点击改为按行程时间'
             }
-            className="flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1 text-[11px] font-light text-[#9ca3af] transition-opacity active:opacity-60"
+            className="flex shrink-0 items-center gap-1 px-0.5 py-0.5 text-[11px] font-light text-[#b0b7c0] transition-opacity active:opacity-60"
             onClick={toggleTripSort}
           >
             <SortArrowIcon flipped={tripSortBy === 'created'} />

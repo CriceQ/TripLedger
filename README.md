@@ -76,7 +76,8 @@ curl -fsSL https://gitee.com/PencilSilent/trip-ledger/raw/main/tripledger_instal
 - 网页：`http://服务器IP:8090/` · 管理后台：`/_/` · App 扫码：`/connect.html`  
 - 停止 / 日志：`bash tripledger.sh stop` · `logs`  
 - **升级**：`bash tripledger.sh update`（在线 pull + 重建），或覆盖新的 `tripledger.tar` 再 `start`（`./pb_data` 不丢）  
-- **首次**：空库执行 `start` / `tripledger_install.sh` 即可（自动迁移 + 随机超管密码，见终端横幅；请自行在后台配 SMTP）  
+- **首次**：空库执行 `start` / `tripledger_install.sh` 即可（自动迁移 + 随机超管密码，见终端横幅）  
+- **邮件**：须在后台 Settings → Mail 配置 SMTP（推荐 QQ：`smtp.qq.com:587` + 授权码）；填法与测试见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#配置邮件settings--mail)  
 - **版本**：镜像含 `/server_version.json`，须与 App 版本一致，否则启动会拦截并提示升级 App 或 `docker compose pull`  
 
 

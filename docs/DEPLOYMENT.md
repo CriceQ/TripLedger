@@ -43,7 +43,44 @@ sudo bash tripledger_install.sh
 ```
 
 空库首次会自动：跑镜像内迁移 + 随机超管密码 + 探测局域网 IP 写入 Application URL；终端高亮打印凭证。  
-SMTP **不**自动配置——请登录后台 Settings → Mail 自行填写（否则用户收不到验证邮件）。
+SMTP **不**自动配置——请按下一节填写，否则用户收不到注册验证邮件。
+
+### 配置邮件（Settings → Mail）
+
+安装成功后，用横幅里的超管账号打开 `http://服务器IP:8090/_/` → **Settings → Mail**。  
+一键脚本不会写入 SMTP，必须人工配置一次。
+
+#### 推荐填写（以 QQ 邮箱为例）
+
+| 项 | 建议值 | 说明 |
+|----|--------|------|
+| Sender name | `拾旅` | 收件箱显示的发件人名称 |
+| Sender address | 你的 QQ 邮箱，如 `xxx@qq.com` | 须与开通 SMTP 的邮箱一致 |
+| Use SMTP mail server | **开启** | |
+| SMTP server host | `smtp.qq.com` | |
+| Port | `587` | 优先用 587；`465` 在部分环境会报 `EOF` |
+| Username | **同 Sender address**（完整邮箱） | **不能留空**，留空会导致发信失败 |
+| Password | QQ 邮箱 **授权码** | 不是 QQ 登录密码；在 QQ 邮箱网页 → 设置 → 账户 → POP3/SMTP 服务里生成 |
+| TLS | `Auto (StartTLS)`（587） | 若坚持用 465，需明确开启 SSL/TLS |
+| AUTH method | `PLAIN`（默认）即可 | |
+
+其它邮箱（163、企业邮等）把 Host/Port/Username 换成对应 SMTP 即可，逻辑相同。
+
+#### 常见坑
+
+1. **Username 为空**：界面允许空着，但 QQ SMTP 会失败；务必填完整邮箱。  
+2. **Password 用成登录密码**：必须用「授权码」。  
+3. **Port 465 出现 `Raw error: EOF`**：多为 TLS 握手被掐断；改为 `587` + `Auto (StartTLS)` 再保存重试。  
+4. **测试收件人写成 `admin@tripledger.local`**：这是本地假地址，外网 SMTP 发不出去；请填真实可收信的邮箱。
+
+#### 怎么测试
+
+1. 填完后先点 **Save changes**。  
+2. 点 **Send test email**。  
+3. Template 可选 **Verification**；Auth collection 选 `users`。  
+4. **To email address** 填你自己的真实邮箱（如刚才的 QQ）。  
+5. 点 **Send**；成功后再去 App 注册或点「重发验证邮件」验证整条链路。  
+6. 若仍失败：核对授权码、Username、端口/TLS；并确认服务器能访问外网 `smtp.qq.com:587`（公司网有时会拦出站 SMTP）。
 
 ### 手工目录（可选）
 

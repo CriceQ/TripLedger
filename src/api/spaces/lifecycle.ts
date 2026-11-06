@@ -6,7 +6,7 @@
  */
 import type { RecordModel } from 'pocketbase'
 import { pb } from '@/api/pocketbase'
-import { isPersonalSpaceName } from '@/api/spaces/labels'
+import { isPersonalSpaceName, spaceNameFromUser } from '@/api/spaces/labels'
 import { listUserSpaces, resolveSpaceOwnerId } from '@/api/spaces/members'
 import type { SpaceInfo } from '@/api/spaces/types'
 
@@ -185,18 +185,22 @@ export async function createSpace(userId: string, rawName: string): Promise<Spac
 }
 
 /**
- * @description 用户已无任何账本时的兜底：创建名为「默认账本」的私人账本（非注册首本）
+ * @description 用户已无任何账本时的兜底：再建一本个人默认账本（「我的账本」/「xx的账本」）
  * @param userId 当前用户
+ * @param displayName 可选展示名，用于拼默认账本名
  * @returns 已有列表首项，或新建的默认账本
  */
-export async function ensureDefaultSpace(userId: string): Promise<SpaceInfo> {
+export async function ensureDefaultSpace(
+  userId: string,
+  displayName?: string | null,
+): Promise<SpaceInfo> {
   const existing = await listUserSpaces(userId)
   if (existing.length > 0) return existing[0]
 
   if (!pb.authStore.isValid || pb.authStore.record?.id !== userId) {
     throw new Error('登录已失效，请重新登录')
   }
-  return createSpace(userId, '默认账本')
+  return createSpace(userId, spaceNameFromUser(displayName))
 }
 
 /**
@@ -401,17 +405,47 @@ export async function batchDissolvePrivateSpaces(
  * 创建前 authRefresh，是因为过期 token 常表现为「list 空 + create 泛型 Failed」，
  * 直接 refresh 可把错误收敛成明确的「请重新登录」。
  * @param userId 当前用户
- * @param displayName 传给 reclaim 匹配旧个人账本名（创建首本时故意不用它拼名称）
+ * @param displayName 用于 reclaim 匹配，以及新建首本名称（「xx的账本」/「我的账本」）
  * @returns 用户账本列表
  * @throws 登录失效或无权创建
  */
+/** 把库内 name 为空的自有账本补成「我的账本」/「xx的账本」（修复历史空名） */
+async function repairBlankOwnedSpaceNames(
+  userId: string,
+  spaces: SpaceInfo[],
+  displayName?: string | null,
+): Promise<boolean> {
+  const fallback = spaceNameFromUser(displayName)
+  let changed = false
+  for (const space of spaces) {
+    if (space.ownerId && space.ownerId !== userId) continue
+    try {
+      const raw = await pb.collection('spaces').getOne(space.id, {
+        fields: 'id,name,owner',
+        requestKey: `repair-space-name:${space.id}`,
+      })
+      if (String(raw.name ?? '').trim()) continue
+      const owner = String(raw.owner ?? '').trim()
+      if (owner && owner !== userId) continue
+      await pb.collection('spaces').update(space.id, { name: fallback })
+      changed = true
+    } catch {
+      // 单本修复失败不阻断登录
+    }
+  }
+  return changed
+}
+
 export async function ensureUserSpaces(
   userId: string,
   displayName?: string | null,
 ): Promise<SpaceInfo[]> {
   // 快路径：已有成员关系则跳过昂贵的 reclaim 扫库
   const existing = await listUserSpaces(userId)
-  if (existing.length > 0) return existing
+  if (existing.length > 0) {
+    const repaired = await repairBlankOwnedSpaceNames(userId, existing, displayName)
+    return repaired ? listUserSpaces(userId) : existing
+  }
 
   // 空成员：尝试找回误退的个人账本，再决定是否新建
   try {
@@ -434,11 +468,10 @@ export async function ensureUserSpaces(
     throw new Error('登录已失效，请重新登录')
   }
 
-  // 注册后系统首本固定「我的账本」；displayName 仅给 reclaim 用，此处显式丢弃防误用
-  void displayName
+  const spaceName = spaceNameFromUser(displayName)
   try {
     const space = await pb.collection('spaces').create({
-      name: '我的账本',
+      name: spaceName,
       owner: userId,
     })
     await pb.collection('space_members').create({

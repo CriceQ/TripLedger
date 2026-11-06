@@ -3,7 +3,7 @@
  * @description 空行程用虚线卡；有账时叠照片、底部白雾和合计。
  * 短按进明细；长按打开单条编辑；「…」打开单卡菜单；「管理」进多选后点选切换勾选。
  */
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useLongPress } from '@/hooks/useLongPress'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
 import { useBaseCurrency, useExchangeRates } from '@/hooks/useFx'
@@ -20,13 +20,10 @@ import { formatBaseApprox, sumToBase } from '@/utils/fx'
 
 /** Tailwind rounded-2xl = 16px */
 const CARD_RADIUS = 16
-/** 细边框：淡彩高光，不抢实景明信片 */
-const RING_STROKE = 4
-/** 流光比进度轨更细，像一颗流星 */
-const SHIMMER_STROKE = 2
-/** pathLength=100：极短光斑 + 大段空白 */
-const SHIMMER_DASH = 2.5
-const SHIMMER_GAP = 97.5
+/** 细线进度轨：克制描边，避免橡皮筋感 */
+const RING_STROKE = 2
+/** ≥80% 才呼吸，避免预算充足时抢戏 */
+const BREATH_RATIO = 0.8
 
 type BudgetTone = 'safe' | 'warn' | 'danger' | 'neutral'
 
@@ -104,7 +101,6 @@ export default function TripCard({
 }) {
   const shellRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
-  const shimmerMaskId = useId().replace(/:/g, '')
   const longPress = useLongPress(onLongPress, !selectMode, { fireOnRelease: false })
   const currencyMode = useCurrencyDisplayMode()
   const baseCurrency = useBaseCurrency()
@@ -224,28 +220,6 @@ export default function TripCard({
           viewBox={`0 0 ${size.w} ${size.h}`}
           preserveAspectRatio="none"
         >
-          <defs>
-            {/* 遮罩与进度轨同形：流光只出现在已完成段内 */}
-            <mask id={`budget-shimmer-mask-${shimmerMaskId}`}>
-              <rect
-                x={inset}
-                y={inset}
-                width={ringW}
-                height={ringH}
-                rx={ringRx}
-                ry={ringRx}
-                fill="none"
-                stroke="#fff"
-                strokeWidth={RING_STROKE + 2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                vectorEffect="nonScalingStroke"
-                pathLength={100}
-                strokeDasharray="100"
-                strokeDashoffset={dashOffset}
-              />
-            </mask>
-          </defs>
           {/* 底轨：纯色浅白；non-scaling-stroke 保证长短边同粗 */}
           <rect
             x={inset}
@@ -261,9 +235,13 @@ export default function TripCard({
             strokeLinejoin="round"
             vectorEffect="nonScalingStroke"
           />
-          {/* 进度轨：纯色分级变色 */}
+          {/* 进度轨：≥80% 时透明度+光晕呼吸，否则静态；线宽恒 2px */}
           <rect
-            className="budget-ring-progress"
+            className={
+              budgetRatio != null && budgetRatio >= BREATH_RATIO
+                ? 'budget-ring-progress budget-ring-breath'
+                : 'budget-ring-progress'
+            }
             x={inset}
             y={inset}
             width={ringW}
@@ -279,28 +257,12 @@ export default function TripCard({
             pathLength={100}
             strokeDasharray="100"
             strokeDashoffset={dashOffset}
+            style={
+              budgetRatio != null && budgetRatio >= BREATH_RATIO
+                ? ({ '--budget-glow': ringStroke } as CSSProperties)
+                : undefined
+            }
           />
-          {/* 流光：半透明白高光，沿进度段滑动 */}
-          {progressLen > 0 ? (
-            <rect
-              className="budget-ring-shimmer"
-              x={inset}
-              y={inset}
-              width={ringW}
-              height={ringH}
-              rx={ringRx}
-              ry={ringRx}
-              fill="none"
-              stroke="rgba(255,255,255,0.85)"
-              strokeWidth={SHIMMER_STROKE}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              vectorEffect="nonScalingStroke"
-              pathLength={100}
-              strokeDasharray={`${SHIMMER_DASH} ${SHIMMER_GAP}`}
-              mask={`url(#budget-shimmer-mask-${shimmerMaskId})`}
-            />
-          ) : null}
         </svg>
       ) : null}
 
