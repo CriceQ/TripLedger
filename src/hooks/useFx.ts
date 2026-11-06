@@ -8,7 +8,7 @@ import {
   loadExchangeRates,
   loadExchangeRatesMeta,
   subscribeFx,
-} from '@/storage'
+} from '@/lib/storage'
 import { ensureGlobalExchangeRates } from '@/utils/fetchExchangeRate'
 
 /**

@@ -6,7 +6,7 @@ import {
   isUsingDefaultPocketBaseUrl,
   needsForcedServerConfig,
 } from '@/api/pocketbase'
-import ServerConfigModal from '@/components/ui/ServerConfigModal'
+import ServerConfigModal from '@/components/business/system/ServerConfigModal'
 
 /** 下划线输入：透明底，聚焦时底边加深，和登录页轻量风格一致。 */
 const lineField =

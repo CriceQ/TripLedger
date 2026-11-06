@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { pb } from '@/api/pocketbase'
-import { loadDefaultCurrency } from '@/storage'
+import { loadDefaultCurrency } from '@/lib/storage'
 import {
   expenseProtectedToast,
   expenseProtectVerifyFailToast,

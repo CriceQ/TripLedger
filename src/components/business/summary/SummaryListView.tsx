@@ -1,7 +1,7 @@
 /**
  * @file 汇总卡文字列表视图（多币种副行 + 分类点）
  */
-import { getCategoryColor } from '@/theme'
+import { getCategoryColor } from '@/config/theme'
 import { formatAmountWithCurrency } from '@/utils/currencyDisplay'
 import type { CurrencyDisplayMode } from '@/utils/currencyDisplay'
 import type { CurrencySummary } from '@/components/business/summary/summaryModel'

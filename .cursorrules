@@ -45,3 +45,33 @@ Android `versionCode` 仅在正式发版时 +1，与上述 `versionName` 同步�
 - 任何涉及 Android 打包的终端命令，请直接依赖 `android/gradle.properties`（`org.gradle.java.home`）和 `android/local.properties`（`sdk.dir`）中配置的绝对路径，不要再尝试探测系统环境变量、不要先试 JAVA_HOME=JDK8 再重试。
 - 本机工具目录参考：`D:\private\project\Tool\`（含 `jdk21`、`jdk17`、`android-sdk`）。换机后只改上述两个 properties 文件中的绝对路径。
 - 详情见 `docs/DEVELOPMENT.md`「本地打包环境说明」。
+
+---
+
+# 拾旅 TripLedger 核心架构规范 (Cursor Rules)
+
+## 1. 文件体积红线（绝对不可逾越）
+- 任何新建的 `.tsx` 或 `.ts` 组件/Hook 文件，**硬上限为 200 行**。
+- 如果你在写代码过程中发现文件即将超过 200 行，**必须立刻停止**，主动将其拆分为子组件、子 Hook 或工具函数。绝不允许先写完再等我要求你拆分。
+
+## 2. 职责单一原则 (SRP)
+- **页面组件 (`pages/`)**：只负责获取数据、组合布局、传递 Props。不要在里面写复杂的网络请求或条件渲染。
+- **UI 组件 (`components/`)**：只负责接收 Props 和渲染界面，绝对不能包含 `PocketBase` 的 API 调用或复杂的全局状态逻辑。
+- **Hooks (`hooks/`)**：只负责管理状态、副作用和业务逻辑，不能返回 JSX。
+
+## 3. 自动拆分策略
+- 遇到大表单、长列表，默认将列表项（如 Card/Item）和表单字段抽离为独立组件。
+- 遇到 3 个以上的 `useState` 或复杂的 `useEffect`，自动抽离为自定义 Hook。
+- 遇到相同的 Tailwind 类名组合超过 3 次，自动抽离为公共常量或包装组件。
+
+## 4. 代码质量与性能
+- 严禁硬编码颜色值（如 `#4a5568`），优先使用 Tailwind 标准色或提取 theme token。
+- 传递给列表子组件（如 ExpenseItem）的回调函数，必须使用 `useCallback` 包裹，保证 `React.memo` 生效。
+- 时间格式化、金额格式化，必须使用 `src/utils/` 下的公共函数，严禁在组件内裸写。
+
+## 5. 自动自检机制
+- 每次你交付一段新代码或修改一个文件前，**必须在后台自行检查**：
+  1. 这个文件超过 200 行了吗？超了就立刻拆。
+  2. 里面的逻辑符合单一职责吗？不符合就抽离。
+  3. 有没有遗留的 `console.log`？有就删掉。
+- 如果你为了图省事违反了上述规则，请在回复中主动承认错误，并在下一步立刻重构。

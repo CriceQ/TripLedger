@@ -2,8 +2,8 @@
  * @file 设置 · 系统环境卡（服务器 / 检查更新）
  */
 import { useState } from 'react'
-import ServerConfigModal from '@/components/ui/ServerConfigModal'
-import UpdateModal from '@/components/ui/UpdateModal'
+import ServerConfigModal from '@/components/business/system/ServerConfigModal'
+import UpdateModal from '@/components/business/system/UpdateModal'
 import type { AppUpdateFlow } from '@/hooks/useAppUpdateFlow'
 import { getCurrentPocketBaseUrl } from '@/api/pocketbase'
 import SettingsAboutUpdateRow from '@/components/business/settings/SettingsAboutUpdateRow'

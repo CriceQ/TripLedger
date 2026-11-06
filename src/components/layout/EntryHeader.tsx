@@ -1,4 +1,4 @@
-import TripPills from '@/components/business/TripPills'
+import TripPills from '@/components/business/trip/TripPills'
 import { CurrentSpaceHint } from '@/components/layout/CurrentSpaceHint'
 
 /**

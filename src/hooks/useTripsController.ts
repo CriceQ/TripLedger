@@ -18,7 +18,7 @@ import {
   updateTripBudget,
 } from '@/api/trips'
 import { showToast } from '@/components/ui/Toast'
-import { loadCurrentTrip, saveCurrentTrip } from '@/storage'
+import { loadCurrentTrip, saveCurrentTrip } from '@/lib/storage'
 import type { Expense } from '@/types'
 import { compareTripNamesByPeriodDesc } from '@/utils/tripCover'
 import { sortExpenses } from '@/utils/tripOverview'

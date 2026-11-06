@@ -11,7 +11,7 @@ import {
   loadExchangeRatesMeta,
   saveExchangeRates,
   saveExchangeRatesMeta,
-} from '@/storage'
+} from '@/lib/storage'
 
 const API_BASE = 'https://open.er-api.com/v6/latest'
 

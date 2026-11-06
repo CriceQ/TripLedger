@@ -8,7 +8,7 @@ import {
 } from 'react'
 import PullToRefresh from 'react-simple-pull-to-refresh'
 import ExpenseList from '@/components/business/expense/ExpenseList'
-import SettlementModal from '@/components/business/SettlementModal'
+import SettlementModal from '@/components/business/shared/SettlementModal'
 import Summary from '@/components/business/Summary'
 import {
   PullRefreshHint,
@@ -27,7 +27,7 @@ import {
   loadSettlementEnabled,
   saveExpenseSortPref,
   type ExpenseSortBy,
-} from '@/storage'
+} from '@/lib/storage'
 import { CATEGORIES, type Expense } from '@/types'
 import { ExportNavIcon, SettleIcon, SortArrowIcon } from '@/components/layout/icons'
 import { sortExpensesBy } from '@/utils/tripOverview'

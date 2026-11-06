@@ -9,7 +9,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type TouchEvent as ReactTouchEvent,
 } from 'react'
-import SharePreviewModal from '@/components/business/SharePreviewModal'
+import SharePreviewModal from '@/components/business/shared/SharePreviewModal'
 import { showToast } from '@/components/ui/Toast'
 import {
   captureSummaryCardElement,

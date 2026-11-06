@@ -5,7 +5,7 @@ import {
   isUsingDefaultPocketBaseUrl,
   needsForcedServerConfig,
 } from '@/api/pocketbase'
-import ServerConfigModal from '@/components/ui/ServerConfigModal'
+import ServerConfigModal from '@/components/business/system/ServerConfigModal'
 
 type PendingVerifyPanelProps = {
   pendingEmail: string

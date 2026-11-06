@@ -13,7 +13,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { getCategoryColor } from '@/theme'
+import { getCategoryColor } from '@/config/theme'
 import { formatAmountWithCurrency } from '@/utils/currencyDisplay'
 import type { CurrencyDisplayMode } from '@/utils/currencyDisplay'
 import {

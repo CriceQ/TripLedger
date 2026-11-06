@@ -11,7 +11,7 @@ import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import * as XLSX from '@e965/xlsx'
 import { composeItemFromMetadata } from '@/lib/expenseMetadata'
-import { tripNameFor } from '@/storage'
+import { tripNameFor } from '@/lib/storage'
 import { CATEGORIES } from '@/types'
 import type { Category, Expense } from '@/types'
 

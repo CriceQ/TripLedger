@@ -19,7 +19,7 @@ import {
 import { pb, withTimeout } from '@/api/pocketbase'
 import { ensureTrip, ensureTrips } from '@/api/trips'
 import { showToast } from '@/components/ui/Toast'
-import { exportExpensesToExcel, parseSpreadsheetFile } from '@/excel'
+import { exportExpensesToExcel, parseSpreadsheetFile } from '@/utils/io/excel'
 import type { Expense } from '@/types'
 import { sortExpenses } from '@/utils/tripOverview'
 import {

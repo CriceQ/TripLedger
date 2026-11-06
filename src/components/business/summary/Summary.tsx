@@ -5,9 +5,9 @@
  * 预算 / 图表 / 长按导出已拆至同目录子模块；本文件只组合状态与布局。
  */
 import { useEffect, useMemo, useState } from 'react'
-import { loadDefaultChartType } from '@/storage'
+import { loadDefaultChartType } from '@/lib/storage'
 import type { Expense } from '@/types'
-import { getCategoryColor } from '@/theme'
+import { getCategoryColor } from '@/config/theme'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
 import { useBaseCurrency, useExchangeRates } from '@/hooks/useFx'
 import {

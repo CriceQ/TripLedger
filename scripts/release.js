@@ -107,7 +107,7 @@ function bumpPatch(version) {
  */
 function formatReleaseNotes(raw) {
   const text = String(raw || '').trim()
-  if (!text) return ['✨ 重点更新：\n- 日常维护与体验改进']
+  if (!text) return ['重点更新：\n- 日常维护与体验改进']
 
   if (text.startsWith('[')) {
     try {
@@ -149,16 +149,16 @@ function formatReleaseNotes(raw) {
   const sections = []
   const focus = [...highlight, ...other]
   if (focus.length) {
-    sections.push(`✨ 重点更新：\n${focus.map((i) => `- ${i}`).join('\n')}`)
+    sections.push(`重点更新：\n${focus.map((i) => `- ${i}`).join('\n')}`)
   }
   if (optimize.length) {
-    sections.push(`🔧 体验优化：\n${optimize.map((i) => `- ${i}`).join('\n')}`)
+    sections.push(`体验优化：\n${optimize.map((i) => `- ${i}`).join('\n')}`)
   }
   if (fix.length) {
-    sections.push(`🐞 问题修复：\n${fix.map((i) => `- ${i}`).join('\n')}`)
+    sections.push(`问题修复：\n${fix.map((i) => `- ${i}`).join('\n')}`)
   }
   if (sections.length === 0) {
-    sections.push(`✨ 重点更新：\n- ${text}`)
+    sections.push(`重点更新：\n- ${text}`)
   }
   return sections
 }

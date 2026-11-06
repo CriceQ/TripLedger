@@ -15,7 +15,7 @@ import {
   saveDefaultChartType,
   saveSettlementEnabled,
   type SummaryChartType,
-} from '@/storage'
+} from '@/lib/storage'
 import {
   CalculatorIcon,
   ChartPieIcon,

@@ -6,11 +6,11 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Expense } from '@/types'
-import TripCard from '@/components/business/TripCard'
-import TripCoverDeleteModal from '@/components/business/TripCoverDeleteModal'
-import TripCoverEditModal from '@/components/business/TripCoverEditModal'
-import TripCoverMenuSheet from '@/components/business/TripCoverMenuSheet'
-import SharePreviewModal from '@/components/business/SharePreviewModal'
+import TripCard from '@/components/business/trip/TripCard'
+import TripCoverDeleteModal from '@/components/business/trip/TripCoverDeleteModal'
+import TripCoverEditModal from '@/components/business/trip/TripCoverEditModal'
+import TripCoverMenuSheet from '@/components/business/trip/TripCoverMenuSheet'
+import SharePreviewModal from '@/components/business/shared/SharePreviewModal'
 import { SortArrowIcon } from '@/components/layout/icons'
 import {
   BatchDeleteConfirmModal,
@@ -28,7 +28,7 @@ import {
   loadTripSortPref,
   saveTripSortPref,
   type TripSortBy,
-} from '@/storage'
+} from '@/lib/storage'
 import {
   compareTripNamesByPeriodDesc,
   currencyTotals,

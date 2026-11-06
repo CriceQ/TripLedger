@@ -3,7 +3,7 @@
  */
 import type { Category, Expense } from '@/types'
 import { CATEGORIES, CURRENCIES } from '@/types'
-import type { SummaryChartType } from '@/storage'
+import type { SummaryChartType } from '@/lib/storage'
 
 export const LINE_STROKE = '#64b5f6'
 export const AREA_GRADIENT_ID = 'summaryCategoryArea'

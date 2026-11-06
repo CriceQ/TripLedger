@@ -18,7 +18,7 @@ import {
   normalizeTripBudget,
 } from '@/api/trips'
 import { showToast } from '@/components/ui/Toast'
-import { takeLocalTripNamesForMigration } from '@/storage'
+import { takeLocalTripNamesForMigration } from '@/lib/storage'
 import type { Expense } from '@/types'
 import { sortExpenses } from '@/utils/tripOverview'
 import type { NavState } from '@/hooks/useAppNavigation'

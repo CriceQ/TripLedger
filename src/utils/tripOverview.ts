@@ -1,5 +1,5 @@
 import type { Expense } from '@/types'
-import type { ExpenseSortBy } from '@/storage'
+import type { ExpenseSortBy } from '@/lib/storage'
 
 /** 同日比较用：空时间视为 00:00 */
 function expenseTimeKey(time: string | undefined): string {

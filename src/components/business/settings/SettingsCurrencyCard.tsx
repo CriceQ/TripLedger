@@ -20,7 +20,7 @@ import {
   saveExchangeRate,
   saveExchangeRatesMeta,
   type CurrencyDisplayMode,
-} from '@/storage'
+} from '@/lib/storage'
 import { CURRENCIES } from '@/types'
 import { formatAmountWithCurrency } from '@/utils/currencyDisplay'
 import {

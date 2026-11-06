@@ -7,7 +7,7 @@ import {
   loadCurrencyDisplayMode,
   subscribeCurrencyDisplayMode,
   type CurrencyDisplayMode,
-} from '@/storage'
+} from '@/lib/storage'
 
 /**
  * @description 当前币种显示模式；与 localStorage 同步，跨组件实时响应。

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import CenterModal from '@/components/ui/CenterModal'
 import { showToast } from '@/components/ui/Toast'
-import { downloadImportTemplate } from '@/excel'
+import { downloadImportTemplate } from '@/utils/io/excel'
 import { DownloadIcon, UploadIcon } from '@/components/layout/icons'
 
 /**

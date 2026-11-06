@@ -6,7 +6,7 @@ import { pb } from '@/api/pocketbase'
 import {
   loadProtectMyExpenses,
   saveProtectMyExpenses,
-} from '@/storage'
+} from '@/lib/storage'
 
 /**
  * @description 当前登录用户是否开启账单保护。优先 authStore，其次本地缓存。

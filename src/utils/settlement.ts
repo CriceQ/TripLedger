@@ -7,7 +7,7 @@
  * 不做跨币种汇率折算；外币仅作备注。
  */
 import type { Expense } from '@/types'
-import { loadCurrencyDisplayMode } from '@/storage'
+import { loadCurrencyDisplayMode } from '@/lib/storage'
 import {
   formatAmountWithCurrency,
   type CurrencyDisplayMode,

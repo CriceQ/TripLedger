@@ -14,7 +14,7 @@ import {
   joinCurrencyAmounts,
   payerPrimaryAndNotes,
   transferConclusion,
-} from '@/settlement'
+} from '@/utils/settlement'
 import { pb } from '@/api/pocketbase'
 import CenterModal from '@/components/ui/CenterModal'
 import { showToast } from '@/components/ui/Toast'
