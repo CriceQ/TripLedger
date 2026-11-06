@@ -1,30 +1,27 @@
 /**
  * @file 设置页退出登录
- * @description 退出按钮、关于署名页脚，以及确认退出弹窗。
+ * @description 退出按钮与确认弹窗；关于信息已收拢到「关于拾旅」弹窗。
  */
 import { useState } from 'react'
-import SettingsAboutFooter from '@/components/business/settings/SettingsAboutFooter'
 import CenterModal from '@/components/ui/CenterModal'
 import { showToast } from '@/components/ui/Toast'
 
 type SettingsLogoutSectionProps = {
   /** 退出登录，由上层清会话。 */
   onLogout: () => void
-  versionLabel: string
 }
 
 /**
- * @description 退出登录按钮和关于署名。确认后立刻清会话。
+ * @description 退出登录按钮。确认后立刻清会话。
  */
 export default function SettingsLogoutSection({
   onLogout,
-  versionLabel,
 }: SettingsLogoutSectionProps) {
   const [logoutOpen, setLogoutOpen] = useState(false)
 
   return (
     <>
-      <div className="mt-10 space-y-5 pb-4">
+      <div className="mt-10 space-y-4 pb-4">
         <div className="flex justify-center">
           <button
             type="button"
@@ -34,7 +31,6 @@ export default function SettingsLogoutSection({
             退出登录
           </button>
         </div>
-        <SettingsAboutFooter versionLabel={versionLabel} />
       </div>
 
       <CenterModal

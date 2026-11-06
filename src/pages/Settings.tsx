@@ -40,7 +40,7 @@ export default function Settings({ onLogout }: SettingsProps) {
         <SettingsVerifyBanner busy={busy} setBusy={setBusy} />
         <SettingsProfileSection busy={busy} setBusy={setBusy} />
         <SettingsPreferencesSection onLogout={onLogout} updateFlow={updateFlow} />
-        <SettingsLogoutSection onLogout={onLogout} versionLabel={updateFlow.versionLabel} />
+        <SettingsLogoutSection onLogout={onLogout} />
       </div>
     </div>
   )

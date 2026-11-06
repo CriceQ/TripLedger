@@ -1,5 +1,5 @@
 /**
- * @file 关于拾旅 · 开源与开发者署名（设置页页脚）
+ * @file 关于拾旅 · 开源与开发者署名
  */
 export const DEVELOPER_NAME = 'PencilSilent'
 

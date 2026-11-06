@@ -1,14 +1,15 @@
 /**
- * @file 设置 · 系统环境卡（服务器 / 检查更新）
+ * @file 设置 · 系统环境卡（服务器 / 关于拾旅）
  */
 import { useState } from 'react'
 import ServerConfigModal from '@/components/business/system/ServerConfigModal'
 import UpdateModal from '@/components/business/system/UpdateModal'
+import SettingsAboutModal from '@/components/business/settings/SettingsAboutModal'
 import type { AppUpdateFlow } from '@/hooks/useAppUpdateFlow'
 import { getCurrentPocketBaseUrl } from '@/api/pocketbase'
-import SettingsAboutUpdateRow from '@/components/business/settings/SettingsAboutUpdateRow'
 import {
   ChevronIcon,
+  InfoIcon,
   RowIcon,
   ServerIcon,
   cardClass,
@@ -23,7 +24,7 @@ type SettingsSystemCardProps = {
 }
 
 /**
- * @description 系统环境卡 + 服务器配置 / 更新弹窗。
+ * @description 系统环境卡：服务器配置 + 关于拾旅（内含检查更新）。
  */
 export default function SettingsSystemCard({
   onLogout,
@@ -41,6 +42,7 @@ export default function SettingsSystemCard({
   } = updateFlow
 
   const [serverOpen, setServerOpen] = useState(false)
+  const [aboutOpen, setAboutOpen] = useState(false)
   const [serverUrl, setServerUrl] = useState(() => getCurrentPocketBaseUrl())
 
   return (
@@ -61,12 +63,17 @@ export default function SettingsSystemCard({
           </span>
         </button>
 
-        <SettingsAboutUpdateRow
-          updateBusy={updateBusy}
-          updateState={updateState}
-          versionLabel={versionLabel}
-          checkForUpdate={checkForUpdate}
-        />
+        <button
+          type="button"
+          className={rowClass}
+          onClick={() => setAboutOpen(true)}
+        >
+          <RowIcon>
+            <InfoIcon />
+          </RowIcon>
+          <span className="min-w-0 flex-1 text-sm font-light text-[#4a5568]">关于拾旅</span>
+          <ChevronIcon />
+        </button>
       </section>
 
       <ServerConfigModal
@@ -76,6 +83,15 @@ export default function SettingsSystemCard({
           setServerUrl(url)
           onLogout()
         }}
+      />
+
+      <SettingsAboutModal
+        open={aboutOpen}
+        onClose={() => setAboutOpen(false)}
+        versionLabel={versionLabel}
+        updateBusy={updateBusy}
+        updateState={updateState}
+        onCheckUpdate={checkForUpdate}
       />
 
       <UpdateModal
