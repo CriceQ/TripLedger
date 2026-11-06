@@ -1,0 +1,6 @@
+# 与 docker-compose.prod.yml 叠加：用预构建 dist 的轻量 Dockerfile
+services:
+  tripledger:
+    build:
+      context: .
+      dockerfile: Dockerfile.runtime
