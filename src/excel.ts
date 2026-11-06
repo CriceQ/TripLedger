@@ -9,7 +9,7 @@
 import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
-import * as XLSX from 'xlsx'
+import * as XLSX from '@e965/xlsx'
 import { composeItemFromMetadata } from '@/lib/expenseMetadata'
 import { tripNameFor } from '@/storage'
 import { CATEGORIES } from '@/types'

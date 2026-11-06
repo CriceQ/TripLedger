@@ -69,31 +69,37 @@ function CustomDot(props: {
 }
 
 /**
- * @description 金额标签：与对应分类圆点同色系（加深）
+ * @description 折线金额标签：与分类圆点同色系；金额走全局 formatAmountWithCurrency
+ * props 放宽为 any：对齐 recharts LabelList content 的宽松 Props，避免 value: null 类型冲突。
  */
-function CustomAmountLabel(props: {
-  x?: string | number
-  y?: string | number
-  value?: string | number
-  payload?: { category?: string }
-}) {
-  const { x, y, value, payload } = props
-  if (x == null || y == null) return null
-  const n = Number(value)
-  if (!Number.isFinite(n)) return null
-  const text = n % 1 === 0 ? String(n) : n.toFixed(2)
-  const fill = deepenMacaron(getCategoryColor(String(payload?.category ?? '')))
-  return (
-    <text
-      x={Number(x)}
-      y={Number(y) - 8}
-      fill={fill}
-      fontSize={10}
-      textAnchor="middle"
-    >
-      {text}
-    </text>
-  )
+function makeCustomAmountLabel(
+  currencyCode: string,
+  mode: ReturnType<typeof useCurrencyDisplayMode>,
+) {
+  return function CustomAmountLabel(props: {
+    x?: string | number
+    y?: string | number
+    value?: unknown
+    payload?: { category?: string }
+  }) {
+    const { x, y, value, payload } = props
+    if (x == null || y == null) return null
+    const n = Number(value)
+    if (!Number.isFinite(n)) return null
+    const text = formatAmountWithCurrency(n, currencyCode, mode)
+    const fill = deepenMacaron(getCategoryColor(String(payload?.category ?? '')))
+    return (
+      <text
+        x={Number(x)}
+        y={Number(y) - 8}
+        fill={fill}
+        fontSize={10}
+        textAnchor="middle"
+      >
+        {text}
+      </text>
+    )
+  }
 }
 
 type ViewMode = SummaryChartType
@@ -251,9 +257,14 @@ export default function Summary({
   const primary = summaries[0]
   const totalCount = visible.length
   const amount = primary?.total ?? 0
-  const currency = currencyLabel(primary?.currency ?? 'CNY', currencyMode)
+  const primaryCurrency = primary?.currency ?? 'CNY'
+  const amountText = formatAmountWithCurrency(amount, primaryCurrency, currencyMode)
   const categories = primary?.byCategory ?? []
   const isAll = !selectedCategory
+  const chartAmountLabel = useMemo(
+    () => makeCustomAmountLabel(primaryCurrency, currencyMode),
+    [primaryCurrency, currencyMode],
+  )
 
   /** 预算进度：整趟行程按汇率折算到基准币后再比预算 */
   const budgetMeta = useMemo(() => {
@@ -449,18 +460,16 @@ export default function Summary({
       <div key={viewMode} className="soft-enter">
         {/* 金额：list 大号；pie/line 小号，避免抢图表视线 */}
         {showHero ? (
-          <div className="mt-2 flex items-baseline gap-1.5">
+          <div className="mt-2">
             <p className="text-4xl font-medium tracking-tight tabular-nums text-[#1e293b]">
-              {amount.toFixed(2)}
+              {amountText}
             </p>
-            <p className="text-[11px] font-light text-[#9ca3af]">{currency}</p>
           </div>
         ) : viewMode === 'pie' || viewMode === 'line' ? (
-          <div className="mt-2 flex items-baseline gap-1.5">
+          <div className="mt-2">
             <p className="text-xl font-medium leading-none tabular-nums tracking-tight text-[#1e293b]">
-              {amount.toFixed(viewMode === 'pie' ? 0 : 2)}
+              {amountText}
             </p>
-            <p className="text-[11px] font-light leading-none text-[#c4c0ba]">{currency}</p>
           </div>
         ) : null}
 
@@ -538,7 +547,11 @@ export default function Summary({
                       {row.category}
                     </span>
                     <span className="shrink-0 text-[11px] font-medium tabular-nums text-[#64748b]">
-                      {row.total.toFixed(2)}
+                      {formatAmountWithCurrency(
+                        row.total,
+                        primaryCurrency,
+                        currencyMode,
+                      )}
                     </span>
                   </span>
                 ))}
@@ -608,7 +621,11 @@ export default function Summary({
                       />
                       <span className="font-light">{row.category}</span>
                       <span className="font-medium tabular-nums">
-                        {row.value.toFixed(2)}
+                        {formatAmountWithCurrency(
+                          row.value,
+                          primaryCurrency,
+                          currencyMode,
+                        )}
                       </span>
                     </button>
                   ))}
@@ -656,7 +673,10 @@ export default function Summary({
                     activeDot={false}
                     isAnimationActive={false}
                   >
-                    <LabelList dataKey="amount" content={<CustomAmountLabel />} />
+                    <LabelList
+                      dataKey="amount"
+                      content={chartAmountLabel as never}
+                    />
                   </Area>
                 </AreaChart>
               </ResponsiveContainer>

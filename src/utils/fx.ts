@@ -4,7 +4,10 @@
  * 汇率含义：1 单位外币 = rate 单位基准币。
  * 缺汇率时无法折算，展示层自行决定是否隐藏提示。
  */
-import { currencyLabel, type CurrencyDisplayMode } from '@/utils/currencyDisplay'
+import {
+  formatAmountWithCurrency,
+  type CurrencyDisplayMode,
+} from '@/utils/currencyDisplay'
 
 /**
  * @description 清洗汇率表；非法项丢弃。
@@ -78,8 +81,5 @@ export function formatBaseApprox(
   baseCurrency: string,
   mode: CurrencyDisplayMode,
 ): string {
-  const text = amountInBase.toFixed(2)
-  const label = currencyLabel(baseCurrency, mode)
-  if (mode === 'symbol') return `≈ ${label}${text}`
-  return `≈ ${text} ${label}`
+  return `≈ ${formatAmountWithCurrency(amountInBase, baseCurrency, mode)}`
 }

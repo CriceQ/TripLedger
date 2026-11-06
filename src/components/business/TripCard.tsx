@@ -15,10 +15,7 @@ import {
   preloadScenic,
   svgCoverFor,
 } from '@/utils/tripCover'
-import {
-  currencyLabel,
-  formatAmountWithCurrency,
-} from '@/utils/currencyDisplay'
+import { formatAmountWithCurrency } from '@/utils/currencyDisplay'
 import { formatBaseApprox, sumToBase } from '@/utils/fx'
 
 function MoreIcon() {
@@ -238,13 +235,12 @@ export default function TripCard({
             <div className="min-w-0 text-left">
               {primary ? (
                 <>
-                  <p className="flex items-baseline gap-1">
-                    <span className="text-xs font-medium tracking-wide text-[#374151]">
-                      {currencyLabel(primary.currency, currencyMode)}
-                    </span>
-                    <span className="text-3xl font-medium leading-none tracking-tight tabular-nums text-[#111827]">
-                      {primary.amount.toFixed(2)}
-                    </span>
+                  <p className="text-3xl font-medium leading-none tracking-tight tabular-nums text-[#111827]">
+                    {formatAmountWithCurrency(
+                      primary.amount,
+                      primary.currency,
+                      currencyMode,
+                    )}
                   </p>
                   {secondary.length > 0 ? (
                     <p className="mt-1 text-xs font-medium text-[#4b5563]">
