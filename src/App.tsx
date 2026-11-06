@@ -9,6 +9,7 @@ import AppOverlays from '@/components/layout/AppOverlays'
 import Onboarding from '@/components/business/onboarding/Onboarding'
 import Login from '@/pages/Login'
 import { SelectionCopyMenu } from '@/components/ui/SelectionCopyMenu'
+import { NativeExportHost } from '@/components/ui/NativeExportSheet'
 import { ToastHost } from '@/components/ui/Toast'
 import { useAppAuthSession } from '@/hooks/useAppAuthSession'
 import { useServerVersionGate } from '@/hooks/useServerVersionGate'
@@ -41,6 +42,7 @@ function App() {
     <>
       <DevEnvWatermark />
       <ToastHost />
+      <NativeExportHost />
       <SelectionCopyMenu />
       {bootWaiting ? (
         <div className="mx-auto flex h-[100dvh] max-w-lg items-center justify-center bg-[#f5f5f4] text-sm font-light text-[#9b9a97]">

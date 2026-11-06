@@ -2,7 +2,6 @@
  * @file 账单变更：CRUD、保护校验、导入导出与编辑态跳转
  */
 import { useRef, type Dispatch, type SetStateAction } from 'react'
-import { Capacitor } from '@capacitor/core'
 import {
   createExpense,
   deleteExpense as removeExpense,
@@ -390,18 +389,16 @@ export function useExpenseMutations({
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  /** 导出给定账单。用户取消系统分享框时静默返回。 */
+  /** 导出给定账单。取消选择或关掉分享框时静默返回。 */
   async function handleExportExcel(list: Expense[]) {
-    showToast(
-      Capacitor.isNativePlatform()
-        ? '请在弹出的系统窗口中选择保存位置'
-        : '已开始下载',
-    )
     try {
-      await exportExpensesToExcel(list)
+      const result = await exportExpensesToExcel(list)
+      if (result === 'cancelled') return
+      if (result === 'web') showToast('已开始下载')
+      else if (result === 'shared') showToast('已打开系统分享')
+      // saved：nativeWorkbook 内已 Toast 路径
     } catch (error) {
       const message = error instanceof Error ? error.message : '导出失败'
-      // 用户关掉分享/保存框时错误信息带 cancel 或 abort，这不是导出失败，不弹错误。
       if (/cancel|abort|canceled|cancelled/i.test(message)) return
       showToast(message)
     }

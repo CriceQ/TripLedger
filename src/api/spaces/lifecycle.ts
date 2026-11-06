@@ -174,6 +174,11 @@ export async function createSpace(userId: string, rawName: string): Promise<Spac
     name,
     owner: userId,
   })
+  // 部分旧库尚无 owner 字段：PB 会静默丢弃，不影响 name；有字段则应写上
+  const savedName = String(space.name ?? '').trim()
+  if (savedName !== name) {
+    throw new Error('创建失败：账本名称未写入，请检查服务端 spaces.name 字段')
+  }
   await pb.collection('space_members').create({
     space: space.id,
     user: userId,
@@ -181,6 +186,10 @@ export async function createSpace(userId: string, rawName: string): Promise<Spac
   const list = await listUserSpaces(userId)
   const created = list.find((item) => item.id === space.id)
   if (!created) throw new Error('创建失败，请重试')
+  // expand 异常时 list 可能丢掉 name：以 create 回包为准
+  if (!String(created.name ?? '').trim() || created.name === '未命名账本') {
+    return { ...created, name }
+  }
   return created
 }
 
@@ -259,12 +268,21 @@ export async function countOwnedSpaces(userId: string): Promise<number> {
       fields: 'id',
       requestKey: `owned-count:${uid}`,
     })
-    return page.totalItems
+    // schema 无 owner 时 filter 常恒为 0 且不抛错，不能直接当成「零本自有」
+    if (page.totalItems > 0) return page.totalItems
   } catch {
-    // listRule 受限时用已加入列表里的 ownerId 估算，保证「最后一本」保护仍生效
-    const mine = await listUserSpaces(uid)
-    return mine.filter((item) => item.ownerId === uid).length
+    // 继续走成员回退
   }
+  const mine = await listUserSpaces(uid)
+  const byField = mine.filter((item) => item.ownerId === uid).length
+  if (byField > 0) return byField
+  // owner 字段缺失：用最早成员回退，避免 UI 以为是群主却删不掉
+  let count = 0
+  for (const item of mine) {
+    const oid = (item.ownerId || (await resolveSpaceOwnerId(item.id))).trim()
+    if (oid === uid) count += 1
+  }
+  return count
 }
 
 /**

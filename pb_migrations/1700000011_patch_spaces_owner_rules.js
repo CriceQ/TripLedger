@@ -8,12 +8,14 @@ migrate(
   (app) => {
     const users = app.findCollectionByNameOrId('users')
     const spaces = app.findCollectionByNameOrId('spaces')
+    let exists = false
     try {
-      spaces.fields.getByName('owner')
-      return
+      const field = spaces.fields.getByName('owner')
+      exists = !!(field && String(field.name || '') === 'owner')
     } catch (_) {
-      // 字段不存在，继续添加
+      exists = false
     }
+    if (exists) return
     spaces.fields.add(
       new RelationField({
         name: 'owner',

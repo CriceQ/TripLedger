@@ -110,7 +110,7 @@ bash tripledger.sh update   # docker pull + 重建容器；pb_data 保留
 ### 客户端 ↔ 服务端版本握手
 
 镜像内静态文件 `/server_version.json` 与 `package.json` 版本一致（`docker:push` / `npm run build` 自动写入）。  
-App 启动时拉取该文件：**必须与 App 版本完全一致**才可进入；App 偏旧走更新，服务端偏旧提示 `docker compose pull`。
+App 启动时拉取该文件：**必须与 App 版本完全一致**才可进入；App 偏旧走更新，服务端偏旧提示 `bash tripledger.sh update`。
 
 ---
 

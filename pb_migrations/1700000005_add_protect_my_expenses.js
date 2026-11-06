@@ -6,12 +6,14 @@
 migrate(
   (app) => {
     const users = app.findCollectionByNameOrId('users')
+    let exists = false
     try {
-      users.fields.getByName('protectMyExpenses')
-      return
+      const field = users.fields.getByName('protectMyExpenses')
+      exists = !!(field && String(field.name || '') === 'protectMyExpenses')
     } catch (_) {
-      // 字段不存在，继续添加
+      exists = false
     }
+    if (exists) return
     users.fields.add(
       new BoolField({
         name: 'protectMyExpenses',

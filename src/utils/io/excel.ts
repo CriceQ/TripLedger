@@ -4,16 +4,20 @@
  * 用 SheetJS 写出 xlsx、生成导入模板，并把 xlsx/csv 解析回账单草稿。
  * 日期、时间在导出时强制成文本，避免 Excel 显示成 #####；导入时再把 Excel 日期序列号还原成字符串。
  * 交通/住宿专属列读写 metadata；旧表缺这些列时仍可导入。
- * 浏览器走直接下载，Capacitor 原生壳走系统分享。
+ * 浏览器走直接下载；Capacitor 原生壳弹出「保存到本地 / 分享给好友」。
  */
 import { Capacitor } from '@capacitor/core'
-import { Directory, Filesystem } from '@capacitor/filesystem'
-import { Share } from '@capacitor/share'
 import * as XLSX from '@e965/xlsx'
 import { composeItemFromMetadata } from '@/lib/expenseMetadata'
 import { tripNameFor } from '@/lib/storage'
 import { CATEGORIES } from '@/types'
 import type { Category, Expense } from '@/types'
+import {
+  exportWorkbookOnNative,
+  type NativeWorkbookExportResult,
+} from '@/utils/io/nativeWorkbook'
+
+export type { NativeWorkbookExportResult }
 
 /** 导出与导入模板的列顺序。改顺序会同时影响模板和写出的表。 */
 export const EXPORT_HEADERS = [
@@ -275,62 +279,42 @@ function buildWorkbook(rows: ExportRow[], sheetName = '账单'): XLSX.WorkBook {
   return wb
 }
 
-async function shareWorkbookNative(
-  wb: XLSX.WorkBook,
-  filename: string,
-  labels: { title: string; dialogTitle: string } = {
-    title: '导出账单',
-    dialogTitle: '导出 Excel',
-  },
-) {
-  const base64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' }) as string
-  // 原生壳没有浏览器下载。先写到缓存目录再唤起系统分享；缓存是临时文件，不进用户文档库。
-  const written = await Filesystem.writeFile({
-    path: filename,
-    data: base64,
-    directory: Directory.Cache,
-  })
-  await Share.share({
-    title: labels.title,
-    text: filename,
-    url: written.uri,
-    dialogTitle: labels.dialogTitle,
-  })
-}
-
 /**
  * @description 下载带表头与示例行的 xlsx 导入模板。
- * 浏览器直接下载；Capacitor 原生改为系统分享（WebView 里 XLSX.writeFile 不会真正落盘）。
+ * 浏览器直接下载；原生弹出「保存到本地 / 分享」。
+ * @returns web / saved / shared / cancelled，供调用方决定是否 Toast。
  */
-export async function downloadImportTemplate(): Promise<void> {
+export async function downloadImportTemplate(): Promise<NativeWorkbookExportResult | 'web'> {
   const filename = '拾旅_导入模板.xlsx'
   const wb = buildWorkbook(templateSampleRows(), '导入模板')
 
   if (Capacitor.isNativePlatform()) {
-    await shareWorkbookNative(wb, filename, {
+    return exportWorkbookOnNative(wb, filename, {
       title: '导入模板',
       dialogTitle: '保存导入模板',
     })
-    return
   }
 
   XLSX.writeFile(wb, filename)
+  return 'web'
 }
 
 /**
  * @deprecated 请改用 downloadImportTemplate。保留此导出名，避免旧调用方编译失败。
  * @description 历史的「下载 CSV 模板」入口，实际现在下载的是 xlsx 导入模板。
  */
-export async function downloadCsvTemplate(): Promise<void> {
+export async function downloadCsvTemplate(): Promise<NativeWorkbookExportResult | 'web'> {
   return downloadImportTemplate()
 }
 
 /**
- * @description 把账单导出为 xlsx。浏览器直接下载；Capacitor 原生平台改为系统分享。
+ * @description 把账单导出为 xlsx。浏览器直接下载；原生弹出「保存到本地 / 分享」。
  * @param expenses 要导出的账单。会先按行程、日期、时间排序。
- * @returns 导出完成即 resolve。没有可导出的账单时 reject，错误信息为「没有可导出的账单」。
+ * @returns web / saved / shared / cancelled。没有可导出的账单时 reject。
  */
-export async function exportExpensesToExcel(expenses: Expense[]): Promise<void> {
+export async function exportExpensesToExcel(
+  expenses: Expense[],
+): Promise<NativeWorkbookExportResult | 'web'> {
   const sorted = sortExpensesForExport(expenses)
   if (sorted.length === 0) {
     throw new Error('没有可导出的账单')
@@ -341,11 +325,11 @@ export async function exportExpensesToExcel(expenses: Expense[]): Promise<void> 
   const filename = `拾旅_${exportTripLabel(sorted)}_${todayLocal()}.xlsx`
 
   if (Capacitor.isNativePlatform()) {
-    await shareWorkbookNative(wb, filename)
-    return
+    return exportWorkbookOnNative(wb, filename)
   }
 
   XLSX.writeFile(wb, filename)
+  return 'web'
 }
 
 /**
@@ -354,7 +338,9 @@ export async function exportExpensesToExcel(expenses: Expense[]): Promise<void> 
  * @param expenses 要导出的账单，含义与 exportExpensesToExcel 相同。
  * @returns 与 exportExpensesToExcel 相同。
  */
-export async function exportExpensesToCsv(expenses: Expense[]): Promise<void> {
+export async function exportExpensesToCsv(
+  expenses: Expense[],
+): Promise<NativeWorkbookExportResult | 'web'> {
   return exportExpensesToExcel(expenses)
 }
 

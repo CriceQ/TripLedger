@@ -113,8 +113,9 @@ export default function ActionSheet({ open, title, actions, onClose }: ActionShe
                 } ${action.danger ? 'text-[#e8a0a8]' : 'text-[#4a5568]'}`}
                 onClick={() =>
                   guard(() => {
-                    onClose()
+                    // 先执行动作再关闭：避免关闭回调抢先 resolve/清状态，导致动作拿不到上下文
                     action.onClick()
+                    onClose()
                   })
                 }
               >

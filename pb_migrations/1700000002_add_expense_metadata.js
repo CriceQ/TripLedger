@@ -6,12 +6,14 @@
 migrate(
   (app) => {
     const expenses = app.findCollectionByNameOrId('expenses')
+    let exists = false
     try {
-      expenses.fields.getByName('metadata')
-      return
+      const field = expenses.fields.getByName('metadata')
+      exists = !!(field && String(field.name || '') === 'metadata')
     } catch (_) {
-      // 字段不存在，继续添加
+      exists = false
     }
+    if (exists) return
     expenses.fields.add(
       new JSONField({
         name: 'metadata',

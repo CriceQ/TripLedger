@@ -6,12 +6,14 @@
 migrate(
   (app) => {
     const trips = app.findCollectionByNameOrId('trips')
+    let exists = false
     try {
-      trips.fields.getByName('budget')
-      return
+      const field = trips.fields.getByName('budget')
+      exists = !!(field && String(field.name || '') === 'budget')
     } catch (_) {
-      // 字段不存在，继续添加
+      exists = false
     }
+    if (exists) return
     trips.fields.add(
       new NumberField({
         name: 'budget',

@@ -17,5 +17,8 @@ project(':capacitor-share').projectDir = new File('../node_modules/@capacitor/sh
 include ':capacitor-status-bar'
 project(':capacitor-status-bar').projectDir = new File('../node_modules/@capacitor/status-bar/android')
 
+include ':capgo-capacitor-file-sharer'
+project(':capgo-capacitor-file-sharer').projectDir = new File('../node_modules/@capgo/capacitor-file-sharer/android')
+
 include ':capacitor-plugin-qr-barcode-scanner'
 project(':capacitor-plugin-qr-barcode-scanner').projectDir = new File('../node_modules/capacitor-plugin-qr-barcode-scanner/android')

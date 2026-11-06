@@ -7,12 +7,15 @@ migrate(
   (app) => {
     const users = app.findCollectionByNameOrId('users')
     const expenses = app.findCollectionByNameOrId('expenses')
+    // 不可仅靠 getByName 不抛错就 return（部分环境字段缺失也不抛）
+    let exists = false
     try {
-      expenses.fields.getByName('createdBy')
-      return
+      const field = expenses.fields.getByName('createdBy')
+      exists = !!(field && String(field.name || '') === 'createdBy')
     } catch (_) {
-      // 字段不存在，继续添加
+      exists = false
     }
+    if (exists) return
     expenses.fields.add(
       new RelationField({
         name: 'createdBy',

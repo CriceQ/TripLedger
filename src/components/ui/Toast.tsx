@@ -76,11 +76,12 @@ function ToastBubble({ message, onGone }: ToastBubbleProps) {
   onGoneRef.current = onGone
   const error = isErrorToast(message)
 
-  // key 强制重挂载时只跑一轮：入场 → 停留 2s → 淡出 → 卸 DOM
+  // key 强制重挂载时只跑一轮：入场 → 停留 → 淡出 → 卸 DOM；长文案多留一会
   useEffect(() => {
     let hideTimer: number | null = null
     let clearTimer: number | null = null
     let raf2 = 0
+    const holdMs = message.length > 18 ? 3600 : 2200
 
     // 双 rAF：先提交「隐藏」帧再切显示，transition 才完整播放
     const raf1 = requestAnimationFrame(() => {
@@ -92,7 +93,7 @@ function ToastBubble({ message, onGone }: ToastBubbleProps) {
           clearTimer = window.setTimeout(() => {
             onGoneRef.current()
           }, 300)
-        }, 2000)
+        }, holdMs)
       })
     })
 
@@ -102,7 +103,7 @@ function ToastBubble({ message, onGone }: ToastBubbleProps) {
       if (hideTimer != null) window.clearTimeout(hideTimer)
       if (clearTimer != null) window.clearTimeout(clearTimer)
     }
-  }, [])
+  }, [message])
 
   return (
     <div
@@ -113,14 +114,14 @@ function ToastBubble({ message, onGone }: ToastBubbleProps) {
     >
       <div
         role="status"
-        className={`flex max-w-[min(100%,20rem)] items-center justify-center gap-2 rounded-full border border-[#d4d4cf]/30 bg-white px-4 py-2.5 text-[#4a5568] shadow-[0_8px_24px_rgba(55,53,47,0.08)] transition-all duration-300 ease-out ${
+        className={`flex max-w-[min(100%,22rem)] items-start justify-center gap-2 rounded-2xl border border-[#d4d4cf]/30 bg-white px-4 py-2.5 text-[#4a5568] shadow-[0_8px_24px_rgba(55,53,47,0.08)] transition-all duration-300 ease-out ${
           shown ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0'
         }`}
       >
-        <span className={error ? 'text-[#c4a0a0]' : 'text-[#7a8a9e]'}>
+        <span className={`mt-0.5 shrink-0 ${error ? 'text-[#c4a0a0]' : 'text-[#7a8a9e]'}`}>
           <ToastIcon error={error} />
         </span>
-        <p className="text-center text-sm font-light leading-snug">{message}</p>
+        <p className="text-left text-sm font-light leading-snug">{message}</p>
       </div>
     </div>
   )

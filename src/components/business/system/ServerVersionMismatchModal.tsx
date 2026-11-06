@@ -27,13 +27,13 @@ const COPY: Record<
   client_newer: {
     title: '服务器版本过低',
     body: (c, s) =>
-      `当前 App 为 v${c}，服务器为 v${s || '未知'}。请管理员执行 docker compose pull 升级服务端。`,
+      `当前 App 为 v${c}，服务器为 v${s || '未知'}。请管理员在部署目录执行 bash tripledger.sh update 升级服务端。`,
     primary: '重新检查',
   },
   unavailable: {
     title: '无法校验服务器版本',
     body: (c) =>
-      `当前 App 为 v${c}，但服务器未提供 server_version.json。请管理员升级服务端后再试。`,
+      `当前 App 为 v${c}，但服务器未提供 server_version.json。请管理员执行 bash tripledger.sh update 后再试。`,
     primary: '重新检查',
   },
 }

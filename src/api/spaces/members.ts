@@ -94,11 +94,22 @@ function toSpaceInfo(member: RecordModel): SpaceInfo | null {
  */
 export async function listUserSpaces(userId: string): Promise<SpaceInfo[]> {
   // 不收窄 fields：过严的 expand.space.* 字段过滤会导致 name 丢失，UI 落成「未命名账本」
-  const members = await pb.collection('space_members').getFullList({
+  // 注意：若 spaces 尚未有 owner 字段，请求 expand=space.owner 会让 PB 静默丢掉全部 expand。
+  let members = await pb.collection('space_members').getFullList({
     filter: `user = "${userId}"`,
     expand: 'space,space.owner',
     requestKey: `user-spaces:${userId}`,
   })
+  const expandBroken = members.some(
+    (member) => !member.expand?.space && String(member.space ?? '').trim(),
+  )
+  if (expandBroken) {
+    members = await pb.collection('space_members').getFullList({
+      filter: `user = "${userId}"`,
+      expand: 'space',
+      requestKey: `user-spaces-no-owner:${userId}`,
+    })
+  }
   return members
     .map(toSpaceInfo)
     .filter((item): item is SpaceInfo => item !== null)

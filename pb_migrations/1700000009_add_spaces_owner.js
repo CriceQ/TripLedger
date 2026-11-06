@@ -8,12 +8,15 @@ migrate(
   (app) => {
     const users = app.findCollectionByNameOrId('users')
     const spaces = app.findCollectionByNameOrId('spaces')
+    // 不可仅靠 getByName 不抛错就 return：部分环境字段缺失时也不抛，会漏加 owner
+    let hasOwner = false
     try {
-      spaces.fields.getByName('owner')
-      return
+      const field = spaces.fields.getByName('owner')
+      hasOwner = !!(field && String(field.name || '') === 'owner')
     } catch (_) {
-      // 字段不存在，继续添加
+      hasOwner = false
     }
+    if (hasOwner) return
     spaces.fields.add(
       new RelationField({
         name: 'owner',

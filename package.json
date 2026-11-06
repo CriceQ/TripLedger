@@ -24,6 +24,7 @@
     "@capacitor/filesystem": "^8.1.5",
     "@capacitor/share": "^8.0.3",
     "@capacitor/status-bar": "^8.0.4",
+    "@capgo/capacitor-file-sharer": "^8.1.16",
     "@e965/xlsx": "^0.20.3",
     "@ncdai/react-wheel-picker": "^1.2.3",
     "@tailwindcss/vite": "^4.3.3",

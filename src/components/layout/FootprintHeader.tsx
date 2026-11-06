@@ -3,7 +3,6 @@
  * @description 三行层级：标题+新建主操作 / 账本信息+低频图标 /（列表辅助在 TripCovers）
  */
 import { useRef, useState } from 'react'
-import { Capacitor } from '@capacitor/core'
 import CreateTripModal from '@/components/business/trip/CreateTripModal'
 import CenterModal from '@/components/ui/CenterModal'
 import { showToast } from '@/components/ui/Toast'
@@ -150,14 +149,12 @@ export function FootprintHeader({
             type="button"
             className="w-full rounded-xl border border-[#4a5568]/25 bg-transparent py-2.5 text-center text-sm font-light text-[#4a5568] transition-opacity active:opacity-70"
             onClick={() => {
-              showToast(
-                Capacitor.isNativePlatform()
-                  ? '请在弹出的系统窗口中选择保存位置'
-                  : '已开始下载',
-              )
               void (async () => {
                 try {
-                  await downloadImportTemplate()
+                  const result = await downloadImportTemplate()
+                  if (result === 'cancelled') return
+                  if (result === 'web') showToast('已开始下载')
+                  else if (result === 'shared') showToast('已打开系统分享')
                 } catch (error) {
                   const message =
                     error instanceof Error ? error.message : '模板下载失败'
