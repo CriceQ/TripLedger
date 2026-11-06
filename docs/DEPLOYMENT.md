@@ -193,13 +193,18 @@ Schema 变更统一放在仓库根目录 [`pb_migrations/`](../pb_migrations/)�
 
 ```bash
 cd /opt/tripledger   # 或你的部署目录
-git pull
+git pull   # 若目录不是 git 仓库，则同步含 pb_migrations 的构建上下文后执行下一行
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
-PocketBase 容器执行 `serve` 时会**自动**对尚未应用的迁移跑 `migrate up`，一般无需手工操作。
+PocketBase 容器执行 `serve` 时会**自动**对尚未应用的迁移跑 `migrate up`，一般无需手工操作。  
+生产 **不要** 再挂载宿主机 `pb_migrations`（避免空目录或旧文件盖住镜像内迁移）。
 
-本地开发（`docker-compose.yml`）会把 `./pb_migrations` 挂进容器，改迁移后重启容器即可。
+本地若要热挂迁移目录（免每次 rebuild）：
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+```
 
 ### 与客户端发版的顺序
 
