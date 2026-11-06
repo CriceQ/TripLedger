@@ -46,42 +46,30 @@
 | 产物 | 给谁用 | 怎么拿 |
 |------|--------|--------|
 | **独立客户端 (APK)** | 手机用户 | [Gitee Releases](https://gitee.com/PencilSilent/trip-ledger/releases) 或 [GitHub Releases](https://github.com/CriceQ/TripLedger/releases) 下载 `TripLedger-*-android.apk` |
-| **一键私有云 (Docker)** | 有一台服务器的人 | 克隆本仓库后 `docker compose up -d --build` |
+| **一键私有云 (Docker)** | 有一台服务器的人 | 标准路径 `/opt/TripLedger` + `docker compose -f docker-compose.prod.yml up -d --build` |
 
 ### 1. 服务端 · Deploy PocketBase（推荐 Docker）
 
-仓库根目录已提供 `Dockerfile` + `docker-compose.yml`：双阶段构建前端，并与 PocketBase 一同暴露在 **8090**。
+**标准安装路径：`/opt/TripLedger`**（代码 + 数据都在这）。完整说明见 [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)。
 
 ```bash
-git clone https://github.com/CriceQ/TripLedger.git
-cd TripLedger
-docker compose up -d --build
+# 1. 创建标准目录并拉取代码
+mkdir -p /opt/TripLedger/pb_data
+cd /opt/TripLedger
+git clone https://gitee.com/PencilSilent/trip-ledger.git .
+
+# 2. 构建并一键启动
+docker compose -f docker-compose.prod.yml up -d --build
+
+# 3. 首次：打开 http://服务器IP:8090/_/ 创建管理员，再执行
+#    PB_URL=http://127.0.0.1:8090 ADMIN_EMAIL=... ADMIN_PASSWORD=... node scripts/setup-pb.cjs
 ```
 
-然后：
+- 网页版：`http://服务器IP:8090/`  
+- App 扫码：`http://服务器IP:8090/connect.html`  
+- 升级：`cd /opt/TripLedger && git pull && docker compose -f docker-compose.prod.yml up -d --build`（`pb_data` 保留不丢库；`pb_migrations` 随镜像自动应用）
 
-1. 打开 `http://服务器IP:8090/_/`，创建 PocketBase 管理员
-2. 按 [scripts/README.md](./scripts/README.md) 导入集合与访问规则（**首次部署必要**）
-3. 网页版：`http://服务器IP:8090/`（与 API 同源，无需再配地址）
-4. 手机 App：打开 `http://服务器IP:8090/connect.html`，用 App 内「扫码配置」扫描二维码
-
-数据目录挂载在 `./pb_data`，升级不会丢库：
-
-```bash
-git pull
-docker compose up -d --build
-# ./pb_data 保留 → 用户 / 账单 / 文件不丢
-```
-
-常用命令：
-
-```bash
-docker compose logs -f
-docker compose down
-```
-
-> 云厂商安全组请放行 **8090**（或你反代的 80/443）。  
-> 国内服务器若拉取 PocketBase 二进制失败，可改用本地 `pocketbase_linux_amd64.zip` 离线构建。
+> 云厂商安全组请放行 **8090**。构建需能访问 npm / PocketBase 下载（或放入 `offline/pocketbase_linux_amd64.zip`）。建议内存 ≥ 2GB。
 
 ### 2. 客户端 · Download the App
 

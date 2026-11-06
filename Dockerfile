@@ -53,5 +53,6 @@ COPY pb_migrations /app/pb_migrations
 
 EXPOSE 8090
 
-# serve 会自动执行 pb_migrations 中尚未应用的迁移
-CMD ["./pocketbase", "serve", "--http=0.0.0.0:8090"]
+# 数据目录 /pb_data（由 compose 挂载）；迁移目录用镜像内 /app/pb_migrations
+# serve 启动时自动对未应用迁移执行 migrate up
+CMD ["./pocketbase", "serve", "--http=0.0.0.0:8090", "--dir=/pb_data", "--migrationsDir=/app/pb_migrations", "--publicDir=/app/pb_public"]

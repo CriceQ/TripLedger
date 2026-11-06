@@ -1,5 +1,5 @@
-# Production override used on 120.77.250.125 (/opt/tripledger).
-# Host systemd PocketBase is disabled; Docker owns :8090 and mounts real data.
+# 生产标准部署（傻瓜式）：代码与数据都在 /opt/TripLedger
+# 用法见 docs/DEPLOYMENT.md「三步走」
 services:
   tripledger:
     build: .
@@ -9,8 +9,5 @@ services:
     ports:
       - "8090:8090"
     volumes:
-      - /opt/pocketbase/pb_data:/app/pb_data
-      # version.json / APK 下载目录仍在宿主机；业务 SPA 也可落在此目录由运维同步
-      - /opt/pocketbase/pb_public:/app/pb_public
-      # 故意不挂载 pb_migrations：使用镜像内 COPY 的 /app/pb_migrations，
-      # `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` 后自动 migrate up。
+      # 仅挂数据；前端 dist 与 pb_migrations 都在镜像内
+      - /opt/TripLedger/pb_data:/pb_data

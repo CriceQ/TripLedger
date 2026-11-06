@@ -195,19 +195,15 @@ async function confirmSchemaMigrationGate() {
     log(c.yellow, '请先完成服务端数据库迁移，再继续打包：')
     log(
       c.dim,
-      '  1) 将最新代码/镜像部署到服务器（pb_migrations 已打进镜像）',
+      '  1) 在 /opt/TripLedger：git pull && docker compose -f docker-compose.prod.yml up -d --build',
     )
     log(
       c.dim,
-      '  2) 重建并启动容器后，PocketBase serve 会自动执行未应用迁移',
+      '  2) serve 会自动执行镜像内 pb_migrations；确认 Admin 字段/表已就绪',
     )
     log(
       c.dim,
-      '  3) 或进入容器手动执行：./pocketbase migrate up 后重启 serve',
-    )
-    log(
-      c.dim,
-      '  详情见 docs/DEPLOYMENT.md「数据库变更与升级」',
+      '  详情见 docs/DEPLOYMENT.md「三步走 / 数据库变更」',
     )
     console.log('')
 

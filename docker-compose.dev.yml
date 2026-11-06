@@ -1,6 +1,0 @@
-# 本地迭代迁移时使用：
-#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
-services:
-  tripledger:
-    volumes:
-      - ./pb_migrations:/app/pb_migrations
