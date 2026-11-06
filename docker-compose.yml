@@ -1,9 +1,7 @@
-# 本地开发 / 试用（数据落在项目下 ./pb_data）
-# 生产请用 docker-compose.prod.yml（标准路径 /opt/TripLedger）
+# 生产 / 安装包：使用阿里云 ACR 镜像（或本机 docker load 的同名镜像）
 services:
   tripledger:
-    build: .
-    image: tripledger-tripledger:latest
+    image: crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app:latest
     container_name: tripledger
     restart: unless-stopped
     ports:

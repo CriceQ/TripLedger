@@ -3,7 +3,7 @@
  * @description
  * 未验证账号的邮箱和密码写入 sessionStorage，刷新后仍停在 pending，关标签即失效。
  * 重发验证邮件有固定冷却，避免连续打 PocketBase requestVerification。
- * pending 期间轮询登录，确认 verified 后清掉探测登录并回到登录表单。
+ * pending 期间轮询登录，仅当 record.verified 为真才清探测并回登录表单。
  */
 import { useEffect, useState } from 'react'
 import { pb } from '@/api/pocketbase'
@@ -117,7 +117,13 @@ export function usePendingAuth({
           pb.authStore.clear()
           return
         }
-        // 探测成功只证明已验证，仍要求用户在登录页手动提交
+        // 服务端若未要求 verified，authWithPassword 也会成功；必须看 record.verified
+        // 否则会误报「已验证」、登录再进 pending，造成图2闪一下
+        if (!pb.authStore.record?.verified) {
+          pb.authStore.clear()
+          return
+        }
+        // 真正已验证：清探测 token，回登录表单，不自动 onAuthed
         pb.authStore.clear()
         clearPendingAuth()
         setPhase('login')

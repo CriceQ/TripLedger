@@ -1,13 +1,10 @@
-# 生产标准部署（傻瓜式）：代码与数据都在 /opt/TripLedger
-# 用法见 docs/DEPLOYMENT.md「三步走」
+# 与 docker-compose.yml 一致（兼容旧文档）
 services:
   tripledger:
-    build: .
-    image: tripledger-tripledger:latest
+    image: crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app:latest
     container_name: tripledger
     restart: unless-stopped
     ports:
       - "8090:8090"
     volumes:
-      # 仅挂数据；前端 dist 与 pb_migrations 都在镜像内
-      - /opt/TripLedger/pb_data:/pb_data
+      - ./pb_data:/pb_data

@@ -46,31 +46,41 @@
 | 产物 | 给谁用 | 怎么拿 |
 |------|--------|--------|
 | **独立客户端 (APK)** | 手机用户 | [Gitee Releases](https://gitee.com/PencilSilent/trip-ledger/releases) 或 [GitHub Releases](https://github.com/CriceQ/TripLedger/releases) 下载 `TripLedger-*-android.apk` |
-| **一键私有云 (Docker)** | 有一台服务器的人 | 标准路径 `/opt/TripLedger` + `docker compose -f docker-compose.prod.yml up -d --build` |
+| **一键私有云 (Docker)** | 有一台服务器的人 | 阿里云 ACR 拉镜像，或离线 `TripLedger-Installer-*.zip` |
 
-### 1. 服务端 · Deploy PocketBase（推荐 Docker）
+### 1. 服务端 · Docker
 
-**标准安装路径：`/opt/TripLedger`**（代码 + 数据都在这）。完整说明见 [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)。
+镜像仓库（阿里云 ACR 深圳）：
+
+`crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app:latest`
+
+**开发者发版镜像（本机 Docker + 已 login ACR）：**
 
 ```bash
-# 1. 创建标准目录并拉取代码
-mkdir -p /opt/TripLedger/pb_data
-cd /opt/TripLedger
-git clone https://gitee.com/PencilSilent/trip-ledger.git .
-
-# 2. 构建并一键启动
-docker compose -f docker-compose.prod.yml up -d --build
-
-# 3. 首次：打开 http://服务器IP:8090/_/ 创建管理员，再执行
-#    PB_URL=http://127.0.0.1:8090 ADMIN_EMAIL=... ADMIN_PASSWORD=... node scripts/setup-pb.cjs
+docker login crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com
+npm run docker:push          # build + push latest 与 v<version>
+# 或离线包：npm run pack     # 生成 TripLedger-Installer-v*.zip（内含 tar）
 ```
 
-- 网页版：`http://服务器IP:8090/`  
-- App 扫码：`http://服务器IP:8090/connect.html`  
-- 升级：`cd /opt/TripLedger && git pull && docker compose -f docker-compose.prod.yml up -d --build`（`pb_data` 保留不丢库；`pb_migrations` 随镜像自动应用）
+**服务器（推荐一键安装）：** 机器已装 Docker 后执行：
 
-> 云厂商安全组请放行 **8090**。构建需能访问 npm / PocketBase 下载（或放入 `offline/pocketbase_linux_amd64.zip`）。建议内存 ≥ 2GB。
+```bash
+curl -fsSL https://gitee.com/PencilSilent/trip-ledger/raw/main/tripledger_install.sh | sudo bash
+# 或：sudo bash tripledger_install.sh
+```
 
+会自动创建 `/opt/TripLedger`、写入配置、`docker pull` 并启动。
+
+**服务器（离线）：** 解压 `TripLedger-Installer-*.zip`，在解压目录执行 `sudo bash tripledger_install.sh`（优先用包内 compose/脚本；有 tar 时也可 `bash tripledger.sh start`）。
+
+- 网页：`http://服务器IP:8090/` · 管理后台：`/_/` · App 扫码：`/connect.html`  
+- 停止 / 日志：`bash tripledger.sh stop` · `logs`  
+- **升级**：`bash tripledger.sh update`（在线 pull + 重建），或覆盖新的 `tripledger.tar` 再 `start`（`./pb_data` 不丢）  
+- **首次**：空库执行 `start` / `tripledger_install.sh` 即可（自动迁移 + 随机超管密码，见终端横幅；请自行在后台配 SMTP）  
+- **版本**：镜像含 `/server_version.json`，须与 App 版本一致，否则启动会拦截并提示升级 App 或 `docker compose pull`  
+
+
+> 安全组放行 **8090**。生产机只需 Docker，无需 Node。
 ### 2. 客户端 · Download the App
 
 1. 前往 [Gitee Releases](https://gitee.com/PencilSilent/trip-ledger/releases)（或 GitHub）下载最新 `TripLedger-*-android.apk`

@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# 拾旅 TripLedger · 一键安装服务端
+# 用法（推荐）：
+#   curl -fsSL https://gitee.com/PencilSilent/trip-ledger/raw/main/tripledger_install.sh | sudo bash
+# 或下载后：
+#   sudo bash tripledger_install.sh
+#
+# 会创建 /opt/TripLedger、写入 compose/管理脚本、docker pull 并启动。
+set -euo pipefail
+
+INSTALL_DIR="${TRIPLEDGER_HOME:-/opt/TripLedger}"
+IMAGE="${TRIPLEDGER_IMAGE:-crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app:latest}"
+# 脚本与 compose 的下载源（可用环境变量覆盖）
+RAW_BASE="${TRIPLEDGER_RAW_BASE:-https://gitee.com/PencilSilent/trip-ledger/raw/main}"
+RAW_FALLBACK="${TRIPLEDGER_RAW_FALLBACK:-https://raw.githubusercontent.com/CriceQ/TripLedger/main}"
+
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
+
+need_root() {
+  if [[ "$(id -u)" -ne 0 ]]; then
+    echo "请使用 root 运行：sudo bash $0"
+    exit 1
+  fi
+}
+
+need_docker() {
+  if ! command -v docker >/dev/null 2>&1; then
+    echo "错误: 未找到 docker。请先安装 Docker 后再执行本脚本。"
+    exit 1
+  fi
+  if ! docker compose version >/dev/null 2>&1; then
+    echo "错误: 未找到 docker compose 插件。请安装 Docker Compose v2。"
+    exit 1
+  fi
+}
+
+fetch_file() {
+  local name="$1"
+  local dest="$2"
+  # 1) 与 tripledger_install.sh 同目录（解压安装包 / 克隆仓库时）
+  if [[ -n "${SELF_DIR}" && -f "${SELF_DIR}/${name}" ]]; then
+    cp -f "${SELF_DIR}/${name}" "${dest}"
+    echo "  · 使用本地 ${SELF_DIR}/${name}"
+    return 0
+  fi
+  # 2) 在线拉取
+  local url
+  for url in "${RAW_BASE}/${name}" "${RAW_FALLBACK}/${name}"; do
+    echo "  · 下载 ${url}"
+    if curl -fsSL --connect-timeout 15 --max-time 120 "${url}" -o "${dest}"; then
+      return 0
+    fi
+  done
+  echo "错误: 无法获取 ${name}。请检查网络，或把 docker-compose.yml、tripledger.sh 与 tripledger_install.sh 放在同一目录再运行。"
+  exit 1
+}
+
+write_compose_fallback() {
+  # 仅当在线/本地都拿不到 compose 时写入内置最小 compose
+  cat >"${INSTALL_DIR}/docker-compose.yml" <<EOF
+services:
+  tripledger:
+    image: ${IMAGE}
+    container_name: tripledger
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    volumes:
+      - ./pb_data:/pb_data
+EOF
+}
+
+need_root
+need_docker
+
+echo
+echo "═══ 拾旅 TripLedger 一键安装 ═══"
+echo "  目录: ${INSTALL_DIR}"
+echo "  镜像: ${IMAGE}"
+echo
+
+mkdir -p "${INSTALL_DIR}"
+cd "${INSTALL_DIR}"
+
+echo "==> 安装管理文件"
+if [[ -n "${SELF_DIR}" && -f "${SELF_DIR}/docker-compose.yml" ]]; then
+  cp -f "${SELF_DIR}/docker-compose.yml" "${INSTALL_DIR}/docker-compose.yml"
+  echo "  · 使用本地 docker-compose.yml"
+elif curl -fsSL --connect-timeout 15 --max-time 60 "${RAW_BASE}/docker-compose.yml" -o "${INSTALL_DIR}/docker-compose.yml" \
+  || curl -fsSL --connect-timeout 15 --max-time 60 "${RAW_FALLBACK}/docker-compose.yml" -o "${INSTALL_DIR}/docker-compose.yml"; then
+  echo "  · 已下载 docker-compose.yml"
+else
+  echo "  · 使用内置 docker-compose.yml"
+  write_compose_fallback
+fi
+if ! grep -q 'image:' "${INSTALL_DIR}/docker-compose.yml" 2>/dev/null; then
+  write_compose_fallback
+fi
+
+fetch_file tripledger.sh "${INSTALL_DIR}/tripledger.sh"
+# 统一脚本内默认镜像（避免旧脚本仍写 Hub 名）
+sed -i.bak \
+  -e "s|^IMAGE=.*|IMAGE=\"${IMAGE}\"|" \
+  "${INSTALL_DIR}/tripledger.sh" 2>/dev/null \
+  || sed -i '' -e "s|^IMAGE=.*|IMAGE=\"${IMAGE}\"|" "${INSTALL_DIR}/tripledger.sh" 2>/dev/null \
+  || true
+rm -f "${INSTALL_DIR}/tripledger.sh.bak"
+chmod +x "${INSTALL_DIR}/tripledger.sh"
+
+echo "==> docker pull ${IMAGE}"
+if ! docker pull "${IMAGE}"; then
+  echo "错误: 拉取镜像失败。若仓库改为私有，请先: docker login ${IMAGE%%/*}"
+  exit 1
+fi
+
+echo "==> 启动"
+bash "${INSTALL_DIR}/tripledger.sh" start
+
+# 尽量让部署用户可写 pb_data（若通过 sudo -u 安装则保持 root）
+if [[ -n "${SUDO_USER:-}" ]]; then
+  chown -R "${SUDO_USER}:${SUDO_USER}" "${INSTALL_DIR}" 2>/dev/null || true
+fi
+
+echo
+echo "安装流程结束。"
+echo "  请查看上方「部署成功」横幅中的管理员账号与随机密码（请妥善保存）。"
+echo "  请前往后台 Settings → Mail 配置 SMTP，否则用户无法收到注册验证邮件。"
+echo "  升级:   cd ${INSTALL_DIR} && bash tripledger.sh update"
+echo "  版本:   curl -s http://127.0.0.1:8090/server_version.json"
+echo

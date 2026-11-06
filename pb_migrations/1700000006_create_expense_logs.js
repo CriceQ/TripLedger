@@ -3,9 +3,9 @@
  * 创建 expense_logs（账单修改审计）；已存在则补齐字段与规则
  * 收编自 scripts/add-expense-logs.mjs
  */
-const MEMBER_VIA_EXPENSE =
-  'expense.space.space_members_via_space.user ?= @request.auth.id'
-const CREATE_RULE = `${MEMBER_VIA_EXPENSE} && user = @request.auth.id`
+// 空库迁移时 expense.space 反向关系尚不可解析，先用 AUTH；成员规则由 tripledger.sh 首次启动补齐
+const AUTH = '@request.auth.id != ""'
+const CREATE_RULE = `${AUTH} && user = @request.auth.id`
 
 migrate(
   (app) => {
@@ -23,11 +23,11 @@ migrate(
       const collection = new Collection({
         name: 'expense_logs',
         type: 'base',
-        listRule: MEMBER_VIA_EXPENSE,
-        viewRule: MEMBER_VIA_EXPENSE,
+        listRule: AUTH,
+        viewRule: AUTH,
         createRule: CREATE_RULE,
         updateRule: null,
-        deleteRule: MEMBER_VIA_EXPENSE,
+        deleteRule: AUTH,
         fields: [
           {
             name: 'expense',
@@ -96,11 +96,11 @@ migrate(
       )
     }
 
-    existing.listRule = MEMBER_VIA_EXPENSE
-    existing.viewRule = MEMBER_VIA_EXPENSE
+    existing.listRule = AUTH
+    existing.viewRule = AUTH
     existing.createRule = CREATE_RULE
     existing.updateRule = null
-    existing.deleteRule = MEMBER_VIA_EXPENSE
+    existing.deleteRule = AUTH
     app.save(existing)
   },
   (app) => {

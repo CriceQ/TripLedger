@@ -41,6 +41,9 @@ android/*.iml
 *.aab
 dist-apk/
 releases/
+tripledger.tar
+dist-installer/
+TripLedger-Installer-*.zip
 debug-screen*.png
 *.xlsx
 *.csv
@@ -96,4 +99,6 @@ _remote_*.py
 _daemon.json
 _deploy.tgz
 _dist.tgz
+_runtime.tgz
+.use-migrations
 
