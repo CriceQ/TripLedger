@@ -1,0 +1,219 @@
+/**
+ * @file 登录后主界面：账本会话 + 账单/行程控制器 + MainShell
+ */
+import { useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react'
+import CenterModal from '@/components/ui/CenterModal'
+import { MainShell } from '@/components/layout/MainShell'
+import { CurrentSpaceProvider } from '@/hooks/useCurrentSpace'
+import { useAppNavigation } from '@/hooks/useAppNavigation'
+import { useExpensesController } from '@/hooks/useExpensesController'
+import { useInviteJoinFlow } from '@/hooks/useInviteJoinFlow'
+import { useTripsController } from '@/hooks/useTripsController'
+import {
+  useSpaceSession,
+  type SpaceSessionTripsApi,
+} from '@/hooks/useSpaceSession'
+import { buildTripOverview } from '@/utils/tripOverview'
+import { ensureGlobalExchangeRates } from '@/utils/fetchExchangeRate'
+
+/**
+ * 登录之后的主界面：账本与行程状态、四个 Tab、账单增删改查、离线队列和返回键。
+ */
+export default function AppMain({
+  onSessionExpired,
+  onLogout,
+}: {
+  onSessionExpired: () => void
+  onLogout: () => void
+}) {
+  const nav = useAppNavigation()
+
+  // expenses ↔ trips 互相依赖：用 ref 在同一次渲染里接上 chooseTrip / setSavedTrips / setTripBudgets。
+  const chooseTripRef = useRef<(name: string | null) => void>(() => {})
+  const setSavedTripsRef = useRef<Dispatch<SetStateAction<string[]>>>((_) => {})
+  const setTripBudgetsRef = useRef<
+    Dispatch<SetStateAction<Record<string, number | null>>>
+  >((_) => {})
+  const setTripCreatedRef = useRef<Dispatch<SetStateAction<Record<string, string>>>>(
+    (_) => {},
+  )
+
+  const tripsApiRef = useRef<SpaceSessionTripsApi>({
+    setExpenses: () => {},
+    setSavedTrips: () => {},
+    setTripBudgets: () => {},
+    setTripCreated: () => {},
+  })
+
+  const session = useSpaceSession({
+    onSessionExpired,
+    onLogout,
+    tripsApiRef,
+  })
+
+  const expensesCtrl = useExpensesController({
+    currentSpaceId: session.currentSpaceId,
+    spaceReady: session.spaceReady,
+    bootNonce: session.bootNonce,
+    onSessionExpired,
+    editingId: nav.editingId,
+    selectedTrip: nav.selectedTrip,
+    setEditingId: nav.setEditingId,
+    setListComposer: nav.setListComposer,
+    setSelectedTrip: nav.setSelectedTrip,
+    setActiveTab: nav.setActiveTab,
+    formRef: nav.formRef,
+    chooseTrip: (name) => chooseTripRef.current(name),
+    setSavedTrips: (value) => setSavedTripsRef.current(value),
+    setTripBudgets: (value) => setTripBudgetsRef.current(value),
+    setTripCreated: (value) => setTripCreatedRef.current(value),
+    readNavState: nav.readNavState,
+    setLoading: session.setLoading,
+    setLoadError: session.setLoadError,
+  })
+
+  const tripsCtrl = useTripsController({
+    currentSpaceId: session.currentSpaceId,
+    expenses: expensesCtrl.expenses,
+    setExpenses: expensesCtrl.setExpenses,
+    selectedTrip: nav.selectedTrip,
+    setSelectedTrip: nav.setSelectedTrip,
+    readNavState: nav.readNavState,
+    pushGuard: nav.pushGuard,
+  })
+
+  chooseTripRef.current = tripsCtrl.chooseTrip
+  setSavedTripsRef.current = tripsCtrl.setSavedTrips
+  setTripBudgetsRef.current = tripsCtrl.setTripBudgets
+  setTripCreatedRef.current = tripsCtrl.setTripCreated
+  tripsApiRef.current = {
+    setExpenses: expensesCtrl.setExpenses,
+    setSavedTrips: tripsCtrl.setSavedTrips,
+    setTripBudgets: tripsCtrl.setTripBudgets,
+    setTripCreated: tripsCtrl.setTripCreated,
+  }
+
+  // 启动时静默拉全局汇率（当日缓存则跳过）
+  useEffect(() => {
+    void ensureGlobalExchangeRates(false)
+  }, [])
+
+  const inviteJoin = useInviteJoinFlow({
+    enabled: session.spaceReady,
+    onSpaceJoined: session.handleSpaceJoined,
+    onJoinedNavigate: () => nav.handleTabChange('ledger'),
+  })
+
+  // 找不到这条（已删除或刚换了账本）时当没有编辑对象，表单不会拿到一份 undefined 字段去渲染。
+  const editing = nav.editingId
+    ? expensesCtrl.expenses.find((expense) => expense.id === nav.editingId)
+    : undefined
+
+  const entryTripOverview = useMemo(
+    () => buildTripOverview(expensesCtrl.expenses, tripsCtrl.currentTrip),
+    [expensesCtrl.expenses, tripsCtrl.currentTrip],
+  )
+
+  // 正在编辑或记一笔时不算详情页，边距和底栏留白按表单走，而不是全宽详情。
+  const showTripDetail =
+    nav.activeTab === 'list' &&
+    Boolean(nav.selectedTrip) &&
+    !editing &&
+    !nav.listComposer
+
+  return (
+    <CurrentSpaceProvider
+      spaces={session.spaces}
+      currentSpaceId={session.currentSpaceId}
+      chooseSpace={session.chooseSpace}
+      switchSpace={session.switchSpace}
+      onSpaceJoined={session.handleSpaceJoined}
+      onLeaveSpace={session.handleLeaveSpace}
+      onDissolveSpace={session.handleDissolveSpace}
+      refreshSpaces={session.refreshSpaces}
+    >
+      <CenterModal
+        open={inviteJoin.confirmOpen}
+        title="确认加入账本"
+        onClose={inviteJoin.dismissConfirm}
+        onConfirm={() => {
+          void inviteJoin.confirmJoin()
+        }}
+        confirmLabel="加入"
+        confirmDisabled={inviteJoin.busy}
+        dismissible={!inviteJoin.busy}
+      >
+        <p className="px-5 py-3 text-center text-sm font-light leading-relaxed text-[#787774]">
+          确认加入该账本吗？
+          {inviteJoin.pendingCode ? (
+            <span className="mt-2 block tracking-[0.2em] text-[#4a5568]">
+              邀请码 {inviteJoin.pendingCode}
+            </span>
+          ) : null}
+        </p>
+      </CenterModal>
+      <MainShell
+        spaces={session.spaces}
+        currentSpaceId={session.currentSpaceId}
+        spaceMemberCount={session.spaceMemberCount}
+        spaceReady={session.spaceReady}
+        loading={session.loading}
+        loadError={session.loadError}
+        onRetry={session.retryBoot}
+        activeTab={nav.activeTab}
+        isKeyboardOpen={nav.isKeyboardOpen}
+        showTripDetail={showTripDetail}
+        expenses={expensesCtrl.expenses}
+        expensesLoading={expensesCtrl.expensesLoading}
+        tripChoices={tripsCtrl.tripChoices}
+        currentTrip={tripsCtrl.currentTrip}
+        entryTripOverview={entryTripOverview}
+        editing={editing}
+        editingId={nav.editingId}
+        listComposer={nav.listComposer}
+        selectedTrip={nav.selectedTrip}
+        listedExpenses={tripsCtrl.listedExpenses}
+        formRef={nav.formRef}
+        onLogout={session.handleLogout}
+        onSelectTrip={(name) => tripsCtrl.chooseTrip(name)}
+        onCreateTrip={(name, budget) => {
+          void tripsCtrl.handleCreateTrip(name, budget)
+        }}
+        tripBudgets={tripsCtrl.tripBudgets}
+        tripCreated={tripsCtrl.tripCreated}
+        onAddExpense={(draft) => expensesCtrl.addExpense(draft)}
+        onCancelListForm={nav.handleCancelListForm}
+        onUpdateExpense={(draft) => {
+          if (!nav.editingId) return
+          void expensesCtrl.updateExpenseRecord(nav.editingId, draft)
+        }}
+        onListAddExpense={(draft) => {
+          void expensesCtrl.handleListAddExpense(draft)
+        }}
+        onCloseTrip={nav.closeTrip}
+        onExportListed={() => {
+          void expensesCtrl.handleExportExcel(tripsCtrl.listedExpenses)
+        }}
+        onAddToTrip={expensesCtrl.handleAddToTrip}
+        onEdit={expensesCtrl.handleEdit}
+        onDeleteExpense={(id) => {
+          void expensesCtrl.deleteExpenseRecord(id)
+        }}
+        onDeleteExpenses={expensesCtrl.deleteExpenseRecords}
+        onExportAll={() => {
+          void expensesCtrl.handleExportExcel(expensesCtrl.expenses)
+        }}
+        onImportFile={expensesCtrl.handleImportFile}
+        onOpenTrip={nav.openTrip}
+        onNavigateToTripDetail={(tripName) => {
+          nav.openTripFromEntry(tripName)
+        }}
+        onTabChange={nav.handleTabChange}
+        onRenameTrip={tripsCtrl.handleRenameTrip}
+        onDeleteTrip={tripsCtrl.handleDeleteTrip}
+        onDeleteTrips={tripsCtrl.handleDeleteTrips}
+        onRefreshTrips={tripsCtrl.refreshTrips}
+      />
+    </CurrentSpaceProvider>
+  )
+}
