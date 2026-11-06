@@ -89,6 +89,9 @@ scripts/verify.html
 # PocketBase Docker data / offline binary (shipped in GitHub Release zip, not git)
 pb_data/
 pocketbase_linux_amd64.zip
+offline/pocketbase_linux_amd64.zip
+offline/*.zip
+!offline/.gitkeep
 _remote_*.py
 _daemon.json
 _deploy.tgz

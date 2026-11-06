@@ -3,6 +3,9 @@ FROM node:22-alpine AS builder
 
 WORKDIR /app
 
+# 国内 npm 镜像，避免 registry.npmjs.org 卡住
+RUN npm config set registry https://registry.npmmirror.com
+
 COPY package.json package-lock.json ./
 RUN npm ci --legacy-peer-deps
 
@@ -15,6 +18,9 @@ RUN npm run build
 FROM alpine:latest
 
 ARG PB_VERSION=0.40.6
+# 默认走国内 GitHub 加速（ghfast）；需要官方直连时：
+#   --build-arg PB_DOWNLOAD_URL=https://github.com/pocketbase/pocketbase/releases/download/v0.40.6/pocketbase_0.40.6_linux_amd64.zip
+ARG PB_DOWNLOAD_URL=https://ghfast.top/https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/pocketbase_${PB_VERSION}_linux_amd64.zip
 
 RUN sed -i 's#https\?://dl-cdn.alpinelinux.org#https://mirrors.aliyun.com#g' /etc/apk/repositories \
   && apk add --no-cache ca-certificates curl unzip \
@@ -22,12 +28,22 @@ RUN sed -i 's#https\?://dl-cdn.alpinelinux.org#https://mirrors.aliyun.com#g' /et
 
 WORKDIR /app
 
-RUN curl -fsSL \
-    "https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/pocketbase_${PB_VERSION}_linux_amd64.zip" \
-    -o /tmp/pb.zip \
-  && unzip /tmp/pb.zip -d /app \
-  && chmod +x /app/pocketbase \
-  && rm -f /tmp/pb.zip /app/CHANGELOG.md /app/LICENSE.md
+# 离线优先：把 zip 放到 offline/pocketbase_linux_amd64.zip 即可免下载
+COPY offline/ /tmp/offline/
+RUN set -eux; \
+  if [ -f /tmp/offline/pocketbase_linux_amd64.zip ]; then \
+    echo "Using offline/pocketbase_linux_amd64.zip"; \
+    unzip -o /tmp/offline/pocketbase_linux_amd64.zip -d /app; \
+  else \
+    echo "Downloading PocketBase from ${PB_DOWNLOAD_URL}"; \
+    curl -fL --retry 5 --retry-delay 2 --connect-timeout 30 --max-time 300 \
+      -o /tmp/pb.zip "${PB_DOWNLOAD_URL}"; \
+    unzip -o /tmp/pb.zip -d /app; \
+    rm -f /tmp/pb.zip; \
+  fi; \
+  chmod +x /app/pocketbase; \
+  rm -rf /tmp/offline /app/CHANGELOG.md /app/LICENSE.md; \
+  /app/pocketbase --version
 
 # Vite dist → PocketBase static hosting
 COPY --from=builder /app/dist /app/pb_public
