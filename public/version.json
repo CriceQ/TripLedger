@@ -1,10 +1,10 @@
 {
-  "version": "1.5.3",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.5.3/TripLedger-1.5.3-android.apk",
-  "iosUrl": "",
-  "releaseNotes": [
-    "重点更新：\n- 「关于拾旅」弹窗：版本、检查更新、开源仓库与开发者署名收拢一处",
-    "体验优化：\n- 设置页去掉底部散乱署名与重复版本号，系统卡仅保留「关于拾旅」入口"
-  ],
-  "notes": "[\"重点更新：\\n- 「关于拾旅」弹窗：版本、检查更新、开源仓库与开发者署名收拢一处\",\"体验优化：\\n- 设置页去掉底部散乱署名与重复版本号，系统卡仅保留「关于拾旅」入口\"]"
+    "version":  "1.5.3",
+    "apkUrl":  "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.5.3/TripLedger-1.5.3-android.apk",
+    "iosUrl":  "",
+    "releaseNotes":  [
+                         "重点更新：\n- 「关于拾旅」弹窗：版本、检查更新、开源仓库与开发者署名收拢一处",
+                         "体验优化：\n- 设置页去掉底部散乱署名与重复版本号，系统卡仅保留「关于拾旅」入口"
+                     ],
+    "notes":  "关于拾旅弹窗收拢版本/更新/开源信息；设置页去掉底部散乱署名"
 }
