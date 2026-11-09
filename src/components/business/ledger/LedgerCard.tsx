@@ -1,65 +1,19 @@
 /**
  * @file 账本列表卡片（切换 / 长按多选 / 更多操作）
- * @description 微质感名片：柔阴影、选中淡蓝环、印章头像、清晰字阶。
+ * @description 微质感名片；空名按群主关系动态展示，共享账本带浅蓝「共享」胶囊。
  */
 import { useLongPress } from '@/hooks/useLongPress'
-import type { LedgerRow } from '@/components/business/ledger/types'
+import {
+  CheckBox,
+  LedgerAvatar,
+  MoreIcon,
+} from '@/components/business/ledger/LedgerCardParts'
+import {
+  ledgerDisplayTitle,
+  type LedgerRow,
+} from '@/components/business/ledger/types'
 
-function firstChar(name: string): string {
-  return Array.from(name.trim())[0] || '?'
-}
-
-function MoreIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="h-5 w-5"
-      fill="currentColor"
-    >
-      <circle cx="5" cy="12" r="1.6" />
-      <circle cx="12" cy="12" r="1.6" />
-      <circle cx="19" cy="12" r="1.6" />
-    </svg>
-  )
-}
-
-function CheckBox({ checked }: { checked: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-all duration-200 ${
-        checked
-          ? 'border-[#4a5568] bg-[#4a5568] text-white'
-          : 'border-[#d4d4cf] bg-white text-transparent'
-      }`}
-    >
-      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.5}>
-        <path d="M5.5 12.5 10 17l8.5-9" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </span>
-  )
-}
-
-/** 统一中性印章头像：未选暖白渐变+细边，选中深灰 */
-function LedgerAvatar({ name, active }: { name: string; active: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-medium ${
-        active
-          ? 'border border-[#4a5568] bg-[#4a5568] text-white'
-          : 'border border-gray-200 bg-gradient-to-br from-white to-gray-50 text-[#4a5568]'
-      }`}
-    >
-      {firstChar(name)}
-    </span>
-  )
-}
-
-/**
- * @description 副文案：人数 / 笔数；他人群主才显示。允许换行，避免被右侧挤没。
- */
+/** 副文案：笔数；共享且非自己群主时补群主名（人数由「共享」胶囊表达） */
 function LedgerMeta({
   space,
   selfUserId,
@@ -67,25 +21,17 @@ function LedgerMeta({
   space: LedgerRow
   selfUserId: string
 }) {
-  const countPart =
-    space.memberCount <= 1
-      ? `仅自己  ${space.expenseCount}笔账单`
-      : `${space.memberCount}人共享  ${space.expenseCount}笔账单`
-
-  let ownerPart = ''
+  const parts = [`${space.expenseCount}笔账单`]
   if (space.memberCount > 1) {
     const ownerId = String(space.ownerId ?? '').trim()
-    // 自己是群主：不写「群主：我」，省横向空间
     if (!(ownerId && ownerId === selfUserId)) {
       const name = String(space.ownerName ?? '').trim()
-      ownerPart = name ? `群主: ${name}` : '群主: 未知'
+      parts.push(name ? `群主: ${name}` : '群主: 未知')
     }
   }
-
   return (
     <p className="mt-1 break-words text-xs font-light leading-snug text-[#64748b]">
-      {countPart}
-      {ownerPart ? `  ${ownerPart}` : ''}
+      {parts.join('  ·  ')}
     </p>
   )
 }
@@ -102,9 +48,7 @@ type LedgerCardProps = {
   onToggleSelect: () => void
 }
 
-/**
- * @description 单本账本卡片：单击切换 / 长按进多选 / 「…」打开操作面板
- */
+/** 单本账本卡片：单击切换 / 长按进多选 / 「…」打开操作面板 */
 export default function LedgerCard({
   space,
   selfUserId,
@@ -117,7 +61,8 @@ export default function LedgerCard({
   onToggleSelect,
 }: LedgerCardProps) {
   const longPress = useLongPress(onEnterSelect, !selectMode, { fireOnRelease: false })
-  const title = String(space.name ?? '').trim() || '未命名账本'
+  const title = ledgerDisplayTitle(space, selfUserId)
+  const shared = space.memberCount > 1
 
   const shellClass = [
     'flex items-center gap-0.5 rounded-2xl px-3.5 py-4 select-none',
@@ -129,19 +74,22 @@ export default function LedgerCard({
         : 'border border-transparent bg-[#fdfdfc] active:bg-[#fafaf8]',
   ].join(' ')
 
-  const inUseLabel = (
-    <span className="shrink-0 rounded-full bg-[#eef2f7] px-2 py-0.5 text-[11px] font-medium leading-none text-[#4a5568]">
-      使用中
-    </span>
-  )
-
   const titleBlock = (
     <div className="min-w-0 flex-1 pl-1.5">
-      <div className="flex min-w-0 items-center gap-2">
-        <p className="min-w-0 truncate text-[17px] font-medium leading-snug text-[#1e293b]">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <p className="min-w-0 max-w-full truncate text-[17px] font-medium leading-snug text-[#1e293b]">
           {title}
         </p>
-        {isCurrent ? inUseLabel : null}
+        {shared ? (
+          <span className="shrink-0 rounded-full bg-[#e8f1fb] px-2 py-0.5 text-[11px] font-medium leading-none text-[#3b82c4]">
+            共享
+          </span>
+        ) : null}
+        {isCurrent ? (
+          <span className="shrink-0 rounded-full bg-[#eef2f7] px-2 py-0.5 text-[11px] font-medium leading-none text-[#4a5568]">
+            使用中
+          </span>
+        ) : null}
       </div>
       <LedgerMeta space={space} selfUserId={selfUserId} />
     </div>
@@ -152,9 +100,14 @@ export default function LedgerCard({
       type="button"
       aria-label={`${title} 更多操作`}
       className="ml-0.5 flex shrink-0 items-center justify-center self-start rounded-full p-1.5 text-[#94a3b8] transition-colors active:bg-black/5"
+      onPointerDown={(event) => {
+        // 避免冒泡到卡片长按：下拉刷新后残留抑制会吞掉「…」的第一次点击
+        event.stopPropagation()
+      }}
+      onPointerUp={(event) => event.stopPropagation()}
+      onPointerCancel={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.stopPropagation()
-        if (longPress.suppressClickAfterLongPress(event)) return
         onMore()
       }}
     >

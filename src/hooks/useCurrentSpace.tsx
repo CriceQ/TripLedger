@@ -3,7 +3,7 @@
  * @description
  * 状态真正存在 App；本模块只做 Provider 聚合与派生字段，
  * 避免 LedgerPage / 记账页层层透传 switchSpace、refreshSpaces 等回调。
- * currentSpaceLabel 只读 `spaces.name`，禁止按用户名动态改写。
+ * currentSpaceLabel：有自定义名用库内 name；空/未命名按群主关系推导。
  */
 import {
   createContext,
@@ -11,14 +11,16 @@ import {
   useMemo,
   type ReactNode,
 } from 'react'
+import { pb } from '@/api/pocketbase'
 import type { SpaceInfo } from '@/api/spaces'
+import { ledgerDisplayTitle } from '@/components/business/ledger/types'
 
 /** Context 对外形状：列表 + 当前项 + App 注入的切换/加入/离开/解散/刷新 */
 export type CurrentSpaceValue = {
   spaces: SpaceInfo[]
   currentSpaceId: string | null
   currentSpace: SpaceInfo | null
-  /** 展示用标题：库内 name，空则「未命名账本」/「暂无账本」 */
+  /** 展示用标题：自定义名或按群主推导；无账本为「暂无账本」 */
   currentSpaceLabel: string
   chooseSpace: (id: string) => void
   switchSpace: (id: string) => void
@@ -62,8 +64,9 @@ export function CurrentSpaceProvider({
     // id 失效（解散后）时回落第一本，保证记账页总有可用 space
     const currentSpace =
       spaces.find((item) => item.id === currentSpaceId) ?? spaces[0] ?? null
+    const selfUserId = String(pb.authStore.record?.id ?? '')
     const currentSpaceLabel = currentSpace
-      ? String(currentSpace.name ?? '').trim() || '未命名账本'
+      ? ledgerDisplayTitle(currentSpace, selfUserId)
       : '暂无账本'
     return {
       spaces,

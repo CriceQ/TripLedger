@@ -6,6 +6,7 @@ import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { toPng } from 'html-to-image'
+import { lightImpact } from '@/utils/haptics'
 
 function filenameStamp() {
   const d = new Date()
@@ -81,11 +82,7 @@ export async function shareSummaryImageDataUrl(dataUrl: string): Promise<void> {
   link.click()
 }
 
-/** @description 轻震动；无 Haptics 插件时用 Vibration API */
+/** @description 轻震动；走全局触感开关（与数字键盘同一闸门） */
 export function lightHaptic() {
-  try {
-    navigator.vibrate?.(12)
-  } catch {
-    // ignore
-  }
+  void lightImpact()
 }

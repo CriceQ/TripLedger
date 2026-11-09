@@ -12,21 +12,13 @@ import { CATEGORIES, PAYMENT_METHODS } from '@/types'
 import DatePicker from '@/components/ui/DatePicker'
 import LineSelect from '@/components/ui/LineSelect'
 import TimePicker from '@/components/ui/TimePicker'
-import CurrencyTrigger from '@/components/business/expense/CurrencyTrigger'
 import CategoryExtraFields from '@/components/business/expense/CategoryExtraFields'
+import ExpenseAmountField from '@/components/business/expense/ExpenseAmountField'
 import {
   itemPlaceholderFor,
   usesCategoryExtraFields,
 } from '@/lib/expenseMetadata'
 import { type FormDraft } from '@/components/business/expense/expenseFormHelpers'
-import {
-  useBaseCurrency,
-  useEnsureExchangeRates,
-  useExchangeRates,
-} from '@/hooks/useFx'
-import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
-import { currencyLabel } from '@/utils/currencyDisplay'
-import { convertToBase, formatBaseApprox } from '@/utils/fx'
 
 /** 卡内属性格：浅灰胶囊；子控件拉满，避免右侧空白点不中 */
 const metaCell =
@@ -55,67 +47,31 @@ export default function ExpenseFormFields({
   /** 兼容旧调用；不再纵向撑满 */
   fillHeight?: boolean
 }) {
-  useEnsureExchangeRates()
-  const amountFilled = draft.amount.trim().length > 0
   const showItem = !usesCategoryExtraFields(draft.category)
   const indicatorId = useId()
   const reduceMotion = useReducedMotion()
-  const baseCurrency = useBaseCurrency()
-  const rates = useExchangeRates()
-  const currencyMode = useCurrencyDisplayMode()
-  const amountNum = Number(draft.amount.replace(/,/g, ''))
-  const converted =
-    amountFilled && Number.isFinite(amountNum) && amountNum > 0
-      ? convertToBase(amountNum, draft.currency, baseCurrency, rates)
-      : null
-  const showConverted =
-    converted != null &&
-    draft.currency.trim().toUpperCase() !== baseCurrency.trim().toUpperCase()
   /** 首屏先关掉弹簧，下划线直接落在默认分类上，避免从左侧滑入 */
   const [indicatorMotionOn, setIndicatorMotionOn] = useState(false)
+  const [numPadOpen, setNumPadOpen] = useState(false)
   useEffect(() => {
     const frame = requestAnimationFrame(() => setIndicatorMotionOn(true))
     return () => cancelAnimationFrame(frame)
   }, [])
 
+  function dismissAmountPad() {
+    setNumPadOpen(false)
+  }
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="relative z-20 shrink-0 py-0.5">
-        <div className="flex items-baseline gap-2.5 overflow-visible">
-          <CurrencyTrigger
-            value={draft.currency}
-            onChange={(value) => update('currency', value)}
-          />
-          <input
-            className={`min-w-0 flex-1 scroll-mb-28 appearance-none border-none bg-transparent text-6xl font-light leading-none tracking-tight outline-none placeholder:text-[#cbd5e1] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
-              amountFilled ? 'text-[#1e293b]' : 'text-[#cbd5e1]'
-            }`}
-            inputMode="decimal"
-            type="number"
-            step="any"
-            min="0"
-            placeholder="0.00"
-            value={draft.amount}
-            onChange={(event) => update('amount', event.target.value)}
-            onFocus={(event) => {
-              event.currentTarget.scrollIntoView({
-                block: 'nearest',
-                behavior: 'smooth',
-              })
-            }}
-          />
-        </div>
-        {showConverted ? (
-          <p className="mt-1.5 text-[10px] font-light tabular-nums text-gray-400">
-            {formatBaseApprox(converted, baseCurrency, currencyMode)}
-          </p>
-        ) : draft.currency.trim().toUpperCase() !== baseCurrency &&
-          amountFilled ? (
-          <p className="mt-1.5 text-[10px] font-light text-gray-400">
-            暂无 {currencyLabel(draft.currency, currencyMode)} 汇率，可到设置里刷新或手填
-          </p>
-        ) : null}
-      </div>
+      <ExpenseAmountField
+        amount={draft.amount}
+        currency={draft.currency}
+        onAmountChange={(value) => update('amount', value)}
+        onCurrencyChange={(value) => update('currency', value)}
+        numPadOpen={numPadOpen}
+        onNumPadOpenChange={setNumPadOpen}
+      />
 
       {/* 两行三列：layoutId 共享元素，跨行自动飞入/下坠 */}
       <LayoutGroup id={indicatorId}>
@@ -127,7 +83,10 @@ export default function ExpenseFormFields({
                 key={category}
                 type="button"
                 className="flex w-full items-center justify-center bg-transparent py-1 active:opacity-70"
-                onClick={() => update('category', category)}
+                onClick={() => {
+                  dismissAmountPad()
+                  update('category', category)
+                }}
               >
                 <span
                   className={`relative inline-block pb-1.5 text-sm leading-none transition-colors duration-300 ease-in-out ${
@@ -158,16 +117,14 @@ export default function ExpenseFormFields({
 
       {/* 白卡：说明大框 ⇄ 专属字段；key 强制重建以统一入场动画 */}
       <div className="flex flex-col gap-3 rounded-3xl border border-[#e2e8f0] bg-white p-4 shadow-[0_4px_24px_rgba(15,23,42,0.05)]">
-        <div
-          key={draft.category || 'none'}
-          className="soft-enter"
-        >
+        <div key={draft.category || 'none'} className="soft-enter">
           {showItem ? (
             <textarea
               className="h-20 min-h-[80px] max-h-[80px] w-full scroll-mb-28 resize-none rounded-xl border-0 bg-[#f8fafc] px-3.5 py-3 text-lg font-normal leading-relaxed text-[#1e293b] outline-none placeholder:font-light placeholder:text-[#cbd5e1] focus:outline-none"
               value={draft.item}
               onChange={(event) => update('item', event.target.value)}
               onFocus={(event) => {
+                dismissAmountPad()
                 event.currentTarget.scrollIntoView({
                   block: 'nearest',
                   behavior: 'smooth',
@@ -181,6 +138,7 @@ export default function ExpenseFormFields({
               category={draft.category}
               draft={draft}
               update={update}
+              onTextFocus={dismissAmountPad}
             />
           )}
         </div>
@@ -190,21 +148,30 @@ export default function ExpenseFormFields({
             <DatePicker
               variant="block"
               value={draft.date}
-              onChange={(value) => update('date', value)}
+              onChange={(value) => {
+                dismissAmountPad()
+                update('date', value)
+              }}
             />
           </div>
           <div className={metaCell}>
             <TimePicker
               variant="block"
               value={draft.time}
-              onChange={(value) => update('time', value)}
+              onChange={(value) => {
+                dismissAmountPad()
+                update('time', value)
+              }}
             />
           </div>
           <div className={metaCell}>
             <LineSelect
               variant="block"
               value={draft.paymentMethod}
-              onChange={(value) => update('paymentMethod', value)}
+              onChange={(value) => {
+                dismissAmountPad()
+                update('paymentMethod', value)
+              }}
               placeholder="支付方式"
               options={PAYMENT_METHODS.map((method) => ({
                 value: method,
@@ -230,6 +197,7 @@ export default function ExpenseFormFields({
               value={draft.note}
               onChange={(event) => update('note', event.target.value)}
               onFocus={(event) => {
+                dismissAmountPad()
                 event.currentTarget.scrollIntoView({
                   block: 'nearest',
                   behavior: 'smooth',

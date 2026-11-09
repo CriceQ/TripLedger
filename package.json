@@ -1,7 +1,7 @@
 {
   "name": "travel-expense",
   "private": true,
-  "version": "1.6.1",
+  "version": "1.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,9 @@
     "pack": "node scripts/pack.js",
     "docker:push": "node scripts/docker-push.js",
     "build:android:debug": "npm run build && npx cap sync android && node scripts/android-apk.js debug",
-    "build:android:release": "npm run build && npx cap sync android && node scripts/android-apk.js release"
+    "build:android:release": "npm run build && npx cap sync android && node scripts/android-apk.js release",
+    "seed:data": "node scripts/seed-test-data.js",
+    "seed:clear": "node scripts/seed-test-data.js --clear"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
@@ -22,6 +24,7 @@
     "@capacitor/cli": "^8.6.0",
     "@capacitor/core": "^8.6.0",
     "@capacitor/filesystem": "^8.1.5",
+    "@capacitor/haptics": "^8.0.2",
     "@capacitor/share": "^8.0.3",
     "@capacitor/status-bar": "^8.0.4",
     "@capgo/capacitor-file-sharer": "^8.1.16",

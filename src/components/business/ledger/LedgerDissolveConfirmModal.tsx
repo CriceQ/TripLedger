@@ -5,6 +5,7 @@ import { labelOf } from '@/components/business/ledger/types'
 type Props = {
   open: boolean
   busy: boolean
+  selfUserId: string
   actionSpace: LedgerRow | null
   onClose: () => void
   onConfirm: () => void
@@ -14,6 +15,7 @@ type Props = {
 export default function LedgerDissolveConfirmModal({
   open,
   busy,
+  selfUserId,
   actionSpace,
   onClose,
   onConfirm,
@@ -21,7 +23,7 @@ export default function LedgerDissolveConfirmModal({
   return (
     <CenterModal
       open={open && Boolean(actionSpace)}
-      title={actionSpace ? `确认解散「${labelOf(actionSpace)}」吗？` : '确认解散'}
+      title={actionSpace ? `确认解散「${labelOf(actionSpace, selfUserId)}」吗？` : '确认解散'}
       onClose={() => {
         if (busy) return
         onClose()

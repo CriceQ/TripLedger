@@ -19,6 +19,13 @@ const MOVE_CANCEL_PX = 10
 /** 全局截止时间戳：多实例共享，避免一张卡武装后另一张仍收到 click */
 let suppressClicksUntil = 0
 
+/**
+ * @description 清掉长按带来的全局 click 抑制（下拉刷新结束等手势被系统取消后调用）
+ */
+export function clearLongPressClickSuppress() {
+  suppressClicksUntil = 0
+}
+
 type LongPressHandlers = {
   onPointerDown: (event: PointerEvent) => void
   onPointerMove: (event: PointerEvent) => void
@@ -159,10 +166,13 @@ export function useLongPress(
   )
 
   const onPointerCancel = useCallback(() => {
+    // 下拉刷新等会 cancel 指针：必须清抑制，否则松手后第一下「…」会被吞掉
     clearTimer()
     startPosRef.current = null
     cancelledByMoveRef.current = false
     armedRef.current = false
+    isLongPressed.current = false
+    suppressClicksUntil = 0
   }, [clearTimer])
 
   const suppressClickAfterLongPress = useCallback((event?: MouseEvent) => {

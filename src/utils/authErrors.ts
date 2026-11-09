@@ -5,6 +5,16 @@
  */
 
 /**
+ * @description
+ * 认证用邮箱规范化：trim + 小写。
+ * 邮箱本地部分虽可大小写敏感，但主流邮箱与产品预期均不区分；
+ * 不规范化会导致 Pencil@x 与 pencil@x 变成两个账号。
+ */
+export function normalizeAuthEmail(email: string): string {
+  return String(email ?? '').trim().toLowerCase()
+}
+
+/**
  * @description 把 PocketBase / 网络异常收成状态码、文案和小写 JSON，供后续分支匹配。
  * @param error 未知异常，可能不是 Error 对象
  * @returns status 可能缺失（断网）；message 已 trim；blob 为 response 或 message 的小写序列化

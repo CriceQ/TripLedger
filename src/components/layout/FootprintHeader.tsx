@@ -1,10 +1,16 @@
 /**
  * @file 足迹列表页头
- * @description 三行层级：标题+新建主操作 / 账本信息+低频图标 /（列表辅助在 TripCovers）
+ * @description 三行层级：标题+搜索/新建 / 账本信息+低频图标；搜索展开时隐藏工具按钮
  */
 import { useRef, useState } from 'react'
 import CreateTripModal from '@/components/business/trip/CreateTripModal'
 import CenterModal from '@/components/ui/CenterModal'
+import {
+  HeaderActionGroup,
+  HeaderCreateButton,
+  InlineSearchField,
+  SearchToggle,
+} from '@/components/ui/InlineSearch'
 import { showToast } from '@/components/ui/Toast'
 import { downloadImportTemplate } from '@/utils/io/excel'
 import { DownloadIcon, UploadIcon } from '@/components/layout/icons'
@@ -16,6 +22,11 @@ type FootprintHeaderProps = {
   onImportFile: (file: File) => void
   onManage?: () => void
   onCreateTrip: (name: string, budget?: number | null) => void
+  searchOpen: boolean
+  searchQuery: string
+  onSearchQueryChange: (value: string) => void
+  onOpenSearch: () => void
+  onCancelSearch: () => void
 }
 
 const toolBtn =
@@ -51,6 +62,11 @@ export function FootprintHeader({
   onImportFile,
   onManage,
   onCreateTrip,
+  searchOpen,
+  searchQuery,
+  onSearchQueryChange,
+  onOpenSearch,
+  onCancelSearch,
 }: FootprintHeaderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [importOpen, setImportOpen] = useState(false)
@@ -62,68 +78,75 @@ export function FootprintHeader({
         className="z-40 -mx-6 space-y-3 bg-[#f5f5f4] px-6 pb-3"
         style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 0.5rem)' }}
       >
-        {/* 第一行：标题 + 主操作 */}
         <div className="flex items-center justify-between gap-3">
-          <h1 className="font-sans text-2xl font-extralight tracking-wide text-[#37352f]">足迹</h1>
-          <button
-            type="button"
-            aria-label="新建行程"
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#4a5568] px-3.5 py-1.5 text-sm font-medium text-white transition-opacity active:opacity-80"
-            onClick={() => setCreating(true)}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              className="h-3.5 w-3.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            新建行程
-          </button>
+          {searchOpen ? (
+            <InlineSearchField
+              query={searchQuery}
+              placeholder="搜索行程或城市"
+              onChange={onSearchQueryChange}
+              onCancel={onCancelSearch}
+            />
+          ) : (
+            <>
+              <h1 className="min-w-0 font-sans text-2xl font-extralight tracking-wide text-[#37352f]">
+                足迹
+              </h1>
+              <HeaderActionGroup>
+                <SearchToggle onClick={onOpenSearch} />
+                <HeaderCreateButton
+                  label="新建行程"
+                  aria-label="新建行程"
+                  onClick={() => setCreating(true)}
+                />
+              </HeaderActionGroup>
+            </>
+          )}
         </div>
 
-        {/* 第二行：账本信息 + 低频工具图标 */}
-        <div className="flex items-center justify-between gap-3">
-          <p className="min-w-0 truncate text-sm font-light text-[#9ca3af]">
-            {spaceLabel || '账本'}
-            {memberCount > 0 ? ` · ${memberCount}人` : ''}
-          </p>
-          <div className="flex shrink-0 items-center gap-0.5">
-            <button className={toolBtn} type="button" aria-label="导出" onClick={onExport}>
-              <DownloadIcon />
-            </button>
-            <button
-              className={toolBtn}
-              type="button"
-              aria-label="导入"
-              onClick={() => setImportOpen(true)}
-            >
-              <UploadIcon />
-            </button>
-            {onManage ? (
-              <button className={toolBtn} type="button" aria-label="管理行程" onClick={onManage}>
-                <ManageIcon />
+        {!searchOpen ? (
+          <div className="flex items-center justify-between gap-3">
+            <p className="min-w-0 truncate text-sm font-light text-[#9ca3af]">
+              {spaceLabel || '账本'}
+              {memberCount > 0 ? ` · ${memberCount}人` : ''}
+            </p>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <button className={toolBtn} type="button" aria-label="导出" onClick={onExport}>
+                <DownloadIcon />
               </button>
-            ) : null}
-            <input
-              ref={fileInputRef}
-              className="hidden"
-              type="file"
-              accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ''
-                if (!file) return
-                setImportOpen(false)
-                onImportFile(file)
-              }}
-            />
+              <button
+                className={toolBtn}
+                type="button"
+                aria-label="导入"
+                onClick={() => setImportOpen(true)}
+              >
+                <UploadIcon />
+              </button>
+              {onManage ? (
+                <button
+                  className={toolBtn}
+                  type="button"
+                  aria-label="管理行程"
+                  onClick={onManage}
+                >
+                  <ManageIcon />
+                </button>
+              ) : null}
+              <input
+                ref={fileInputRef}
+                className="hidden"
+                type="file"
+                accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (!file) return
+                  setImportOpen(false)
+                  onImportFile(file)
+                }}
+              />
+            </div>
           </div>
-        </div>
+        ) : null}
       </header>
 
       <CreateTripModal

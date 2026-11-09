@@ -94,6 +94,19 @@ export function LockIcon() {
   )
 }
 
+/** 触感 / 按键震动 */
+export function VibrateIcon() {
+  return (
+    <svg {...iconSvgProps}>
+      <rect width="10" height="16" x="7" y="4" rx="2" />
+      <path d="M4 8v8" />
+      <path d="M20 8v8" />
+      <path d="M1 10v4" />
+      <path d="M23 10v4" />
+    </svg>
+  )
+}
+
 export function ServerIcon() {
   return (
     <svg {...iconSvgProps}>

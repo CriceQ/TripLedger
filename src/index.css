@@ -285,9 +285,12 @@ html.barcode-scanner-active #root {
   -webkit-overflow-scrolling: touch;
 }
 
-/* 下拉指示层浮在列表上方，避免被卡片盖住或裁成看不见 */
+/* 下拉指示层浮在列表上方，避免被卡片盖住或裁成看不见。
+ * 必须 pointer-events:none：库在刷新结束后常留下 opacity:0 + visibility:visible，
+ * 否则会变成透明挡板，吞掉首张卡片「…」的第一次点击。 */
 .ledger-ptr .ptr__pull-down {
   z-index: 20;
+  pointer-events: none;
   display: flex;
   align-items: flex-end;
   justify-content: center;

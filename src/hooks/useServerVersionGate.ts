@@ -1,6 +1,10 @@
 /**
- * @file 启动 / 换服务器时的版本握手门闸
- * @description 未配置服务器时跳过；不一致则挡住主流程。App 偏旧走系统更新下载。
+ * @file App 启动最早期的产品版本硬门闸（未登录即可拦截）
+ * @description
+ * - 拉取 server_version.json，与本地 App 精确比对
+ * - 客户端偏旧 / 服务端偏旧 → blocked（全屏不可关）
+ * - 断网或拉不到清单 → 视为 ok，允许离线进入（避免死锁）
+ * - 未配置服务器地址 → 跳过，交给登录页强制配置
  */
 import { Capacitor } from '@capacitor/core'
 import { useCallback, useEffect, useState } from 'react'
@@ -20,7 +24,7 @@ import {
 export type VersionGatePhase = 'checking' | 'ok' | 'blocked'
 
 /**
- * @description 产品版本握手：一致才放行；否则阻塞并引导升级 App 或服务端
+ * @description 启动期版本握手：与登录态解耦，尽早在 Splash「加载中」阶段完成
  */
 export function useServerVersionGate() {
   const [phase, setPhase] = useState<VersionGatePhase>('checking')
@@ -44,11 +48,14 @@ export function useServerVersionGate() {
       setClientVersion(result.clientVersion)
       setServerVersion(result.serverVersion)
       setStatus(result.status)
-      if (result.status === 'match') {
+
+      // 断网 / 无清单：绝不能用更新弹窗锁死，放行进离线或登录
+      if (result.status === 'match' || result.status === 'unavailable') {
         setPhase('ok')
         setUpdateInfo(null)
         return
       }
+
       setPhase('blocked')
       if (result.status === 'client_older') {
         try {
@@ -76,7 +83,7 @@ export function useServerVersionGate() {
     }
   }, [runCheck])
 
-  /** 阻塞弹窗主按钮：App 旧则下载更新，否则重新握手 */
+  /** 阻塞屏主按钮：App 旧则下载；服务端旧则重新握手 */
   async function onPrimaryAction() {
     if (status === 'client_older') {
       setBusy(true)
@@ -102,8 +109,7 @@ export function useServerVersionGate() {
         await openSystemApkDownload(info.apkUrl)
         showToast('已交给系统下载，完成后请点击通知安装')
       } catch (error) {
-        const text = error instanceof Error ? error.message : '更新失败'
-        showToast(text)
+        showToast(error instanceof Error ? error.message : '更新失败')
       } finally {
         setBusy(false)
       }

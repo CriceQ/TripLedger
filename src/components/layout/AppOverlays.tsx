@@ -1,8 +1,9 @@
 /**
- * @file App 根层弹窗：会话失效、版本握手失败
+ * @file App 根层弹窗：会话失效、版本硬拦截、柔和更新横幅
  */
 import CenterModal from '@/components/ui/CenterModal'
-import ServerVersionMismatchModal from '@/components/business/system/ServerVersionMismatchModal'
+import AppUpdateBanner from '@/components/business/system/AppUpdateBanner'
+import ServerVersionBlockScreen from '@/components/business/system/ServerVersionBlockScreen'
 import type { ServerVersionStatus } from '@/lib/serverVersion'
 
 type Props = {
@@ -14,10 +15,15 @@ type Props = {
   serverVersion: string
   versionBusy: boolean
   onVersionPrimary: () => void
+  softBannerOpen: boolean
+  softBannerVersion: string
+  softBannerBusy: boolean
+  onSoftUpdate: () => void
+  onSoftDismiss: () => void
 }
 
 /**
- * @description 根层阻塞类弹窗，避免 App.tsx 堆叠 UI
+ * @description 根层阻塞类 UI，避免 App.tsx 堆叠结构
  */
 export default function AppOverlays({
   sessionExpiredOpen,
@@ -28,11 +34,14 @@ export default function AppOverlays({
   serverVersion,
   versionBusy,
   onVersionPrimary,
+  softBannerOpen,
+  softBannerVersion,
+  softBannerBusy,
+  onSoftUpdate,
+  onSoftDismiss,
 }: Props) {
-  const mismatchKind =
-    versionStatus === 'client_older' ||
-    versionStatus === 'client_newer' ||
-    versionStatus === 'unavailable'
+  const blockKind =
+    versionStatus === 'client_older' || versionStatus === 'client_newer'
       ? versionStatus
       : null
 
@@ -43,6 +52,7 @@ export default function AppOverlays({
         title="登录已失效"
         onClose={onDismissSessionExpired}
         showFooter={false}
+        dismissible
       >
         <div className="space-y-5 px-5 pb-5 pt-2 text-center">
           <p className="text-sm font-light leading-relaxed text-[#9ca3af]">
@@ -58,16 +68,26 @@ export default function AppOverlays({
         </div>
       </CenterModal>
 
-      {versionBlocked && mismatchKind ? (
-        <ServerVersionMismatchModal
+      {versionBlocked && blockKind ? (
+        <ServerVersionBlockScreen
           open
-          kind={mismatchKind}
+          kind={blockKind}
           clientVersion={clientVersion}
           serverVersion={serverVersion}
           busy={versionBusy}
           onPrimary={onVersionPrimary}
         />
       ) : null}
+
+      <AppUpdateBanner
+        open={softBannerOpen && !versionBlocked}
+        versionLabel={softBannerVersion}
+        busy={softBannerBusy}
+        onUpdate={() => {
+          void onSoftUpdate()
+        }}
+        onDismiss={onSoftDismiss}
+      />
     </>
   )
 }

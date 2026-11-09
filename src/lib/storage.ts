@@ -12,6 +12,8 @@ const TRIP_NAMES_KEY = 'travel-trip-names'
 const CURRENT_TRIP_KEY = 'travel-current-trip'
 const DEFAULT_CURRENCY_KEY = 'shilv.defaultCurrency'
 const SETTLEMENT_ENABLED_KEY = 'shilv.settlementEnabled'
+/** 按键/触感震动；缺 key 默认开启 */
+const HAPTICS_ENABLED_KEY = 'haptics_enabled'
 /** 足迹明细默认统计图：list 文字 / pie 环形 / line 折线 */
 const DEFAULT_CHART_TYPE_KEY = 'shilv.defaultChartType'
 /** 行程明细列表排序：消费时间 / 记录时间 */
@@ -277,6 +279,22 @@ export function loadSettlementEnabled(): boolean {
  */
 export function saveSettlementEnabled(enabled: boolean): void {
   localStorage.setItem(SETTLEMENT_ENABLED_KEY, enabled ? '1' : '0')
+}
+
+/**
+ * @description 全局触感开关。缺 key 或非 `'0'` 视为开启。
+ */
+export function loadHapticsEnabled(): boolean {
+  const raw = localStorage.getItem(HAPTICS_ENABLED_KEY)
+  if (raw === null) return true
+  return raw !== '0'
+}
+
+/**
+ * @description 持久化触感开关（`'1'` / `'0'`）。
+ */
+export function saveHapticsEnabled(enabled: boolean): void {
+  localStorage.setItem(HAPTICS_ENABLED_KEY, enabled ? '1' : '0')
 }
 
 /**
@@ -555,17 +573,17 @@ const REMEMBERED_EMAIL_KEY = 'shilv.rememberedEmail'
  */
 export function loadRememberedEmail(): string {
   try {
-    return localStorage.getItem(REMEMBERED_EMAIL_KEY)?.trim() ?? ''
+    return (localStorage.getItem(REMEMBERED_EMAIL_KEY) ?? '').trim().toLowerCase()
   } catch {
     return ''
   }
 }
 
 /**
- * @description 登录成功后只持久化邮箱（小写规范化空白）；空串则删除。
+ * @description 登录成功后只持久化邮箱（trim + 小写）；空串则删除。
  */
 export function saveRememberedEmail(email: string): void {
-  const next = email.trim()
+  const next = String(email ?? '').trim().toLowerCase()
   try {
     if (!next) {
       localStorage.removeItem(REMEMBERED_EMAIL_KEY)

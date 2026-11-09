@@ -5,6 +5,7 @@ import { dangerBody, dangerLabel, dangerTitle } from '@/components/business/ledg
 type Props = {
   open: boolean
   busy: boolean
+  selfUserId: string
   actionSpace: LedgerRow | null
   onClose: () => void
   onConfirm: () => void
@@ -14,6 +15,7 @@ type Props = {
 export default function LedgerDangerConfirmModal({
   open,
   busy,
+  selfUserId,
   actionSpace,
   onClose,
   onConfirm,
@@ -21,7 +23,7 @@ export default function LedgerDangerConfirmModal({
   return (
     <CenterModal
       open={open && Boolean(actionSpace)}
-      title={actionSpace ? dangerTitle(actionSpace) : '确认'}
+      title={actionSpace ? dangerTitle(actionSpace, selfUserId) : '确认'}
       onClose={() => {
         if (busy) return
         onClose()

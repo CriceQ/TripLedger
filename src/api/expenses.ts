@@ -138,13 +138,18 @@ function toPayload(draft: ExpenseDraft, spaceId: string, createdById?: string) {
  */
 export async function fetchExpenses(
   spaceId: string,
-  opts?: { requestKey?: string | null },
+  opts?: { requestKey?: string | null; since?: string },
 ): Promise<Expense[]> {
   const id = spaceId.trim()
   if (!id) return []
+  const since = String(opts?.since ?? '').trim()
+  // since 为 YYYY-MM-DD：仅拉该日起账单，跨账本统计减流量
+  const filter = since
+    ? `space = "${id}" && date >= "${since}"`
+    : `space = "${id}"`
   // 分页批量拉取，比单次巨型 getFullList 在手机 WebView 上更稳
   const records = await pb.collection('expenses').getFullList({
-    filter: `space = "${id}"`,
+    filter,
     sort: '-date,-time',
     // 每批 100 条：兼顾请求次数与单包体积
     batch: 100,

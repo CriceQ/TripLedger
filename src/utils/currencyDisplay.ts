@@ -59,6 +59,31 @@ export function formatAmountWithCurrency(
   return `${text} ${label}`
 }
 
+/**
+ * @description 紧凑金额：≥1亿用「亿」、≥1万用「万」，避免环心等窄位被省略号截断。
+ * code：`138.19万 CNY`；symbol：`¥138.19万`
+ */
+export function formatCompactAmountWithCurrency(
+  amount: number,
+  currency: string,
+  mode: CurrencyDisplayMode,
+): string {
+  const n = Number.isFinite(amount) ? amount : 0
+  const abs = Math.abs(n)
+  const sign = n < 0 ? '-' : ''
+  let body: string
+  if (abs >= 100_000_000) {
+    body = `${sign}${(abs / 100_000_000).toFixed(2)}亿`
+  } else if (abs >= 10_000) {
+    body = `${sign}${(abs / 10_000).toFixed(2)}万`
+  } else {
+    body = `${sign}${abs.toFixed(2)}`
+  }
+  const label = currencyLabel(currency, mode)
+  if (mode === 'symbol') return `${label}${body}`
+  return `${body} ${label}`
+}
+
 /** 是否为白名单币种代码（含已归一化） */
 export function isKnownCurrencyCode(currency: string): boolean {
   return CODE_SET.has(normalizeCurrencyCode(currency))

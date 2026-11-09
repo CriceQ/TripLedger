@@ -66,7 +66,9 @@ export function isNoiseSpaceName(name: string): boolean {
 /**
  * @description
  * 判断是否像「个人默认账本」名称（我的账本 / xx的账本）。
- * 仅供 reclaimPersonalSpaces 找回误退的旧账本；UI 不得用此逻辑改写标题。
+ * 仅供 reclaimPersonalSpaces 在「已确认 owner=自己」的候选里做名称匹配；
+ * 不得单独用本函数扫全库——「我的账本」是通用名，会误伤他人账本。
+ * UI 不得用此逻辑改写标题。
  * @param spaceName 账本名
  * @param displayName 当前用户展示名（匹配旧拼接规则）
  * @returns 是否视为可回收的个人账本名

@@ -49,6 +49,8 @@ type TripCoversProps = {
   tripBudgets: Record<string, number | null>
   /** 行程名 → 服务端创建时间 ISO */
   tripCreated: Record<string, string>
+  /** 防抖后的搜索词；按行程名 / 城市模糊过滤 */
+  searchQuery?: string
   onSelect: (tripName: string) => void
   onGoEntry?: () => void
   onRenameTrip: (
@@ -83,6 +85,7 @@ export default function TripCovers({
   expenses,
   tripBudgets,
   tripCreated,
+  searchQuery = '',
   onSelect,
   onGoEntry,
   onRenameTrip,
@@ -157,13 +160,26 @@ export default function TripCovers({
       })
   }, [trips, expenses, tripBudgets, tripCreated, tripSortBy])
 
+  const filteredCards = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return cards
+    return cards.filter((card) => {
+      const name = card.name.toLowerCase()
+      const city = card.city.toLowerCase()
+      return name.includes(q) || city.includes(q)
+    })
+  }, [cards, searchQuery])
+
   function toggleTripSort() {
     const next: TripSortBy = tripSortBy === 'tripDate' ? 'created' : 'tripDate'
     setTripSortBy(next)
     saveTripSortPref(next)
   }
 
-  const itemIds = useMemo(() => cards.map((card) => card.name), [cards])
+  const itemIds = useMemo(
+    () => filteredCards.map((card) => card.name),
+    [filteredCards],
+  )
 
   const select = useListSelectMode({
     itemIds,
@@ -315,6 +331,16 @@ export default function TripCovers({
     )
   }
 
+  const searching = searchQuery.trim().length > 0
+
+  if (searching && filteredCards.length === 0) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <p className="text-sm font-light text-[#c4c0ba]">没有找到相关行程</p>
+      </div>
+    )
+  }
+
   return (
     <>
       {select.selectMode ? (
@@ -330,7 +356,7 @@ export default function TripCovers({
       ) : (
         <div className="mb-3 mt-0.5 flex items-center justify-between gap-3 px-0.5">
           <p className="min-w-0 truncate text-[11px] font-light text-[#b0b7c0]">
-            共 {cards.length} 本
+            共 {filteredCards.length} 本
           </p>
           <button
             type="button"
@@ -351,12 +377,12 @@ export default function TripCovers({
       )}
 
       <div
-        key={`trips-${tripSortBy}`}
+        key={`trips-${tripSortBy}-${searchQuery}`}
         className={`soft-enter relative z-0 grid grid-cols-1 gap-4 ${
           select.selectMode ? 'pb-40' : ''
         }`}
       >
-        {cards.map((card) => (
+        {filteredCards.map((card) => (
           <TripCard
             key={card.name}
             card={card}

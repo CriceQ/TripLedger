@@ -1,9 +1,9 @@
 {
-  "version": "1.6.1",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.6.1/TripLedger-1.6.1-android.apk",
+  "version": "1.7.0",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.7.0/TripLedger-1.7.0-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "重点更新：\n- 记账页行程胶囊固定搜索与新建；足迹顶栏分层\n- 预算环呼吸提醒；新账本默认我的账本；服务端一键部署初始化超管"
+    "重点更新：\n- 账本页新增全局数据统计：跨账本汇总环图与按分类趋势"
   ],
-  "notes": "记账页行程胶囊固定搜索与新建；足迹顶栏分层，预算环呼吸提醒；新账本默认我的账本；服务端一键部署初始化超管"
+  "notes": "账本页新增全局数据统计：跨账本汇总环图与按分类趋势"
 }

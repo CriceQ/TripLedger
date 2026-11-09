@@ -57,7 +57,7 @@ export function useLedgerCreateJoinRename({
       setCreateName('')
       await onSpaceJoined(created)
       await loadRows()
-      showToast(`已创建「${labelOf(created)}」`)
+      showToast(`已创建「${labelOf(created, userId)}」`)
     } catch (error) {
       showToast(error instanceof Error ? error.message : '创建失败')
     } finally {
@@ -139,7 +139,7 @@ export function useLedgerCreateJoinRename({
       setJoinCode('')
       setJoinOpen(false)
       await loadRows()
-      showToast(`已加入「${labelOf(joined)}」`)
+      showToast(`已加入「${labelOf(joined, userId)}」`)
     } catch (error) {
       const status =
         error && typeof error === 'object' && 'status' in error

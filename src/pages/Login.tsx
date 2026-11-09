@@ -23,6 +23,7 @@ import {
   isEmailAlreadyRegistered,
   isFailedAuthenticate,
   isUnverifiedAuthError,
+  normalizeAuthEmail,
 } from '@/utils/authErrors'
 
 /** 登录页阶段：登录、注册、等待邮箱验证。 */
@@ -95,7 +96,7 @@ export default function Login({ onAuthed }: LoginProps) {
       showToast('请先配置您自己的服务器地址')
       return
     }
-    const identity = email.trim()
+    const identity = normalizeAuthEmail(email)
     const name = displayName.trim()
     if (!identity || !password) {
       showToast('请填写邮箱和密码')

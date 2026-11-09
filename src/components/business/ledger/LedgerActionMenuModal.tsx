@@ -5,6 +5,7 @@ import { dangerLabel, labelOf } from '@/components/business/ledger/types'
 type Props = {
   open: boolean
   busy: boolean
+  selfUserId: string
   actionSpace: LedgerRow | null
   onClose: () => void
   onOpenMembers: () => void
@@ -17,6 +18,7 @@ type Props = {
 export default function LedgerActionMenuModal({
   open,
   busy,
+  selfUserId,
   actionSpace,
   onClose,
   onOpenMembers,
@@ -27,7 +29,7 @@ export default function LedgerActionMenuModal({
   return (
     <CenterModal
       open={open}
-      title={actionSpace ? labelOf(actionSpace) : '账本'}
+      title={actionSpace ? labelOf(actionSpace, selfUserId) : '账本'}
       onClose={onClose}
       showFooter={false}
     >

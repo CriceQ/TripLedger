@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react'
 import { pb } from '@/api/pocketbase'
 import { showToast } from '@/components/ui/Toast'
+import { normalizeAuthEmail } from '@/utils/authErrors'
 
 /** sessionStorage 键：待验证的邮箱与密码，刷新后仍停在 pending，关标签即失效。 */
 export const PENDING_AUTH_KEY = 'pending_auth'
@@ -101,7 +102,7 @@ export function usePendingAuth({
 
     // session 读失败时用当前表单邮箱/密码继续探测，避免凭据只活在 state 里却停轮询
     const auth = readPendingAuth() ?? {
-      email: email.trim(),
+      email: normalizeAuthEmail(email),
       password,
     }
     if (!auth.email || !auth.password) return
@@ -148,9 +149,10 @@ export function usePendingAuth({
 
   /** 写入待验证凭据、切到 pending，并开始重发冷却。 */
   function enterPending(nextEmail: string, nextPassword: string) {
-    const auth = { email: nextEmail, password: nextPassword }
+    const normalized = normalizeAuthEmail(nextEmail)
+    const auth = { email: normalized, password: nextPassword }
     savePendingAuth(auth)
-    setEmail(nextEmail)
+    setEmail(normalized)
     setPassword(nextPassword)
     setPasswordConfirm('')
     setDisplayName('')
@@ -171,7 +173,7 @@ export function usePendingAuth({
    */
   async function resendVerification() {
     // session 邮箱优先，没有则用表单；都空则下面直接 return
-    const identity = (readPendingAuth()?.email || email).trim()
+    const identity = normalizeAuthEmail(readPendingAuth()?.email || email)
     if (!identity || resendLeft > 0 || busy) return
     setBusy(true)
     try {

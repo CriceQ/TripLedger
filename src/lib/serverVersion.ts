@@ -1,6 +1,8 @@
 /**
  * @file 客户端 ↔ 服务端产品版本握手
- * @description 拉取静态 /server_version.json，与本地 App 版本做精确比对（无独立 apiVersion）。
+ * @description
+ * 拉取静态 /server_version.json，与本地 App 版本做精确比对。
+ * `unavailable`（断网 / 无文件）由门闸放行进离线，禁止据此死锁登录页。
  */
 import { getCurrentPocketBaseUrl } from '@/api/pocketbase'
 import {
@@ -9,7 +11,7 @@ import {
   normalizeVersion,
 } from '@/lib/appUpdate'
 
-/** 握手结果：一致 / App 偏旧 / 服务端偏旧 / 拉不到清单 */
+/** 握手结果：一致 / App 偏旧 / 服务端偏旧 / 网络或清单不可用 */
 export type ServerVersionStatus =
   | 'match'
   | 'client_older'
@@ -37,7 +39,7 @@ export async function fetchServerVersion(baseUrl?: string): Promise<string> {
 }
 
 /**
- * @description 比对本地 App 与服务端产品版本；缺清单视为服务端过旧不可用
+ * @description 比对本地 App 与服务端产品版本；网络失败返回 unavailable（调用方应放行离线）
  */
 export async function checkServerVersionMatch(
   baseUrl?: string,

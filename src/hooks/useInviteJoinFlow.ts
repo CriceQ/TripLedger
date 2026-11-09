@@ -108,7 +108,7 @@ export function useInviteJoinFlow({ enabled, onSpaceJoined, onJoinedNavigate }: 
       setConfirmOpen(false)
       setPendingCode('')
       onJoinedNavigateRef.current?.()
-      showToast(`已加入「${labelOf(joined)}」`)
+      showToast(`已加入「${labelOf(joined, userId)}」`)
     } catch (error) {
       const status =
         error && typeof error === 'object' && 'status' in error

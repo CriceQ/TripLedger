@@ -10,9 +10,44 @@ export type LedgerRow = SpaceInfo & {
   isOwner: boolean
 }
 
-/** Toast/弹窗标题用：只读库内 name */
-export function labelOf(space: SpaceInfo | LedgerRow) {
-  return String(space.name ?? '').trim() || '未命名账本'
+/** 库内无有效自定义名（空或占位「未命名账本」） */
+export function isUnsetLedgerName(name?: string | null): boolean {
+  const n = String(name ?? '').trim()
+  return !n || n === '未命名账本'
+}
+
+/**
+ * @description
+ * 卡片/弹窗展示名：已有自定义名则原样；否则群主看「我的账本」，成员看「{群主昵称}的账本」。
+ * @param space 账本（至少含 name / owner 信息）
+ * @param selfUserId 当前登录用户
+ */
+export function ledgerDisplayTitle(
+  space: {
+    name?: string | null
+    ownerId?: string | null
+    ownerName?: string | null
+    isOwner?: boolean
+  },
+  selfUserId: string,
+): string {
+  const raw = String(space.name ?? '').trim()
+  if (!isUnsetLedgerName(raw)) return raw
+
+  const self = selfUserId.trim()
+  const ownerId = String(space.ownerId ?? '').trim()
+  const amOwner =
+    space.isOwner === true || (Boolean(self) && Boolean(ownerId) && ownerId === self)
+  if (amOwner) return '我的账本'
+
+  const ownerName = String(space.ownerName ?? '').trim()
+  if (ownerName) return `${ownerName}的账本`
+  return '未命名账本'
+}
+
+/** Toast/弹窗标题：与卡片同一套动态命名 */
+export function labelOf(space: SpaceInfo | LedgerRow, selfUserId = '') {
+  return ledgerDisplayTitle(space, selfUserId)
 }
 
 /**
@@ -41,8 +76,8 @@ export function dangerLabel(space: LedgerRow): string {
   return space.memberCount <= 1 ? '删除账本' : '解散账本'
 }
 
-export function dangerTitle(space: LedgerRow): string {
-  const name = labelOf(space)
+export function dangerTitle(space: LedgerRow, selfUserId = ''): string {
+  const name = labelOf(space, selfUserId)
   if (!space.isOwner) return `确认退出「${name}」吗？`
   if (space.memberCount <= 1) return `确认删除「${name}」吗？`
   return `确认解散「${name}」吗？`

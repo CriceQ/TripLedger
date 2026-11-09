@@ -6,10 +6,12 @@
  * 列表等人数/笔数/群主名齐了再一次性渲染；首屏用骨架占位，下拉刷新保留旧列表防 CLS。
  * 逻辑已拆至 hooks/useLedger* 与 components/ledger/*，本文件只做组装。
  */
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import PullToRefresh from 'react-simple-pull-to-refresh'
 import { pb } from '@/api/pocketbase'
 import { useCurrentSpace } from '@/hooks/useCurrentSpace'
+import { registerModalDismiss } from '@/hooks/modalDismissGate'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useLedgerCreateJoinRename } from '@/hooks/useLedgerCreateJoinRename'
 import { useLedgerDanger } from '@/hooks/useLedgerDanger'
 import { useLedgerInvite } from '@/hooks/useLedgerInvite'
@@ -17,11 +19,19 @@ import { useLedgerList } from '@/hooks/useLedgerList'
 import { useLedgerMembers } from '@/hooks/useLedgerMembers'
 import { useLedgerSelectMode } from '@/hooks/useLedgerSelectMode'
 import { PullRefreshHint, PullRefreshRefreshing } from '@/components/layout/PullRefreshIndicator'
+import {
+  HeaderActionGroup,
+  HeaderCreateButton,
+  InlineSearchField,
+  SearchToggle,
+} from '@/components/ui/InlineSearch'
 import { showToast } from '@/components/ui/Toast'
 import LedgerActionMenuModal from '@/components/business/ledger/LedgerActionMenuModal'
 import LedgerAddMenuModal from '@/components/business/ledger/LedgerAddMenuModal'
 import LedgerBatchConfirmModal from '@/components/business/ledger/LedgerBatchConfirmModal'
 import LedgerBatchSharedWarnModal from '@/components/business/ledger/LedgerBatchSharedWarnModal'
+import CrossSpaceStatsEntryCard from '@/components/business/ledger/CrossSpaceStatsEntryCard'
+import CrossSpaceStatsModal from '@/components/business/ledger/CrossSpaceStatsModal'
 import LedgerCard from '@/components/business/ledger/LedgerCard'
 import LedgerCreateModal from '@/components/business/ledger/LedgerCreateModal'
 import LedgerDangerConfirmModal from '@/components/business/ledger/LedgerDangerConfirmModal'
@@ -37,10 +47,6 @@ import LedgerRenameModal from '@/components/business/ledger/LedgerRenameModal'
 import LedgerTransferConfirmModal from '@/components/business/ledger/LedgerTransferConfirmModal'
 import type { LedgerRow } from '@/components/business/ledger/types'
 import { labelOf } from '@/components/business/ledger/types'
-
-/** 与记账页 TripPills 加号按钮同款尺寸，保持全局操作控件一致 */
-const ledgerAddBtn =
-  'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#d4d4cf]/40 text-[#787774] active:opacity-70'
 
 /** 首屏加载骨架：固定高度，避免半成品标签逐个出现挤布局 */
 function LedgerListSkeleton() {
@@ -81,12 +87,39 @@ export default function LedgerPage() {
   const [actionSpace, setActionSpace] = useState<LedgerRow | null>(null)
   /** 仅用户点「…」才为 true，避免 openMembers 等流程误闪操作面板 */
   const [actionMenuOpen, setActionMenuOpen] = useState(false)
+  const [statsOpen, setStatsOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const debouncedSearch = useDebouncedValue(searchQuery, 300)
+  const filterQuery = searchQuery.trim() === '' ? '' : debouncedSearch
+
+  function closeSearch() {
+    setSearchOpen(false)
+    setSearchQuery('')
+  }
+
+  /** 搜索展开时接管物理返回键：先收起搜索，不退出账本页 */
+  useEffect(() => {
+    if (!searchOpen) return
+    return registerModalDismiss(closeSearch)
+  }, [searchOpen])
 
   const { rows, loading, loadRows, handlePullRefresh } = useLedgerList({
     userId,
     currentSpaceId,
     refreshSpaces,
   })
+
+  const filteredRows = useMemo(() => {
+    const q = filterQuery.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter((space) => {
+      const name = String(space.name ?? '').toLowerCase()
+      const display = labelOf(space, userId).toLowerCase()
+      const owner = String(space.ownerName ?? '').toLowerCase()
+      return name.includes(q) || display.includes(q) || owner.includes(q)
+    })
+  }, [rows, filterQuery, userId])
 
   const myOwnedSpacesCount = rows.filter(
     (item) => item.isOwner || (item.ownerId && item.ownerId === userId),
@@ -163,10 +196,16 @@ export default function LedgerPage() {
     onEnterSelectSideEffects: () => {
       setActionMenuOpen(false)
       setAddMenuOpen(false)
+      setStatsOpen(false)
+      closeSearch()
       members.setMembersOpen(false)
       invite.setInviteOpen(false)
     },
   })
+
+  useEffect(() => {
+    if (select.selectMode) closeSearch()
+  }, [select.selectMode])
 
   function handleActivate(space: LedgerRow) {
     if (space.id === currentSpaceId) {
@@ -174,18 +213,18 @@ export default function LedgerPage() {
       return
     }
     switchSpace(space.id)
-    showToast(`已切换至「${labelOf(space)}」`)
+    showToast(`已切换至「${labelOf(space, userId)}」`)
   }
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       <header
-        className="z-40 flex w-full shrink-0 items-start justify-between gap-3 bg-[#f5f5f4] px-6 pb-2"
+        className="z-40 w-full shrink-0 space-y-1 bg-[#f5f5f4] px-6 pb-2"
         style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 0.5rem)' }}
       >
         {select.selectMode ? (
-          <>
-            <div className="flex min-w-0 items-center gap-3 pt-1">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <h1 className="font-sans text-xl font-extralight tracking-wide text-[#4a5568]">
                 已选择 {select.selectedIds.size} 项
               </h1>
@@ -201,32 +240,41 @@ export default function LedgerPage() {
             </div>
             <button
               type="button"
-              className="shrink-0 px-1 pt-1 text-sm font-light text-[#787774] transition-opacity active:opacity-60"
+              className="shrink-0 px-1 text-sm font-light text-[#787774] transition-opacity active:opacity-60"
               onClick={select.exitSelectMode}
             >
               取消
             </button>
-          </>
+          </div>
+        ) : searchOpen ? (
+          <InlineSearchField
+            query={searchQuery}
+            placeholder="搜索账本或群主"
+            onChange={setSearchQuery}
+            onCancel={closeSearch}
+          />
         ) : (
           <>
-            <div className="min-w-0">
-              <h1 className="font-sans text-2xl font-extralight tracking-wide text-[#4a5568]">
+            <div className="flex items-center justify-between gap-3">
+              <h1 className="min-w-0 font-sans text-2xl font-extralight tracking-wide text-[#4a5568]">
                 我的账本
               </h1>
-              <p className="mt-1 truncate text-xs font-light text-[#9ca3af]">
-                {rows.length > 0
-                  ? `共 ${rows.length} 本 · 切换与共享`
-                  : '新建或加入账本'}
-              </p>
+              <HeaderActionGroup>
+                <SearchToggle onClick={() => setSearchOpen(true)} />
+                <HeaderCreateButton
+                  label="新建账本"
+                  aria-label="新建或加入账本"
+                  onClick={() => setAddMenuOpen(true)}
+                />
+              </HeaderActionGroup>
             </div>
-            <button
-              type="button"
-              aria-label="新建或加入账本"
-              className={`${ledgerAddBtn} mt-1`}
-              onClick={() => setAddMenuOpen(true)}
-            >
-              +
-            </button>
+            <p className="truncate text-xs font-light text-[#9ca3af]">
+              {rows.length > 0
+                ? `共 ${
+                    filterQuery.trim() ? filteredRows.length : rows.length
+                  } 本 · 切换与共享`
+                : '新建或加入账本'}
+            </p>
           </>
         )}
       </header>
@@ -249,6 +297,15 @@ export default function LedgerPage() {
             </p>
           ) : null}
 
+          {!select.selectMode && rows.length > 0 ? (
+            <CrossSpaceStatsEntryCard
+              onClick={() => {
+                setActionMenuOpen(false)
+                setStatsOpen(true)
+              }}
+            />
+          ) : null}
+
           {loading && rows.length === 0 ? (
             <div key="ledger-loading" className="soft-enter">
               <LedgerListSkeleton />
@@ -260,10 +317,17 @@ export default function LedgerPage() {
             >
               暂无账本
             </p>
+          ) : filterQuery.trim() && filteredRows.length === 0 ? (
+            <p
+              key="ledger-search-empty"
+              className="soft-enter py-16 text-center text-sm font-light text-[#c4c0ba]"
+            >
+              没有找到相关账本
+            </p>
           ) : (
             <div key="ledger-list" className="soft-enter">
               <ul className="space-y-3">
-                {rows.map((space) => (
+                {(select.selectMode ? rows : filteredRows).map((space) => (
                   <li key={space.id}>
                     <LedgerCard
                       space={space}
@@ -309,6 +373,12 @@ export default function LedgerPage() {
         </div>
       ) : null}
 
+      <CrossSpaceStatsModal
+        open={statsOpen && !select.selectMode}
+        spaces={rows}
+        userId={userId}
+        onClose={() => setStatsOpen(false)}
+      />
       <LedgerBatchSharedWarnModal
         open={select.sharedBatchWarnOpen}
         onClose={() => select.setSharedBatchWarnOpen(false)}
@@ -353,6 +423,7 @@ export default function LedgerPage() {
           !members.removeTarget
         }
         busy={busy}
+        selfUserId={userId}
         actionSpace={actionSpace}
         onClose={() => {
           setActionMenuOpen(false)
@@ -469,6 +540,7 @@ export default function LedgerPage() {
       <LedgerDangerConfirmModal
         open={danger.dangerOpen}
         busy={busy}
+        selfUserId={userId}
         actionSpace={actionSpace}
         onClose={() => danger.setDangerOpen(false)}
         onConfirm={() => {
@@ -494,6 +566,7 @@ export default function LedgerPage() {
       <LedgerDissolveConfirmModal
         open={danger.dissolveConfirmOpen}
         busy={busy}
+        selfUserId={userId}
         actionSpace={actionSpace}
         onClose={() => danger.setDissolveConfirmOpen(false)}
         onConfirm={() => {

@@ -9,6 +9,7 @@ import {
   readProtectMyExpenses,
   updateProtectMyExpenses,
 } from '@/api/userPreferences'
+import { useHapticsEnabled } from '@/hooks/useHapticsEnabled'
 import {
   loadDefaultChartType,
   loadSettlementEnabled,
@@ -23,6 +24,7 @@ import {
   LockIcon,
   RowIcon,
   ToggleSwitch,
+  VibrateIcon,
   cardClass,
   labelClass,
   rowBorder,
@@ -43,6 +45,7 @@ export function SettingsPreferencesMainRows() {
   const [chartOpen, setChartOpen] = useState(false)
   const [defaultChartType, setDefaultChartType] = useState(loadDefaultChartType)
   const [settlementEnabled, setSettlementEnabled] = useState(loadSettlementEnabled)
+  const { isHapticsEnabled, setHapticsEnabled } = useHapticsEnabled()
 
   const chartShort =
     CHART_OPTIONS.find((option) => option.value === defaultChartType)?.short ?? '文字'
@@ -64,7 +67,7 @@ export function SettingsPreferencesMainRows() {
         </span>
       </button>
 
-      <div className={`${rowClass}`}>
+      <div className={`${rowClass} ${rowBorder}`}>
         <RowIcon>
           <CalculatorIcon />
         </RowIcon>
@@ -82,6 +85,27 @@ export function SettingsPreferencesMainRows() {
             setSettlementEnabled(next)
             saveSettlementEnabled(next)
             showToast(next ? '已开启行程结算' : '已关闭行程结算')
+          }}
+        />
+      </div>
+
+      <div className={rowClass}>
+        <RowIcon>
+          <VibrateIcon />
+        </RowIcon>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-light text-[#4a5568]">按键震动</p>
+          <p className="mt-0.5 text-[11px] font-light text-[#94a3b8]">
+            在自定义数字键盘敲击时提供触感反馈
+          </p>
+        </div>
+        <ToggleSwitch
+          checked={isHapticsEnabled}
+          label="按键震动"
+          onToggle={() => {
+            const next = !isHapticsEnabled
+            setHapticsEnabled(next)
+            showToast(next ? '已开启按键震动' : '已关闭按键震动')
           }}
         />
       </div>

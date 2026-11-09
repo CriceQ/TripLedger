@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import PullToRefresh from 'react-simple-pull-to-refresh'
 import type { ExpenseDraft } from '@/api/expenses'
+import { pb } from '@/api/pocketbase'
 import type { SpaceInfo } from '@/api/spaces'
+import { ledgerDisplayTitle } from '@/components/business/ledger/types'
 import BottomNav from '@/components/layout/BottomNav'
 import type { TabId } from '@/components/layout/BottomNav'
 import ExpenseForm from '@/components/business/expense/ExpenseForm'
@@ -20,6 +22,8 @@ import {
 import { TripDetail } from '@/pages/TripDetail'
 import { VerifyBanner } from '@/components/layout/VerifyBanner'
 import BackButton from '@/components/ui/BackButton'
+import { registerModalDismiss } from '@/hooks/modalDismissGate'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 
 type TripChoice = { name: string; dates: string[] }
 
@@ -162,6 +166,12 @@ export function MainShell({
   onRefreshTrips,
 }: MainShellProps) {
   const [tripSelectMode, setTripSelectMode] = useState(false)
+  const [tripSearchOpen, setTripSearchOpen] = useState(false)
+  const [tripSearchQuery, setTripSearchQuery] = useState('')
+  const debouncedTripSearch = useDebouncedValue(tripSearchQuery, 300)
+  /** 清空时立刻恢复全量；有字时走 300ms 防抖 */
+  const tripFilterQuery =
+    tripSearchQuery.trim() === '' ? '' : debouncedTripSearch
   const enterTripManageRef = useRef<(() => void) | null>(null)
   // 足迹封面列表：顶栏固定 + 列表区下拉刷新，外层禁用整页滚动，避免与 PTR 抢手势
   const isFootprintOverview =
@@ -179,9 +189,27 @@ export function MainShell({
     isFootprintOverview ||
     isTripDetailView
 
+  function closeTripSearch() {
+    setTripSearchOpen(false)
+    setTripSearchQuery('')
+  }
+
   useEffect(() => {
-    if (!isFootprintOverview) setTripSelectMode(false)
+    if (!isFootprintOverview) {
+      setTripSelectMode(false)
+      closeTripSearch()
+    }
   }, [isFootprintOverview])
+
+  useEffect(() => {
+    if (tripSelectMode) closeTripSearch()
+  }, [tripSelectMode])
+
+  /** 足迹搜索展开时接管物理返回键：先收起搜索，不切 Tab / 不退出 */
+  useEffect(() => {
+    if (!tripSearchOpen) return
+    return registerModalDismiss(closeTripSearch)
+  }, [tripSearchOpen])
 
   return (
     <div className="paper-ledger mx-auto flex h-[100dvh] max-w-lg flex-col overflow-hidden text-[#37352f]">
@@ -353,17 +381,20 @@ export function MainShell({
                       {!tripSelectMode ? (
                         <div className="shrink-0">
                           <FootprintHeader
-                            // 当前 id 在列表里找不到、或名字是空白时显示「未命名账本」，避免页头空白。
-                            spaceLabel={
-                              String(
-                                spaces.find((item) => item.id === currentSpaceId)?.name ?? '',
-                              ).trim() || '未命名账本'
-                            }
+                            spaceLabel={ledgerDisplayTitle(
+                              spaces.find((item) => item.id === currentSpaceId) ?? {},
+                              String(pb.authStore.record?.id ?? ''),
+                            )}
                             memberCount={spaceMemberCount}
                             onExport={onExportAll}
                             onImportFile={onImportFile}
                             onManage={() => enterTripManageRef.current?.()}
                             onCreateTrip={onCreateTrip}
+                            searchOpen={tripSearchOpen}
+                            searchQuery={tripSearchQuery}
+                            onSearchQueryChange={setTripSearchQuery}
+                            onOpenSearch={() => setTripSearchOpen(true)}
+                            onCancelSearch={closeTripSearch}
                           />
                           <VerifyBanner />
                         </div>
@@ -385,6 +416,7 @@ export function MainShell({
                             expenses={expenses}
                             tripBudgets={tripBudgets}
                             tripCreated={tripCreated}
+                            searchQuery={tripFilterQuery}
                             onSelect={onOpenTrip}
                             onGoEntry={() => onTabChange('entry')}
                             onRenameTrip={onRenameTrip}

@@ -11,6 +11,7 @@ import {
 import { isRequestAborted } from '@/api/pocketbase'
 import type { LedgerRow } from '@/components/business/ledger/types'
 import { showToast } from '@/components/ui/Toast'
+import { clearLongPressClickSuppress } from '@/hooks/useLongPress'
 
 type UseLedgerListArgs = {
   userId: string
@@ -139,6 +140,17 @@ export function useLedgerList({
       if (!isRequestAborted(error)) {
         showToast('刷新失败，请检查网络')
       }
+    } finally {
+      // 下拉手势常触发 pointer cancel / 误武装长按抑制，清掉以免「…」要点两下
+      clearLongPressClickSuppress()
+      // 库 initContainer 只把 pull-down 设成 opacity:0，不恢复 visibility:hidden
+      requestAnimationFrame(() => {
+        document.querySelectorAll('.ledger-ptr .ptr__pull-down').forEach((node) => {
+          if (!(node instanceof HTMLElement)) return
+          node.style.visibility = 'hidden'
+          node.style.opacity = '0'
+        })
+      })
     }
   }
 

@@ -19,6 +19,8 @@ type CategoryExtraFieldsProps = {
   category: Category | ''
   draft: FormDraft
   update: (field: PoolField, value: string) => void
+  /** 文本框获得焦点时（如收起金额数字键盘） */
+  onTextFocus?: () => void
 }
 
 function IconPin() {
@@ -76,6 +78,7 @@ export default function CategoryExtraFields({
   category,
   draft,
   update,
+  onTextFocus,
 }: CategoryExtraFieldsProps) {
   if (category === '交通') {
     return (
@@ -88,6 +91,7 @@ export default function CategoryExtraFields({
               type="text"
               value={draft.origin}
               onChange={(event) => update('origin', event.target.value)}
+              onFocus={onTextFocus}
               placeholder="出发地"
             />
           </label>
@@ -98,6 +102,7 @@ export default function CategoryExtraFields({
               type="text"
               value={draft.destination}
               onChange={(event) => update('destination', event.target.value)}
+              onFocus={onTextFocus}
               placeholder="目的地"
             />
           </label>
@@ -109,6 +114,7 @@ export default function CategoryExtraFields({
             type="text"
             value={draft.transportNo}
             onChange={(event) => update('transportNo', event.target.value)}
+            onFocus={onTextFocus}
             placeholder="航班 / 车次（选填）"
           />
         </label>
@@ -125,6 +131,7 @@ export default function CategoryExtraFields({
           type="text"
           value={draft.lodgingName}
           onChange={(event) => update('lodgingName', event.target.value)}
+          onFocus={onTextFocus}
           placeholder="住哪家？如：全季 / 爱彼迎"
         />
       </label>
@@ -140,6 +147,7 @@ export default function CategoryExtraFields({
           type="text"
           value={draft.spot}
           onChange={(event) => update('spot', event.target.value)}
+          onFocus={onTextFocus}
           placeholder="例如：故宫门票 2张"
           aria-label="景点/场馆名称"
         />

@@ -12,8 +12,8 @@ import type { SpaceInfo } from '@/api/spaces/types'
 
 /**
  * @description
- * 用户误退出后，最多重新加入「一个」像个人账本的旧 space（按账单数/成员数择优）。
- * 故意只 join 一条，避免一次扫库堆出多个空的「xx的账本」。
+ * 用户误退出后，最多重新加入「一个」仍归自己所有的个人账本（按账单数/成员数择优）。
+ * 只扫 `owner = 自己` 的 space，禁止按「我的账本」这种通用名误加入他人账本。
  * @param userId 当前用户
  * @param displayName 用于匹配旧式个人账本名
  * @param options.excludeSpaceIds 排除的 space id
@@ -36,12 +36,14 @@ export async function reclaimPersonalSpaces(
 
   let spaces: RecordModel[]
   try {
+    // 必须按 owner 收窄：通用名「我的账本」在多用户下会撞车，扫全库会把新人塞进别人的账本
     spaces = await pb.collection('spaces').getFullList({
-      fields: 'id,name',
+      filter: `owner = "${uid}"`,
+      fields: 'id,name,owner',
       requestKey: `reclaim-spaces:${uid}`,
     })
   } catch {
-    // listRule 可能不允许列全部 spaces：静默放弃 reclaim
+    // listRule 不允许按 owner 列账本：静默放弃 reclaim
     return 0
   }
 
@@ -51,7 +53,9 @@ export async function reclaimPersonalSpaces(
   for (const space of spaces) {
     const spaceId = String(space.id ?? '').trim()
     const name = String(space.name ?? '')
-    if (!spaceId || exclude.has(spaceId) || !isPersonalSpaceName(name, displayName)) continue
+    const owner = String(space.owner ?? '').trim()
+    if (!spaceId || exclude.has(spaceId) || owner !== uid) continue
+    if (!isPersonalSpaceName(name, displayName)) continue
     try {
       await pb.collection('space_members').getFirstListItem(
         `space = "${spaceId}" && user = "${uid}"`,
@@ -419,7 +423,8 @@ export async function batchDissolvePrivateSpaces(
 
 /**
  * @description
- * 登录后确保用户至少有一个账本：先 list → 空则 reclaim → 仍空则创建「我的账本」。
+ * 登录后确保用户至少有一个账本：先 list → 空则 reclaim（仅 owner=自己）→ 仍空则新建默认账本。
+ * 新用户无任何成员关系时，reclaim 不会命中，必然走到创建（「xx的账本」/「我的账本」）。
  * 创建前 authRefresh，是因为过期 token 常表现为「list 空 + create 泛型 Failed」，
  * 直接 refresh 可把错误收敛成明确的「请重新登录」。
  * @param userId 当前用户
