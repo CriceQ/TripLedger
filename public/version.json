@@ -1,10 +1,9 @@
 {
-  "version": "1.8.0",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.8.0/TripLedger-1.8.0-android.apk",
+  "version": "1.8.1",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.8.1/TripLedger-1.8.1-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "重点更新：\n- 日常行程：按月份自动生成（尽量带定位城市，失败静默降级），确认后再保存；城市输入框可一键定位\n- 日常记账分类精简为餐饮 / 交通 / 购物 / 其他；交通不再填起终点\n- 版本握手改为同主版本软提示、跨主版本才硬拦截；Docker 双 Tag 与 TRIPLEDGER_VERSION 对齐部署",
-    "体验优化：\n- 行程预算占位改为「例如：5000」，更直白"
+    "重点更新：\n- 餐饮交通快捷标签（日常与旅行通用）；旅行交通点标签不弹大说明框；手机浏览器下载落地页；日常保留住宿隐藏门票"
   ],
-  "notes": "日常行程一键生成与定位；日常分类精简；同主版本软提示；Docker 版本对齐部署；预算占位优化"
+  "notes": "餐饮交通快捷标签（日常与旅行通用）；旅行交通点标签不弹大说明框；手机浏览器下载落地页；日常保留住宿隐藏门票"
 }

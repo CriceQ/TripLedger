@@ -13,9 +13,11 @@ import DatePicker from '@/components/ui/DatePicker'
 import LineSelect from '@/components/ui/LineSelect'
 import TimePicker from '@/components/ui/TimePicker'
 import CategoryExtraFields from '@/components/business/expense/CategoryExtraFields'
+import DailyQuickTags from '@/components/business/expense/DailyQuickTags'
 import ExpenseAmountField from '@/components/business/expense/ExpenseAmountField'
 import {
   categoriesForTrip,
+  categoryQuickTagsFor,
   itemPlaceholderFor,
   usesCategoryExtraFields,
 } from '@/lib/expenseMetadata'
@@ -50,6 +52,7 @@ export default function ExpenseFormFields({
 }) {
   const visibleCategories = categoriesForTrip(draft.tripName)
   const showItem = !usesCategoryExtraFields(draft.category, draft.tripName)
+  const quickTags = categoryQuickTagsFor(draft.category)
   const indicatorId = useId()
   const reduceMotion = useReducedMotion()
   /** 首屏先关掉弹簧，下划线直接落在默认分类上，避免从左侧滑入 */
@@ -60,7 +63,7 @@ export default function ExpenseFormFields({
     return () => cancelAnimationFrame(frame)
   }, [])
 
-  /** 切到日常行程时，若当前分类不在四类里，回落餐饮 */
+  /** 切到日常行程时，若当前分类不在可见列表（如门票），回落餐饮 */
   useEffect(() => {
     if (!draft.category) return
     if ((visibleCategories as readonly string[]).includes(draft.category)) return
@@ -124,9 +127,21 @@ export default function ExpenseFormFields({
         </div>
       </LayoutGroup>
 
+      {quickTags.length > 0 ? (
+        <DailyQuickTags
+          tags={quickTags}
+          activeValue={draft.item}
+          onPick={(tag) => {
+            dismissAmountPad()
+            update('item', tag)
+          }}
+        />
+      ) : null}
+
       {/* 白卡：说明大框 ⇄ 专属字段；key 强制重建以统一入场动画 */}
       <div className="flex flex-col gap-3 rounded-3xl border border-[#e2e8f0] bg-white p-4 shadow-[0_4px_24px_rgba(15,23,42,0.05)]">
         <div key={draft.category || 'none'} className="soft-enter">
+          {/* 交通/住宿等专属分类：只渲染专属字段，快捷标签仅后台写入 item，不露出大框 */}
           {showItem ? (
             <textarea
               className="h-20 min-h-[80px] max-h-[80px] w-full scroll-mb-28 resize-none rounded-xl border-0 bg-[#f8fafc] px-3.5 py-3 text-lg font-normal leading-relaxed text-[#1e293b] outline-none placeholder:font-light placeholder:text-[#cbd5e1] focus:outline-none"

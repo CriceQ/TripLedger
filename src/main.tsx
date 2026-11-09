@@ -1,19 +1,48 @@
 /**
  * @file main.tsx — 应用入口
  * @description
- * 把 App 挂到 #root。原生壳里把状态栏做成透明覆盖，并用 --sat 把内容从刘海下移；
- * 启动闪屏至少停留一小段时间再淡出，避免一闪而过。
+ * 移动端浏览器先出下载落地页；原生 / PC 直接进 App。
+ * 把 App 挂到 #root。原生壳里状态栏透明覆盖，并用 --sat 下移内容；
+ * 启动闪屏至少停留一小段时间再淡出。
  */
 import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
-import { StrictMode } from 'react'
+import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@/index.css'
 import App from '@/App'
+import MobileWebLanding from '@/components/layout/MobileWebLanding'
+import {
+  forceMobileWebSession,
+  shouldShowMobileWebLanding,
+} from '@/lib/runtimeEnv'
+
+/**
+ * @description 环境分发：移动浏览器 → 落地页；否则渲染正式 App。
+ * 不挂载 App 时不做版本门闸 / 登录请求，避免干扰引导页。
+ */
+function Root() {
+  const [showLanding, setShowLanding] = useState(() =>
+    shouldShowMobileWebLanding(),
+  )
+
+  if (showLanding) {
+    return (
+      <MobileWebLanding
+        onContinueWeb={() => {
+          forceMobileWebSession()
+          setShowLanding(false)
+        }}
+      />
+    )
+  }
+
+  return <App />
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Root />
   </StrictMode>,
 )
 

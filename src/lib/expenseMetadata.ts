@@ -5,13 +5,20 @@
  */
 import { CATEGORIES, type Category } from '@/types'
 
-/** 日常行程可见分类（住宿 / 门票隐身） */
+/** 日常行程可见分类（隐藏门票；保留住宿，走通用说明框） */
 export const DAILY_CATEGORIES: readonly Category[] = [
   '餐饮',
   '交通',
+  '住宿',
   '购物',
   '其他',
 ]
+
+/** 餐饮 / 交通的快捷说明标签（日常与旅行共用） */
+export const CATEGORY_QUICK_TAGS: Partial<Record<Category, readonly string[]>> = {
+  餐饮: ['早餐', '午餐', '晚餐', '夜宵', '小吃', '特产'],
+  交通: ['公交', '打车', '高铁', '机票'],
+}
 
 /** 交通专属字段 */
 export const TRANSPORT_META_KEYS = ['origin', 'destination', 'transportNo'] as const
@@ -79,20 +86,38 @@ export function isDailyLedgerTrip(tripName: string): boolean {
 }
 
 /**
- * @description 按行程场景返回可用分类；日常仅四类，旅行为全量。
+ * @description 按行程场景返回可用分类；日常隐藏门票，旅行为全量。
  */
 export function categoriesForTrip(tripName: string): readonly Category[] {
   return isDailyLedgerTrip(tripName) ? DAILY_CATEGORIES : CATEGORIES
 }
 
 /**
- * @description 交通 / 住宿 / 门票走专属字段；日常行程下交通改回通用说明框。
+ * @description 餐饮 / 交通的快捷标签；其它分类返回空。日常与旅行均可用。
+ */
+export function categoryQuickTagsFor(category: Category | ''): readonly string[] {
+  if (!category) return []
+  return CATEGORY_QUICK_TAGS[category] ?? []
+}
+
+/** @deprecated 请用 categoryQuickTagsFor */
+export function dailyQuickTagsFor(
+  category: Category | '',
+  _tripName = '',
+): readonly string[] {
+  return categoryQuickTagsFor(category)
+}
+
+/**
+ * @description 交通 / 住宿 / 门票走专属字段；日常行程下交通与住宿改回通用说明框。
  */
 export function usesCategoryExtraFields(
   category: Category | '',
   tripName = '',
 ): boolean {
-  if (category === '交通' && isDailyLedgerTrip(tripName)) return false
+  if (isDailyLedgerTrip(tripName) && (category === '交通' || category === '住宿')) {
+    return false
+  }
   return category === '交通' || category === '住宿' || category === '门票'
 }
 
@@ -142,6 +167,8 @@ export function validateCategoryTitle(
 ): string | null {
   const source = metadata ?? {}
   if (category === '交通' && !isDailyLedgerTrip(tripName)) {
+    // 快捷标签写入的说明可直接过；否则仍要求起终点
+    if (item.trim()) return null
     const origin = String(source.origin ?? '').trim()
     const destination = String(source.destination ?? '').trim()
     if (!origin || !destination) return '请填写出发地和目的地'

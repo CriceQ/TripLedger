@@ -337,9 +337,10 @@ export default function ExpenseForm({
     }
 
     // 交通/住宿/门票：列表标题由专属字段拼出；日常行程的交通改走说明框
-    const item = usesCategoryExtraFields(category, tripName)
+    const composed = usesCategoryExtraFields(category, tripName)
       ? composeItemFromMetadata(category, poolMeta)
-      : draft.item.trim()
+      : ''
+    const item = composed || draft.item.trim()
 
     // 提交清洗：只按最终分类提取所需 metadata，其它池字段丢弃不入库
     const payload: ExpenseDraft = {
