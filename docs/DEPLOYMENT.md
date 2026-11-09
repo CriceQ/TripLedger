@@ -84,7 +84,7 @@ SMTP **不**自动配置——请按下一节填写，否则用户收不到注�
 
 ### 手工目录（可选）
 
-目录只需：`docker-compose.yml`、`tripledger.sh`、（可选）`tripledger.tar`、`pb_data/`。
+目录只需：`docker-compose.yml`、`.env`（含 `TRIPLEDGER_VERSION`）、`tripledger.sh`、（可选）`tripledger.tar`、`pb_data/`。
 
 ```bash
 cd /opt/TripLedger
@@ -110,7 +110,17 @@ bash tripledger.sh update   # docker pull + 重建容器；pb_data 保留
 ### 客户端 ↔ 服务端版本握手
 
 镜像内静态文件 `/server_version.json` 与 `package.json` 版本一致（`docker:push` / `npm run build` 自动写入）。  
-App 启动时拉取该文件：**必须与 App 版本完全一致**才可进入；App 偏旧走更新，服务端偏旧提示 `bash tripledger.sh update`。
+App 启动时按 SemVer 比对：
+
+| 情况 | 行为 |
+|------|------|
+| 完全一致 / 断网无清单 | 放行 |
+| 同主版本且 App 偏旧（如 1.7.0 vs 1.8.0） | 放行 + 顶部「发现新版本」横幅 |
+| App 主版本落后（如 1.x vs 2.x） | 全屏拦截，引导更新 APK |
+| App 新于服务端 | 全屏拦截，提示管理员 `bash tripledger.sh update` |
+
+`docker:push` 会同时推送 `:latest`、`:<version>`、`:v<version>`（历史版本 Tag 保留）。  
+部署目录用 `.env` 的 `TRIPLEDGER_VERSION` 与 APK 严格对齐，示例见仓库 `.env.server.example` 与 README「如何匹配对应版本」。
 
 ---
 

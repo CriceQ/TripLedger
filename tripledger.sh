@@ -4,7 +4,16 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 TAR="tripledger.tar"
-IMAGE="crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app:latest"
+# 与 APK 对齐：同目录 .env 的 TRIPLEDGER_VERSION（默认 latest）
+if [[ -f .env ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  . ./.env
+  set +a
+fi
+TRIPLEDGER_VERSION="${TRIPLEDGER_VERSION:-latest}"
+IMAGE_REPO="crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app"
+IMAGE="${TRIPLEDGER_IMAGE:-${IMAGE_REPO}:${TRIPLEDGER_VERSION}}"
 SUPERUSER_EMAIL="${TRIPLEDGER_ADMIN_EMAIL:-admin@tripledger.local}"
 # 密码：环境变量优先；首次 bootstrap 时若未设置则随机生成 8 位
 SUPERUSER_PASSWORD="${TRIPLEDGER_ADMIN_PASSWORD:-}"
@@ -25,7 +34,7 @@ usage() {
 用法: ./tripledger.sh <命令>
 
   start              加载镜像（tar 或本机已有）并启动；空库自动建超管 + AppURL
-  update             在线升级：docker pull 最新镜像后重建容器（保留 pb_data）
+  update             在线升级：按 .env 的 TRIPLEDGER_VERSION pull 后重建（保留 pb_data）
   upgrade            同 update（兼容旧名称）
   stop               停止并移除容器（保留 pb_data）
   restart            重启

@@ -12,7 +12,9 @@ import { version } from './write-server-version.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const isWin = process.platform === 'win32'
-const versionTag = `${DOCKER_IMAGE}:v${version}`
+/** 裸版本号标签，便于 compose 钉死如 :1.8.0；同时保留 :v1.8.0 兼容旧部署 */
+const versionTag = `${DOCKER_IMAGE}:${version}`
+const versionTagV = `${DOCKER_IMAGE}:v${version}`
 
 function fail(msg) {
   console.error(`✗ ${msg}`)
@@ -53,10 +55,25 @@ function run(docker, args) {
 }
 
 const docker = findDocker()
-console.log(`\n═══ 推送 ACR ═══\n  ${DOCKER_IMAGE_LATEST}\n  ${versionTag}\n`)
+console.log(
+  `\n═══ 推送 ACR ═══\n  ${DOCKER_IMAGE_LATEST}\n  ${versionTag}\n  ${versionTagV}\n`,
+)
 console.log(`  server_version.json = ${version}（已与 package.json 对齐）\n`)
-run(docker, ['build', '-t', DOCKER_IMAGE_LATEST, '-t', versionTag, '.'])
+run(docker, [
+  'build',
+  '-t',
+  DOCKER_IMAGE_LATEST,
+  '-t',
+  versionTag,
+  '-t',
+  versionTagV,
+  '.',
+])
 run(docker, ['push', DOCKER_IMAGE_LATEST])
 run(docker, ['push', versionTag])
-console.log('\n✓ 已推送至阿里云 ACR')
-console.log(`\n⚠ 请确保 APK 版本号也是 ${version}，再去 Gitee 发版（客户端与服务端须一致才能通过握手）。\n`)
+run(docker, ['push', versionTagV])
+console.log('\n✓ 已推送至阿里云 ACR（双 Tag：版本号 + latest；历史版本 Tag 会保留在仓库中）')
+console.log(
+  `\n⚠ 版本对齐：请同步发布同版本 APK，并在用户部署目录 .env 使用 TRIPLEDGER_VERSION=${version}\n` +
+    `  镜像：${versionTag}\n  镜像：${DOCKER_IMAGE_LATEST}\n`,
+)

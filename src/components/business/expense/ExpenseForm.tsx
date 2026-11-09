@@ -46,11 +46,20 @@ import {
   type FormDraft,
 } from './expenseFormHelpers'
 import {
+  categoriesForTrip,
   composeItemFromMetadata,
   metadataForCategory,
   usesCategoryExtraFields,
   validateCategoryTitle,
 } from '@/lib/expenseMetadata'
+
+function clampCategoryForTrip(category: string, tripName: string): Category {
+  const allowed = categoriesForTrip(tripName)
+  if ((allowed as readonly string[]).includes(category)) {
+    return category as Category
+  }
+  return '餐饮'
+}
 
 type TripChoice = {
   name: string
@@ -155,17 +164,22 @@ export default function ExpenseForm({
     if (saved && isExpenseDraftMeaningful(saved)) {
       pendingRestoreToastRef.current = true
       const trip = currentTrip?.trim() || saved.tripName.trim() || startingTrip
+      const category = clampCategoryForTrip(
+        preferred ?? inferCategoryFromPool(saved),
+        trip || saved.tripName,
+      )
       return {
         ...saved,
         tripName: trip || saved.tripName,
         time: saved.time,
         // 明细页带入分类时覆盖草稿 category；金额/备注等其它字段保留
-        category: preferred ?? inferCategoryFromPool(saved),
+        category,
         receipt: '',
       }
     }
     const base = emptyCreateDraft(trips, startingTrip)
-    return preferred ? { ...base, category: preferred } : base
+    const category = clampCategoryForTrip(preferred ?? base.category, startingTrip)
+    return { ...base, category }
   })
   /** 首屏已同步读完草稿/默认分类，可直接落盘 */
   const [draftReady] = useState(true)
@@ -203,9 +217,11 @@ export default function ExpenseForm({
     if (initial) return
     const next = currentTrip?.trim() || ''
     if (!next) return
-    setDraft((current) =>
-      current.tripName === next ? current : { ...current, tripName: next },
-    )
+    setDraft((current) => {
+      const category = clampCategoryForTrip(current.category, next)
+      if (current.tripName === next && current.category === category) return current
+      return { ...current, tripName: next, category }
+    })
   }, [currentTrip, initial])
 
   // 防抖 500ms 静默保存完整草稿池
@@ -309,14 +325,19 @@ export default function ExpenseForm({
     }
 
     const poolMeta = draftPoolAsMetadata(draft)
-    const titleError = validateCategoryTitle(category, poolMeta, draft.item)
+    const titleError = validateCategoryTitle(
+      category,
+      poolMeta,
+      draft.item,
+      tripName,
+    )
     if (titleError) {
       showToast(titleError)
       return
     }
 
-    // 交通/住宿/门票：列表标题由专属字段拼出；其它分类仍用说明框
-    const item = usesCategoryExtraFields(category)
+    // 交通/住宿/门票：列表标题由专属字段拼出；日常行程的交通改走说明框
+    const item = usesCategoryExtraFields(category, tripName)
       ? composeItemFromMetadata(category, poolMeta)
       : draft.item.trim()
 

@@ -1,24 +1,24 @@
 /** @file 新建行程弹窗（城市 + 年月 + 可选预算）；记账页 / 足迹页共用 */
 import { useEffect, useRef, useState } from 'react'
-import { searchPlaces } from '@/data/cities'
 import CenterModal from '@/components/ui/CenterModal'
-import { DROPDOWN_PANEL } from '@/components/ui/dropdownStyles'
 import { showToast } from '@/components/ui/Toast'
 import WheelSelect from '@/components/ui/WheelSelect'
+import CreateTripCityField from '@/components/business/trip/CreateTripCityField'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
 import { useBaseCurrency } from '@/hooks/useFx'
+import { useLocateCity } from '@/hooks/useLocateCity'
 import { currencyLabel } from '@/utils/currencyDisplay'
-
-const lineField =
-  'w-full min-w-0 border-b border-[#d4d4cf]/80 bg-transparent px-0 py-1.5 font-light text-[#4a5568] focus:outline-none focus:border-b-gray-400'
-const YEAR_OPTIONS = Array.from({ length: 11 }, (_, i) => {
-  const y = String(2020 + i)
-  return { value: y, label: `${y}年` }
-})
-const MONTH_OPTIONS = Array.from({ length: 12 }, (_, i) => ({
-  value: String(i + 1),
-  label: `${i + 1}月`,
-}))
+import {
+  bareCityName,
+  CREATE_TRIP_LINE_FIELD,
+  currentYearMonth,
+  focusInputEnd,
+  MONTH_OPTIONS,
+  monthlyDailyName,
+  parseBudgetInput,
+  resolveTripNameFromInput,
+  YEAR_OPTIONS,
+} from '@/components/business/trip/createTripModalHelpers'
 
 type CreateTripModalProps = {
   open: boolean
@@ -26,36 +26,20 @@ type CreateTripModalProps = {
   onConfirm: (name: string, budget?: number | null) => void
 }
 
-function currentYearMonth() {
-  const now = new Date()
-  return { year: String(now.getFullYear()), month: String(now.getMonth() + 1) }
-}
-
-function bareCityName(name: string) {
-  return name.replace(/(特别行政区|自治州|地区|盟|市|区|县)$/, '')
-}
-
-function parseBudgetInput(raw: string): number | null | 'invalid' {
-  const text = raw.trim()
-  if (!text) return null
-  const n = Number(text.replace(/,/g, ''))
-  if (!Number.isFinite(n) || n < 0) return 'invalid'
-  if (n === 0) return null
-  return n
-}
-
-/** @description 新建行程：城市联想、年月滚轮、预算选填。 */
+/** @description 新建行程：城市联想、年月滚轮、预算选填；可一键填入日常名 / 定位城市。 */
 export default function CreateTripModal({ open, onClose, onConfirm }: CreateTripModalProps) {
   const currencyMode = useCurrencyDisplayMode()
   const baseCurrency = useBaseCurrency()
   const budgetUnit = currencyLabel(baseCurrency, currencyMode)
+  const { locating, locateCity } = useLocateCity()
   const [city, setCity] = useState('')
   const [cityOpen, setCityOpen] = useState(false)
   const [budgetText, setBudgetText] = useState('')
   const [year, setYear] = useState(() => currentYearMonth().year)
   const [month, setMonth] = useState(() => currentYearMonth().month)
-  const cityRef = useRef<HTMLDivElement>(null)
-  const cityMatches = cityOpen ? searchPlaces(city) : []
+  const [generating, setGenerating] = useState(false)
+  const cityInputRef = useRef<HTMLInputElement>(null)
+  const busy = locating || generating
 
   useEffect(() => {
     if (!open) return
@@ -65,20 +49,19 @@ export default function CreateTripModal({ open, onClose, onConfirm }: CreateTrip
     setCity('')
     setBudgetText('')
     setCityOpen(false)
+    setGenerating(false)
   }, [open])
 
-  useEffect(() => {
-    if (!cityOpen) return
-    function onPointerDown(event: MouseEvent) {
-      if (!cityRef.current?.contains(event.target as Node)) setCityOpen(false)
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    return () => document.removeEventListener('mousedown', onPointerDown)
-  }, [cityOpen])
+  function applyCityValue(next: string) {
+    setCity(next)
+    setCityOpen(false)
+    requestAnimationFrame(() => focusInputEnd(cityInputRef.current, next))
+  }
 
   function handleConfirm() {
-    const place = bareCityName(city.trim())
-    if (!place) {
+    if (busy) return
+    const tripName = resolveTripNameFromInput(city, year, month)
+    if (!tripName) {
       showToast('请输入城市名')
       return
     }
@@ -87,8 +70,32 @@ export default function CreateTripModal({ open, onClose, onConfirm }: CreateTrip
       showToast('请输入有效的预算金额')
       return
     }
-    onConfirm(`${place}${year}年${Number(month)}月`, budget)
+    onConfirm(tripName, budget)
     onClose()
+  }
+
+  /** 定位后把日常名填入输入框，不提交、不关窗 */
+  async function handleGenerateMonthlyDaily() {
+    if (busy) return
+    setCityOpen(false)
+    setGenerating(true)
+    const located = await locateCity()
+    const tripName = monthlyDailyName(year, month, bareCityName(located))
+    setGenerating(false)
+    applyCityValue(tripName)
+  }
+
+  /** 仅填入当前城市名；失败 Toast */
+  async function handleLocatePin() {
+    if (busy) return
+    setCityOpen(false)
+    const located = await locateCity()
+    const place = bareCityName(located)
+    if (!place) {
+      showToast('定位失败，请检查权限或手动输入')
+      return
+    }
+    applyCityValue(place)
   }
 
   return (
@@ -100,52 +107,33 @@ export default function CreateTripModal({ open, onClose, onConfirm }: CreateTrip
       overflowVisible
     >
       <div className="px-5 pb-2 pt-2">
-        <div ref={cityRef} className="relative z-20">
-          <span className="mb-1.5 block text-xs font-light text-[#787774]">城市</span>
-          <input
-            className={lineField}
-            type="text"
-            placeholder="城市名"
-            value={city}
-            autoFocus={open}
-            onChange={(event) => {
-              setCity(event.target.value)
-              setCityOpen(true)
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            className="inline-flex items-center rounded-full border border-[#d4d4cf]/70 bg-[#f8fafc] px-3 py-1.5 text-xs font-light text-[#4a5568] transition-opacity active:opacity-70 disabled:opacity-50"
+            onClick={() => {
+              void handleGenerateMonthlyDaily()
             }}
-            onFocus={() => setCityOpen(true)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') event.preventDefault()
-            }}
-          />
-          {cityMatches.length > 0 ? (
-            <div className={DROPDOWN_PANEL}>
-              {[
-                ...new Map(
-                  cityMatches.map((place) => {
-                    const label = bareCityName(place.name)
-                    return [`${label}\u0000${place.province}`, { place, label }] as const
-                  }),
-                ).values(),
-              ].map(({ place, label }) => (
-                <button
-                  key={`${label}-${place.province}-${place.code}`}
-                  type="button"
-                  className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 text-left text-base font-light ${
-                    label === city || place.name === city ? 'text-[#37352f]' : 'text-[#787774]'
-                  }`}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => {
-                    setCity(label)
-                    setCityOpen(false)
-                  }}
-                >
-                  <span className="truncate">{label}</span>
-                  <span className="shrink-0 text-xs font-light text-[#9ca3af]">{place.province}</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
+          >
+            {generating ? '定位中…' : '按月份自动生成'}
+          </button>
+          <span className="text-[11px] font-light text-[#9ca3af]">填入名称后点确定</span>
         </div>
+        <CreateTripCityField
+          ref={cityInputRef}
+          value={city}
+          open={cityOpen}
+          busy={busy}
+          locating={locating && !generating}
+          autoFocus={open}
+          onChange={setCity}
+          onOpenChange={setCityOpen}
+          onPick={applyCityValue}
+          onLocate={() => {
+            void handleLocatePin()
+          }}
+        />
         <div className="relative z-10 mt-5 grid grid-cols-2 gap-4">
           <div className="block min-w-0">
             <span className="mb-1.5 block text-xs font-light text-[#787774]">年份</span>
@@ -168,12 +156,12 @@ export default function CreateTripModal({ open, onClose, onConfirm }: CreateTrip
           </span>
           <div className="relative">
             <input
-              className={`${lineField} pr-12`}
+              className={`${CREATE_TRIP_LINE_FIELD} pr-12 placeholder:text-[#cbd5e1]`}
               type="number"
               inputMode="decimal"
               min={0}
               step="any"
-              placeholder="按基准币种填写"
+              placeholder="例如：5000"
               value={budgetText}
               onChange={(event) => setBudgetText(event.target.value)}
             />

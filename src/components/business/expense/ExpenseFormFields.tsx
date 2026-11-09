@@ -8,13 +8,14 @@
  */
 import { useEffect, useId, useState } from 'react'
 import { LayoutGroup, motion, useReducedMotion } from 'framer-motion'
-import { CATEGORIES, PAYMENT_METHODS } from '@/types'
+import { PAYMENT_METHODS, type Category } from '@/types'
 import DatePicker from '@/components/ui/DatePicker'
 import LineSelect from '@/components/ui/LineSelect'
 import TimePicker from '@/components/ui/TimePicker'
 import CategoryExtraFields from '@/components/business/expense/CategoryExtraFields'
 import ExpenseAmountField from '@/components/business/expense/ExpenseAmountField'
 import {
+  categoriesForTrip,
   itemPlaceholderFor,
   usesCategoryExtraFields,
 } from '@/lib/expenseMetadata'
@@ -47,7 +48,8 @@ export default function ExpenseFormFields({
   /** 兼容旧调用；不再纵向撑满 */
   fillHeight?: boolean
 }) {
-  const showItem = !usesCategoryExtraFields(draft.category)
+  const visibleCategories = categoriesForTrip(draft.tripName)
+  const showItem = !usesCategoryExtraFields(draft.category, draft.tripName)
   const indicatorId = useId()
   const reduceMotion = useReducedMotion()
   /** 首屏先关掉弹簧，下划线直接落在默认分类上，避免从左侧滑入 */
@@ -57,6 +59,13 @@ export default function ExpenseFormFields({
     const frame = requestAnimationFrame(() => setIndicatorMotionOn(true))
     return () => cancelAnimationFrame(frame)
   }, [])
+
+  /** 切到日常行程时，若当前分类不在四类里，回落餐饮 */
+  useEffect(() => {
+    if (!draft.category) return
+    if ((visibleCategories as readonly string[]).includes(draft.category)) return
+    update('category', '餐饮')
+  }, [draft.category, draft.tripName, update, visibleCategories])
 
   function dismissAmountPad() {
     setNumPadOpen(false)
@@ -76,7 +85,7 @@ export default function ExpenseFormFields({
       {/* 两行三列：layoutId 共享元素，跨行自动飞入/下坠 */}
       <LayoutGroup id={indicatorId}>
         <div className="grid w-full shrink-0 grid-cols-3 gap-x-4 gap-y-3">
-          {CATEGORIES.map((category) => {
+          {visibleCategories.map((category) => {
             const selected = draft.category === category
             return (
               <button
@@ -85,7 +94,7 @@ export default function ExpenseFormFields({
                 className="flex w-full items-center justify-center bg-transparent py-1 active:opacity-70"
                 onClick={() => {
                   dismissAmountPad()
-                  update('category', category)
+                  update('category', category as Category)
                 }}
               >
                 <span
@@ -130,7 +139,7 @@ export default function ExpenseFormFields({
                   behavior: 'smooth',
                 })
               }}
-              placeholder={itemPlaceholderFor(draft.category)}
+              placeholder={itemPlaceholderFor(draft.category, draft.tripName)}
               rows={2}
             />
           ) : (

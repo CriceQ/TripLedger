@@ -88,6 +88,10 @@ copyFileSync(tarPath, join(distDir, 'tripledger.tar'))
 copyFileSync(composeSrc, join(distDir, 'docker-compose.yml'))
 copyFileSync(shSrc, join(distDir, 'tripledger.sh'))
 copyFileSync(installSrc, join(distDir, 'tripledger_install.sh'))
+const envExampleSrc = join(root, '.env.server.example')
+if (existsSync(envExampleSrc)) {
+  copyFileSync(envExampleSrc, join(distDir, '.env.server.example'))
+}
 
 rmSync(zipPath, { force: true })
 if (isWin) {
@@ -99,7 +103,16 @@ if (isWin) {
 } else {
   run(
     'zip',
-    ['-r', '-q', zipPath, 'tripledger.tar', 'docker-compose.yml', 'tripledger.sh', 'tripledger_install.sh'],
+    [
+      '-r',
+      '-q',
+      zipPath,
+      'tripledger.tar',
+      'docker-compose.yml',
+      'tripledger.sh',
+      'tripledger_install.sh',
+      '.env.server.example',
+    ],
     { cwd: distDir },
   )
 }

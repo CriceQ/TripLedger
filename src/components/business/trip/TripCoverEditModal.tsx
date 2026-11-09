@@ -1,11 +1,17 @@
+import { useRef } from 'react'
 import CenterModal from '@/components/ui/CenterModal'
 import WheelSelect from '@/components/ui/WheelSelect'
+import LocateCityButton from '@/components/business/trip/LocateCityButton'
+import { showToast } from '@/components/ui/Toast'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
 import { useBaseCurrency } from '@/hooks/useFx'
+import { useLocateCity } from '@/hooks/useLocateCity'
 import { currencyLabel } from '@/utils/currencyDisplay'
-
-const lineField =
-  'w-full min-w-0 border-b border-[#d4d4cf]/80 bg-transparent px-0 py-1.5 font-light text-[#4a5568] focus:outline-none focus:border-b-gray-400'
+import {
+  bareCityName,
+  CREATE_TRIP_LINE_FIELD,
+  focusInputEnd,
+} from '@/components/business/trip/createTripModalHelpers'
 
 type TripCoverEditModalProps = {
   open: boolean
@@ -22,7 +28,7 @@ type TripCoverEditModalProps = {
   onConfirm: () => void
 }
 
-/** 编辑行程：城市、年月、基准币预算（无汇率）。 */
+/** 编辑行程：城市、年月、基准币预算（无汇率）；可一键定位城市。 */
 export default function TripCoverEditModal({
   open,
   busy,
@@ -40,6 +46,8 @@ export default function TripCoverEditModal({
   const currencyMode = useCurrencyDisplayMode()
   const baseCurrency = useBaseCurrency()
   const budgetUnit = currencyLabel(baseCurrency, currencyMode)
+  const { locating, locateCity } = useLocateCity()
+  const cityInputRef = useRef<HTMLInputElement>(null)
   const yearOptions = Array.from({ length: 11 }, (_, index) => {
     const option = String(2020 + index)
     return { value: option, label: `${option}年` }
@@ -49,24 +57,47 @@ export default function TripCoverEditModal({
     label: `${index + 1}月`,
   }))
 
+  async function handleLocatePin() {
+    if (busy || locating) return
+    const located = await locateCity()
+    const place = bareCityName(located)
+    if (!place) {
+      showToast('定位失败，请检查权限或手动输入')
+      return
+    }
+    onCityChange(place)
+    requestAnimationFrame(() => focusInputEnd(cityInputRef.current, place))
+  }
+
   return (
     <CenterModal
       open={open}
       title="编辑行程"
       onClose={onClose}
       onConfirm={onConfirm}
-      confirmDisabled={busy}
+      confirmDisabled={busy || locating}
     >
       <div className="space-y-5 px-5 pb-2 pt-2">
-        <label className="block space-y-1">
-          <span className="text-xs font-light text-[#787774]">城市</span>
-          <input
-            className={lineField}
-            type="text"
-            value={city}
-            onChange={(event) => onCityChange(event.target.value)}
-          />
-        </label>
+        <div className="block space-y-1">
+          <span className="text-xs font-light text-[#787774]">城市 / 行程名称</span>
+          <div className="relative">
+            <input
+              ref={cityInputRef}
+              className={`${CREATE_TRIP_LINE_FIELD} pr-8`}
+              type="text"
+              value={city}
+              disabled={busy || locating}
+              onChange={(event) => onCityChange(event.target.value)}
+            />
+            <LocateCityButton
+              locating={locating}
+              disabled={busy}
+              onLocate={() => {
+                void handleLocatePin()
+              }}
+            />
+          </div>
+        </div>
         <div className="grid grid-cols-2 gap-4">
           <div className="min-w-0">
             <span className="mb-1.5 block text-xs font-light text-[#787774]">年份</span>
@@ -89,12 +120,12 @@ export default function TripCoverEditModal({
           </span>
           <div className="relative">
             <input
-              className={`${lineField} pr-12`}
+              className={`${CREATE_TRIP_LINE_FIELD} pr-12 placeholder:text-[#cbd5e1]`}
               type="number"
               inputMode="decimal"
               min={0}
               step="any"
-              placeholder="按基准币种填写"
+              placeholder="例如：5000"
               value={budgetText}
               onChange={(event) => onBudgetChange(event.target.value)}
             />

@@ -9,7 +9,9 @@
 set -euo pipefail
 
 INSTALL_DIR="${TRIPLEDGER_HOME:-/opt/TripLedger}"
-IMAGE="${TRIPLEDGER_IMAGE:-crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app:latest}"
+TRIPLEDGER_VERSION="${TRIPLEDGER_VERSION:-latest}"
+IMAGE_REPO="crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app"
+IMAGE="${TRIPLEDGER_IMAGE:-${IMAGE_REPO}:${TRIPLEDGER_VERSION}}"
 # 脚本与 compose 的下载源（可用环境变量覆盖）
 RAW_BASE="${TRIPLEDGER_RAW_BASE:-https://gitee.com/PencilSilent/trip-ledger/raw/main}"
 RAW_FALLBACK="${TRIPLEDGER_RAW_FALLBACK:-https://raw.githubusercontent.com/CriceQ/TripLedger/main}"
@@ -56,11 +58,11 @@ fetch_file() {
 }
 
 write_compose_fallback() {
-  # 仅当在线/本地都拿不到 compose 时写入内置最小 compose
-  cat >"${INSTALL_DIR}/docker-compose.yml" <<EOF
+  # 仅当在线/本地都拿不到 compose 时写入内置最小 compose（版本由 .env 注入）
+  cat >"${INSTALL_DIR}/docker-compose.yml" <<'EOF'
 services:
   tripledger:
-    image: ${IMAGE}
+    image: crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app:${TRIPLEDGER_VERSION:-latest}
     container_name: tripledger
     restart: unless-stopped
     ports:
@@ -68,6 +70,19 @@ services:
     volumes:
       - ./pb_data:/pb_data
 EOF
+}
+
+write_env_file() {
+  # 与 APK 对齐：改此文件中的版本号后 docker compose pull
+  if [[ -f "${INSTALL_DIR}/.env" ]]; then
+    echo "  · 保留已有 .env（TRIPLEDGER_VERSION=$(grep -E '^TRIPLEDGER_VERSION=' "${INSTALL_DIR}/.env" 2>/dev/null | cut -d= -f2- || echo '?')）"
+    return 0
+  fi
+  cat >"${INSTALL_DIR}/.env" <<EOF
+# 与手机 APK 版本严格对齐（不要带 v 前缀）。例：APK v1.5.2 → 1.5.2
+TRIPLEDGER_VERSION=${TRIPLEDGER_VERSION}
+EOF
+  echo "  · 已写入 .env（TRIPLEDGER_VERSION=${TRIPLEDGER_VERSION}）"
 }
 
 need_root
@@ -98,14 +113,8 @@ if ! grep -q 'image:' "${INSTALL_DIR}/docker-compose.yml" 2>/dev/null; then
 fi
 
 fetch_file tripledger.sh "${INSTALL_DIR}/tripledger.sh"
-# 统一脚本内默认镜像（避免旧脚本仍写 Hub 名）
-sed -i.bak \
-  -e "s|^IMAGE=.*|IMAGE=\"${IMAGE}\"|" \
-  "${INSTALL_DIR}/tripledger.sh" 2>/dev/null \
-  || sed -i '' -e "s|^IMAGE=.*|IMAGE=\"${IMAGE}\"|" "${INSTALL_DIR}/tripledger.sh" 2>/dev/null \
-  || true
-rm -f "${INSTALL_DIR}/tripledger.sh.bak"
 chmod +x "${INSTALL_DIR}/tripledger.sh"
+write_env_file
 
 echo "==> docker pull ${IMAGE}"
 if ! docker pull "${IMAGE}"; then

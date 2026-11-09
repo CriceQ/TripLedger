@@ -1,11 +1,9 @@
 {
-  "version": "1.7.0",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.7.0/TripLedger-1.7.0-android.apk",
+  "version": "1.8.0",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.8.0/TripLedger-1.8.0-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "重点更新：\n- 账本页新增「全局数据统计」：跨账本汇总环图与按分类趋势\n- 金额录入改为自绘数字键盘，支持按键震动（设置里可关）\n- 足迹 / 账本页头支持极简原地搜索，返回键优先收起搜索",
-    "体验优化：\n- 足迹与账本顶栏操作区统一：白底搜索圆钮 + 深灰蓝「新建」胶囊\n- 服务端版本门闸与软更新提示更清晰",
-    "问题修复：\n- 账本名称丢失与导出落盘相关问题"
+    "重点更新：\n- 日常行程：按月份自动生成（定位城市\n- 失败静默降级）\n- 确认后再保存；城市框一键定位"
   ],
-  "notes": "账本页全局数据统计；自绘金额键盘与按键震动开关；足迹/账本原地搜索；顶栏操作区统一；版本门闸优化；修复账本名丢失与导出落盘"
+  "notes": "日常行程：按月份自动生成（定位城市，失败静默降级），确认后再保存；城市框一键定位"
 }

@@ -18,6 +18,7 @@
 
 ## Features · 核心特性
 
+- **双场景记账** — 既可当「旅行专属账本」（按城市建行程），也可一键「按月份自动生成」日常行程（尽量带定位城市，失败则静默降级为「YYYY年M月日常」）；日常场景分类精简为餐饮/交通/购物/其他，交通不必填起止点
 - **多账本** — 私人账本与共享账本并存，一键切换；邀请码 / 链接 / 二维码加入，群主可转让 / 移出成员
 - **实时同步** — 情侣 / 家庭共享同一本账，账单与行程实时推送
 - **实景明信片足迹** — 行程封面按城市生成明信片式卡片；预算进度环、长按操作菜单（编辑 / 分享海报 / 导出 / 删除）
@@ -52,39 +53,80 @@
 
 镜像仓库（阿里云 ACR 深圳）：
 
-`crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app:latest`
+`crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app`
+
+每次正式发版会**同时推送**两个 Tag（历史版本 Tag 保留在仓库中，可供旧 APK 拉取）：
+
+- `.../app:<版本号>`（如 `1.6.1`）
+- `.../app:latest`
 
 **开发者发版镜像（本机 Docker + 已 login ACR）：**
 
 ```bash
 docker login crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com
-npm run docker:push          # build + push latest 与 v<version>
+npm run docker:push          # 必须：同时 push :<version> 与 :latest（另保留 :v<version>）
 # 或离线包：npm run pack     # 生成 TripLedger-Installer-v*.zip（内含 tar）
+```
+
+**推荐 compose（版本由 `.env` 控制）：**
+
+```yaml
+services:
+  tripledger:
+    image: crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app:${TRIPLEDGER_VERSION:-latest}
+    container_name: tripledger
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    volumes:
+      - ./pb_data:/pb_data
+```
+
+同目录 `.env`（可复制仓库内 `.env.server.example`）：
+
+```bash
+TRIPLEDGER_VERSION=latest
 ```
 
 **服务器（推荐一键安装）：** 机器已装 Docker 后执行：
 
 ```bash
 curl -fsSL https://gitee.com/PencilSilent/trip-ledger/raw/main/tripledger_install.sh | sudo bash
-# 或：sudo bash tripledger_install.sh
+# 钉死版本安装示例：
+# TRIPLEDGER_VERSION=1.6.1 sudo -E bash tripledger_install.sh
 ```
 
-会自动创建 `/opt/TripLedger`、写入配置、`docker pull` 并启动。
+会自动创建 `/opt/TripLedger`、写入 `docker-compose.yml` + `.env`、`docker pull` 并启动。
 
 **服务器（离线）：** 解压 `TripLedger-Installer-*.zip`，在解压目录执行 `sudo bash tripledger_install.sh`（优先用包内 compose/脚本；有 tar 时也可 `bash tripledger.sh start`）。
 
 - 网页：`http://服务器IP:8090/` · 管理后台：`/_/` · App 扫码：`/connect.html`  
 - 停止 / 日志：`bash tripledger.sh stop` · `logs`  
-- **升级**：`bash tripledger.sh update`（在线 pull + 重建），或覆盖新的 `tripledger.tar` 再 `start`（`./pb_data` 不丢）  
+- **升级**：改 `.env` 中的 `TRIPLEDGER_VERSION` 后 `bash tripledger.sh update`，或覆盖新的 `tripledger.tar` 再 `start`（`./pb_data` 不丢）  
 - **首次**：空库执行 `start` / `tripledger_install.sh` 即可（自动迁移 + 随机超管密码，见终端横幅）  
 - **邮件**：须在后台 Settings → Mail 配置 SMTP（推荐 QQ：`smtp.qq.com:587` + 授权码）；填法与测试见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#配置邮件settings--mail)  
-- **版本**：镜像含 `/server_version.json`，须与 App 版本一致，否则启动会拦截并提示升级 App 或 `bash tripledger.sh update`  
+- **版本握手**：镜像含 `/server_version.json`。同主版本允许短暂错位（顶部软提示）；跨主版本或客户端新于服务端会全屏拦截。断网不拦截。  
 
+#### 如何匹配对应版本（开源自建务必读）
+
+1. **原则**：手机 APK 版本号 = 服务端镜像 Tag = `.env` 里的 `TRIPLEDGER_VERSION`（不要带 `v` 前缀）。
+2. 若你下载了 **v1.5.2** 的 APK：在服务器部署目录把 `.env` 改为 `TRIPLEDGER_VERSION=1.5.2`，再执行：
+
+```bash
+cd /opt/TripLedger   # 或你的安装目录
+docker compose pull
+docker compose up -d
+# 或：bash tripledger.sh update
+```
+
+即可拉取历史镜像 `.../app:1.5.2`，与旧 APK 对齐。
+3. 升级前先到 [Gitee Releases](https://gitee.com/PencilSilent/trip-ledger/releases) 确认 APK 与服务端版本；**不要只 pull `latest` 却继续用旧 APK**。
+4. Release 正文会写明镜像 Tag 须与该版本一致，便于对照。
 
 > 安全组放行 **8090**。生产机只需 Docker，无需 Node。
 ### 2. 客户端 · Download the App
 
-1. 前往 [Gitee Releases](https://gitee.com/PencilSilent/trip-ledger/releases)（或 GitHub）下载最新 `TripLedger-*-android.apk`
+1. 前往 [Gitee Releases](https://gitee.com/PencilSilent/trip-ledger/releases)（或 GitHub）下载与服务端 **同版本** 的 `TripLedger-*-android.apk`
 2. 安装后首次启动会要求配置服务器地址（手动输入或扫码）
 3. 注册账号并完成邮箱验证后即可使用
 

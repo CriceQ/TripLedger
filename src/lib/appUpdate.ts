@@ -95,6 +95,20 @@ export function normalizeVersion(value: string | undefined | null): string {
 }
 
 /**
+ * @description 取 SemVer 主版本号（如 1.7.0 → 1）；非法则 0
+ */
+export function majorVersion(value: string | undefined | null): number {
+  const head = normalizeVersion(value).split(/[.+-]/)[0]
+  const n = parseInt(head ?? '', 10)
+  return Number.isFinite(n) ? n : 0
+}
+
+/** 主版本号是否相同（用于判断库表是否基本兼容） */
+export function sameMajorVersion(a: string, b: string): boolean {
+  return majorVersion(a) === majorVersion(b)
+}
+
+/**
  * @description 比较类 semver 字符串（按 `.` `+` `-` 分段取整）
  * @param a 左操作数
  * @param b 右操作数

@@ -1,20 +1,24 @@
 /**
  * @file 客户端 ↔ 服务端产品版本握手
  * @description
- * 拉取静态 /server_version.json，与本地 App 版本做精确比对。
- * `unavailable`（断网 / 无文件）由门闸放行进离线，禁止据此死锁登录页。
+ * 拉取静态 /server_version.json，按 SemVer 判定：
+ * - 同主版本且客户端偏旧 → client_older_soft（仅顶部横幅，不死锁）
+ * - 客户端主版本落后，或客户端整体更新 → 硬拦截
+ * - unavailable（断网 / 无文件）由门闸放行进离线
  */
 import { getCurrentPocketBaseUrl } from '@/api/pocketbase'
 import {
   compareVersions,
   getCurrentAppVersion,
   normalizeVersion,
+  sameMajorVersion,
 } from '@/lib/appUpdate'
 
-/** 握手结果：一致 / App 偏旧 / 服务端偏旧 / 网络或清单不可用 */
+/** 握手结果 */
 export type ServerVersionStatus =
   | 'match'
   | 'client_older'
+  | 'client_older_soft'
   | 'client_newer'
   | 'unavailable'
 
@@ -52,8 +56,12 @@ export async function checkServerVersionMatch(
     }
     const cmp = compareVersions(clientVersion, serverVersion)
     if (cmp === 0) return { status: 'match', clientVersion, serverVersion }
-    if (cmp < 0) return { status: 'client_older', clientVersion, serverVersion }
-    return { status: 'client_newer', clientVersion, serverVersion }
+    if (cmp > 0) return { status: 'client_newer', clientVersion, serverVersion }
+    // 客户端偏旧：同主版本 → 软提示；跨主版本 → 硬拦截
+    if (sameMajorVersion(clientVersion, serverVersion)) {
+      return { status: 'client_older_soft', clientVersion, serverVersion }
+    }
+    return { status: 'client_older', clientVersion, serverVersion }
   } catch {
     return { status: 'unavailable', clientVersion, serverVersion: '' }
   }

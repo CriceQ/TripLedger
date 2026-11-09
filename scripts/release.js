@@ -350,7 +350,24 @@ function stageApk(apkPath, version) {
   return { dest, fileName }
 }
 
-async function giteeCreateRelease({ token, owner, repo, version, body, branch }) {
+/** Gitee Release 标题：必须带清晰版本号，如 v1.6.1 - 新增XX */
+function buildReleaseTitle(version, rawNotes) {
+  const summary = String(rawNotes || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 48)
+  return summary ? `v${version} - ${summary}` : `v${version}`
+}
+
+/** Release 正文：版本对齐提示置顶 + 公告 */
+function buildReleaseBody(version, releaseNotes) {
+  const align =
+    `⚠️ 如果你需要从源码部署服务端，请确保你的 docker-compose.yml 中拉取的镜像标签与此版本号一致（即 \`image: .../app:${version}\`）。\n` +
+    `也可在部署目录 \`.env\` 中设置 \`TRIPLEDGER_VERSION=${version}\`，再执行 \`docker compose pull\`。\n\n`
+  return `${align}${releaseNotes.join('\n\n')}`
+}
+
+async function giteeCreateRelease({ token, owner, repo, version, name, body, branch }) {
   const tag = `v${version}`
   const url = `https://gitee.com/api/v5/repos/${owner}/${repo}/releases`
   const res = await fetch(url, {
@@ -359,7 +376,7 @@ async function giteeCreateRelease({ token, owner, repo, version, body, branch })
     body: JSON.stringify({
       access_token: token,
       tag_name: tag,
-      name: tag,
+      name: name || tag,
       body,
       target_commitish: branch,
       prerelease: false,
@@ -449,12 +466,23 @@ async function main() {
   }
 
   log(c.bold, '\n═══ 拾旅一键发版 ═══\n')
+  log(
+    c.yellow,
+    '⚠⚠⚠ 请确保已成功执行 npm run docker:push，且镜像 Tag 与即将发布的 APK 版本一致（同时推送 :<version> 与 :latest）。\n',
+  )
 
   // 0) Schema 闸门（在升版本 / build / 打 APK 之前）
   await confirmSchemaMigrationGate()
 
   // 1) 升版本
   const { version } = bumpVersions()
+  log(
+    c.yellow,
+    `\n⚠⚠⚠ 版本对齐检查：本版 APK = ${version} → 镜像须已存在\n` +
+      `    crpi-.../circe/app:${version}\n` +
+      `    crpi-.../circe/app:latest\n` +
+      `    若尚未推送，请另开终端执行：npm run docker:push\n`,
+  )
 
   // 2) Release Notes
   const rawNotes = readArgNotes() || gitLastCommitMessage()
@@ -510,13 +538,15 @@ async function main() {
   log(c.green, '✓ 已推送到 origin')
 
   // 5) 再创建 Gitee Release 并上传 APK（此时 HEAD 已是本版说明）
-  const body = releaseNotes.join('\n\n')
-  log(c.cyan, `> 创建 Gitee Release v${version}`)
+  const releaseName = buildReleaseTitle(version, rawNotes)
+  const body = buildReleaseBody(version, releaseNotes)
+  log(c.cyan, `> 创建 Gitee Release ${releaseName}`)
   const release = await giteeCreateRelease({
     token,
     owner,
     repo,
     version,
+    name: releaseName,
     body,
     branch,
   })
@@ -564,6 +594,11 @@ async function main() {
   log(c.blue, `  APK 链接   ${uploadedUrl || giteeUrl}`)
   log(c.blue, `  清单文件   ${versionJsonPath}`)
   log(c.dim, `  本地 APK   ${dest}`)
+  log(
+    c.yellow,
+    `\n⚠⚠⚠ 请再次确认：已执行 npm run docker:push，且镜像 Tag 与 APK 均为 ${version}\n` +
+      `    用户部署请设置 TRIPLEDGER_VERSION=${version}\n`,
+  )
 }
 
 main().catch((err) => {

@@ -3,7 +3,15 @@
  * @description
  * 交通 / 住宿 / 门票的动态字段 key 与提交时的裁剪。其它分类不写 metadata（或存空对象）。
  */
-import type { Category } from '@/types'
+import { CATEGORIES, type Category } from '@/types'
+
+/** 日常行程可见分类（住宿 / 门票隐身） */
+export const DAILY_CATEGORIES: readonly Category[] = [
+  '餐饮',
+  '交通',
+  '购物',
+  '其他',
+]
 
 /** 交通专属字段 */
 export const TRANSPORT_META_KEYS = ['origin', 'destination', 'transportNo'] as const
@@ -63,16 +71,39 @@ export function metadataForCategory(
 }
 
 /**
- * @description 交通 / 住宿 / 门票走专属字段，不再显示通用「项目/说明」大框。
+ * @description 行程名含「日常 / 开销」时视为日常记账场景（非旅行）。
  */
-export function usesCategoryExtraFields(category: Category | ''): boolean {
+export function isDailyLedgerTrip(tripName: string): boolean {
+  const name = tripName.trim()
+  return name.includes('日常') || name.includes('开销')
+}
+
+/**
+ * @description 按行程场景返回可用分类；日常仅四类，旅行为全量。
+ */
+export function categoriesForTrip(tripName: string): readonly Category[] {
+  return isDailyLedgerTrip(tripName) ? DAILY_CATEGORIES : CATEGORIES
+}
+
+/**
+ * @description 交通 / 住宿 / 门票走专属字段；日常行程下交通改回通用说明框。
+ */
+export function usesCategoryExtraFields(
+  category: Category | '',
+  tripName = '',
+): boolean {
+  if (category === '交通' && isDailyLedgerTrip(tripName)) return false
   return category === '交通' || category === '住宿' || category === '门票'
 }
 
 /**
- * @description 通用说明框的 placeholder（仅非专属分类使用）。
+ * @description 通用说明框的 placeholder；日常行程用更贴合开销的文案。
  */
-export function itemPlaceholderFor(_category: Category | ''): string {
+export function itemPlaceholderFor(
+  _category: Category | '',
+  tripName = '',
+): string {
+  if (isDailyLedgerTrip(tripName)) return '例如：早饭、打车、超市…'
   return '吃了什么、买了什么…'
 }
 
@@ -101,15 +132,16 @@ export function composeItemFromMetadata(
 
 /**
  * @description 按分类校验标题/专属字段；通过返回 null，否则返回 Toast 文案。
- * 门票仍走专属「景点」字段（表单已隐藏通用说明框）；餐饮/购物/其他走说明框。
+ * 日常行程的交通不要求起止点，走通用说明框。
  */
 export function validateCategoryTitle(
   category: Category | '',
   metadata: ExpenseMetadata | undefined,
   item: string,
+  tripName = '',
 ): string | null {
   const source = metadata ?? {}
-  if (category === '交通') {
+  if (category === '交通' && !isDailyLedgerTrip(tripName)) {
     const origin = String(source.origin ?? '').trim()
     const destination = String(source.destination ?? '').trim()
     if (!origin || !destination) return '请填写出发地和目的地'
@@ -125,7 +157,11 @@ export function validateCategoryTitle(
     }
     return null
   }
-  if (!item.trim()) return '请填写具体说明（如吃了什么、买了什么）'
+  if (!item.trim()) {
+    return isDailyLedgerTrip(tripName)
+      ? '请填写具体说明（如早饭、打车、超市）'
+      : '请填写具体说明（如吃了什么、买了什么）'
+  }
   return null
 }
 

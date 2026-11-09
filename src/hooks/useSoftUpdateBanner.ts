@@ -22,7 +22,7 @@ type Args = {
 }
 
 /**
- * @description 主界面静默检查：App 落后服务端，或发布清单有新包时出横幅
+ * @description 主界面静默检查：同主版本落后服务端，或发布清单有新包时出横幅
  */
 export function useSoftUpdateBanner({ enabled }: Args) {
   const [visible, setVisible] = useState(false)
@@ -34,7 +34,8 @@ export function useSoftUpdateBanner({ enabled }: Args) {
     if (needsForcedServerConfig()) return
     try {
       const handshake = await checkServerVersionMatch()
-      if (handshake.status === 'client_older') {
+      // 同主版本偏旧：可继续用，仅顶部提示去更新 APK
+      if (handshake.status === 'client_older_soft') {
         setVersionLabel(`v${handshake.serverVersion || handshake.clientVersion}`)
         setVisible(true)
         try {

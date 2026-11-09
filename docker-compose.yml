@@ -1,7 +1,14 @@
 # 生产 / 安装包：使用阿里云 ACR 镜像（或本机 docker load 的同名镜像）
+#
+# 版本对齐（推荐）：
+#   1. 同目录创建 .env（可复制 .env.server.example）
+#   2. 设置 TRIPLEDGER_VERSION=1.6.1 与手机 APK 版本一致
+#   3. docker compose pull && docker compose up -d
+#
+# TRIPLEDGER_VERSION=latest 会跟随仓库最新发版；钉死版本号可避免与旧 APK 错位。
 services:
   tripledger:
-    image: crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app:latest
+    image: crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app:${TRIPLEDGER_VERSION:-latest}
     container_name: tripledger
     restart: unless-stopped
     ports:

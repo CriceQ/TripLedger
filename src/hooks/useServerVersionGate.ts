@@ -1,8 +1,9 @@
 /**
  * @file App 启动最早期的产品版本硬门闸（未登录即可拦截）
  * @description
- * - 拉取 server_version.json，与本地 App 精确比对
- * - 客户端偏旧 / 服务端偏旧 → blocked（全屏不可关）
+ * - 拉取 server_version.json，按 SemVer 主版本判定
+ * - 跨主版本客户端偏旧 / 客户端新于服务端 → blocked（全屏不可关）
+ * - 同主版本客户端偏旧 → ok（交给顶部软横幅，不阻断）
  * - 断网或拉不到清单 → 视为 ok，允许离线进入（避免死锁）
  * - 未配置服务器地址 → 跳过，交给登录页强制配置
  */
@@ -49,8 +50,12 @@ export function useServerVersionGate() {
       setServerVersion(result.serverVersion)
       setStatus(result.status)
 
-      // 断网 / 无清单：绝不能用更新弹窗锁死，放行进离线或登录
-      if (result.status === 'match' || result.status === 'unavailable') {
+      // 一致 / 断网 / 同主版本偏旧：不硬锁；软提示由 useSoftUpdateBanner 负责
+      if (
+        result.status === 'match' ||
+        result.status === 'unavailable' ||
+        result.status === 'client_older_soft'
+      ) {
         setPhase('ok')
         setUpdateInfo(null)
         return
