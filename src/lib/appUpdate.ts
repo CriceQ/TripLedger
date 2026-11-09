@@ -139,7 +139,9 @@ export async function getCurrentAppVersion(): Promise<string> {
  * @returns AppReleaseInfo 或 null
  */
 async function fetchVersionJson(url: string): Promise<AppReleaseInfo | null> {
-  const res = await fetch(url, { cache: 'no-store' })
+  // 加时间戳，避免运营商 / 反向代理把旧 version.json 缓存成「永远最新是 1.6.x」
+  const bust = url.includes('?') ? `&_=${Date.now()}` : `?_=${Date.now()}`
+  const res = await fetch(`${url}${bust}`, { cache: 'no-store' })
   if (!res.ok) return null
   const data = (await res.json()) as Record<string, unknown>
   const version = normalizeVersion(

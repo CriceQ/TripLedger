@@ -62,13 +62,15 @@ export function useAppUpdateFlow() {
       const result = await checkForAppUpdate()
       if (result.status === 'latest') {
         setUpdateState('latest')
-        showToast(`已是最新版本 v${result.current}`)
+        // 用线上清单版本，避免「本机还是 1.6.1」被误读成「最新只有 1.6.1」
+        showToast(`已是最新版本 v${result.latest}`)
         return
       }
       setAppVersion(result.current)
       setUpdateInfo(result.latest)
       setUpdateState('available')
       setUpdatePromptOpen(true)
+      showToast(`发现新版本 v${result.latest.version}`)
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error ?? '检查更新失败')
       showToast(`检查更新失败：${text}`)
