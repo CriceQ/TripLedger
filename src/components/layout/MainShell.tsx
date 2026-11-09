@@ -12,6 +12,7 @@ import LedgerPage from '@/pages/LedgerPage'
 import Settings from '@/pages/Settings'
 import TripCovers from '@/components/business/trip/TripCovers'
 import type { TripOverview } from '@/utils/tripOverview'
+import type { ExpenseCopySeed } from '@/components/business/expense/expenseCopySeed'
 import type { Category, Expense } from '@/types'
 import { EntryHeader } from '@/components/layout/EntryHeader'
 import { FootprintHeader } from '@/components/layout/FootprintHeader'
@@ -76,6 +77,13 @@ type MainShellProps = {
   listComposer: boolean
   /** 从行程明细带入的默认分类；仅足迹内新建表单使用 */
   composeCategory: Category | null
+  /** 明细「复制为新账单」带到记账页的种子 */
+  entryCopySeed?: ExpenseCopySeed | null
+  /** 复制次数，用于 remount 记账表单 */
+  entryCopyNonce?: number
+  onCopySeedConsumed?: () => void
+  /** 明细长按「复制为新账单」 */
+  onCopyExpense?: (id: string) => void
   selectedTrip: string | null
   listedExpenses: Expense[]
   formRef: RefObject<HTMLDivElement | null>
@@ -136,6 +144,10 @@ export function MainShell({
   editingId,
   listComposer,
   composeCategory,
+  entryCopySeed = null,
+  entryCopyNonce = 0,
+  onCopySeedConsumed,
+  onCopyExpense,
   selectedTrip,
   listedExpenses,
   formRef,
@@ -298,11 +310,17 @@ export function MainShell({
                     <VerifyBanner />
                   </div>
                   <ExpenseForm
-                    key="entry-new"
+                    key={
+                      entryCopyNonce > 0
+                        ? `entry-copy-${entryCopyNonce}`
+                        : 'entry-new'
+                    }
                     fillHeight
                     isKeyboardOpen={isKeyboardOpen}
                     trips={tripChoices}
                     currentTrip={currentTrip}
+                    copySeed={entryCopySeed}
+                    onCopySeedConsumed={onCopySeedConsumed}
                     tripOverview={entryTripOverview}
                     onNavigateToTripDetail={onNavigateToTripDetail}
                     onSubmit={onAddExpense}
@@ -367,11 +385,13 @@ export function MainShell({
                     <TripDetail
                       tripName={selectedTrip}
                       expenses={listedExpenses}
+                      ledgerExpenses={expenses}
                       budget={tripBudgets[selectedTrip] ?? null}
                       onBack={onCloseTrip}
                       onExport={onExportListed}
                       onAdd={onAddToTrip}
                       onEdit={onEdit}
+                      onCopy={onCopyExpense}
                       onDelete={onDeleteExpense}
                       onDeleteMany={onDeleteExpenses}
                       onRefresh={onRefreshTrips}

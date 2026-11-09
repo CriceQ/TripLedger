@@ -1,17 +1,18 @@
 /**
- * @file 账单列表（左滑删除 / 短按编辑 / 长按进多选）
+ * @file 账单列表（左滑删除 / 短按编辑 / 长按菜单）
  * @description
  * 手势在卡片内完成：纵向交给页面滚动，横向只允许左滑露出删除。
- * 长按进入多选并预勾该项；单条删除（左滑）一律先确认。
+ * 长按弹出操作菜单（编辑 / 复制 / 多选 / 删除）；单条删除一律先确认。
  *
  * 性能：列表级回调用 useCallback 稳住引用；每行再经 memo 行组件绑定 id，
  * 避免 map 内联箭头导致 ExpenseCard 的 memo 失效。
  */
-import { memo, useCallback, useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { pb } from '@/api/pocketbase'
 import type { Expense } from '@/types'
 import CenterModal from '@/components/ui/CenterModal'
 import ExpenseCard from '@/components/business/expense/ExpenseCard'
+import ExpenseCardMenuSheet from '@/components/business/expense/ExpenseCardMenuSheet'
 import { shouldShowExpenseProtectLock } from '@/lib/expenseProtection'
 
 type ExpenseListProps = {
@@ -20,10 +21,12 @@ type ExpenseListProps = {
   resetKey?: number
   onEdit: (id: string) => void
   onDelete: (id: string) => void
+  /** 复制为新账单 → 跳转记账页并回填 */
+  onCopy?: (id: string) => void
   selectMode?: boolean
   selectedIds?: Set<string>
   onToggleSelect?: (id: string) => void
-  /** 长按进入多选，并预勾该账单 */
+  /** 菜单「多选」：进入多选并预勾该账单 */
   onEnterSelect?: (id: string) => void
 }
 
@@ -91,13 +94,14 @@ const ExpenseListItem = memo(function ExpenseListItem({
 })
 
 /**
- * @description 账单列表：左滑删除、短按编辑、长按进多选。
+ * @description 账单列表：左滑删除、短按编辑、长按菜单。
  */
 export default function ExpenseList({
   expenses,
   resetKey = 0,
   onEdit,
   onDelete,
+  onCopy,
   selectMode = false,
   selectedIds,
   onToggleSelect,
@@ -105,10 +109,17 @@ export default function ExpenseList({
 }: ExpenseListProps) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [menuId, setMenuId] = useState<string | null>(null)
   const selfId = String(pb.authStore.record?.id ?? '')
+
+  const menuExpense = useMemo(
+    () => (menuId ? expenses.find((row) => row.id === menuId) : undefined),
+    [expenses, menuId],
+  )
 
   useEffect(() => {
     setOpenId(null)
+    setMenuId(null)
   }, [resetKey, selectMode])
 
   const handleOpenChange = useCallback((id: string, next: boolean) => {
@@ -127,13 +138,10 @@ export default function ExpenseList({
     setConfirmId(id)
   }, [])
 
-  const handleLongPress = useCallback(
-    (id: string) => {
-      setOpenId(null)
-      onEnterSelect?.(id)
-    },
-    [onEnterSelect],
-  )
+  const handleLongPress = useCallback((id: string) => {
+    setOpenId(null)
+    setMenuId(id)
+  }, [])
 
   const handleToggleSelect = useCallback(
     (id: string) => {
@@ -152,6 +160,10 @@ export default function ExpenseList({
     setConfirmId(null)
     setOpenId(null)
   }, [confirmId, onDelete])
+
+  const handleCloseMenu = useCallback(() => {
+    setMenuId(null)
+  }, [])
 
   if (expenses.length === 0) {
     return <p className="text-sm font-light text-[#9ca3af]">还没有记录</p>
@@ -177,6 +189,28 @@ export default function ExpenseList({
           />
         ))}
       </div>
+
+      <ExpenseCardMenuSheet
+        open={Boolean(menuExpense) && !selectMode}
+        title={menuExpense?.item?.trim() || menuExpense?.category}
+        onClose={handleCloseMenu}
+        onEdit={() => {
+          if (!menuId) return
+          handleEdit(menuId)
+        }}
+        onCopy={() => {
+          if (!menuId) return
+          onCopy?.(menuId)
+        }}
+        onSelect={() => {
+          if (!menuId) return
+          onEnterSelect?.(menuId)
+        }}
+        onDelete={() => {
+          if (!menuId) return
+          handleRequestDelete(menuId)
+        }}
+      />
 
       <CenterModal
         open={Boolean(confirmId) && !selectMode}

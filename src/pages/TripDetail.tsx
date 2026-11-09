@@ -37,22 +37,26 @@ import { sortExpensesBy } from '@/utils/tripOverview'
 const DETAIL_CATEGORY_VALUES = ['', ...CATEGORIES] as const
 
 /**
- * 足迹里打开的单条行程：分类筛选、左右滑切分类、结算、导出、长按多选和记一笔入口。
+ * 足迹里打开的单条行程：分类筛选、左右滑切分类、结算、导出、长按菜单和记一笔入口。
  */
 export function TripDetail({
   tripName,
   expenses,
+  ledgerExpenses = [],
   budget,
   onBack,
   onExport,
   onAdd,
   onEdit,
+  onCopy,
   onDelete,
   onDeleteMany,
   onRefresh,
 }: {
   tripName: string
   expenses: Expense[]
+  /** 账本全部账单：日常月度小结找上月同名行程 */
+  ledgerExpenses?: Expense[]
   /** 行程预算（正数，基准币）；null/未设则不显示进度条 */
   budget: number | null
   onBack: () => void
@@ -60,6 +64,8 @@ export function TripDetail({
   /** 打开记一笔；传入当前筛选分类时表单预选该分类（「全部」不传） */
   onAdd: (category?: string) => void
   onEdit: (id: string) => void
+  /** 长按菜单「复制为新账单」→ 跳转记账页并回填 */
+  onCopy?: (id: string) => void
   onDelete: (id: string) => void
   onDeleteMany: (ids: string[]) => Promise<void>
   /** 下拉刷新：重拉当前账本账单（含本行程） */
@@ -294,6 +300,7 @@ export function TripDetail({
             <Summary
               tripName={tripName}
               expenses={expenses}
+              ledgerExpenses={ledgerExpenses}
               budget={budget}
               selectedCategory={detailCategory}
               onSelectCategory={switchCategory}
@@ -318,6 +325,7 @@ export function TripDetail({
                   expenses={filteredList}
                   resetKey={swipeResetKey}
                   onEdit={onEdit}
+                  onCopy={onCopy}
                   onDelete={onDelete}
                   selectMode={select.selectMode}
                   selectedIds={select.selectedIds}

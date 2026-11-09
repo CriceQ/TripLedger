@@ -4,7 +4,7 @@
 > A self-hosted, Japanese-minimal travel ledger for couples, friends, and families.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-1.5.1-informational)](https://gitee.com/PencilSilent/trip-ledger/releases)
+[![Version](https://img.shields.io/badge/version-1.8.1-informational)](https://gitee.com/PencilSilent/trip-ledger/releases)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![PocketBase](https://img.shields.io/badge/Backend-PocketBase-000?logo=pocketbase)](https://pocketbase.io/)

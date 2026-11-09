@@ -52,6 +52,10 @@ import {
   usesCategoryExtraFields,
   validateCategoryTitle,
 } from '@/lib/expenseMetadata'
+import {
+  applyCopySeedToDraft,
+  type ExpenseCopySeed,
+} from '@/components/business/expense/expenseCopySeed'
 
 function clampCategoryForTrip(category: string, tripName: string): Category {
   const allowed = categoriesForTrip(tripName)
@@ -83,6 +87,12 @@ type ExpenseFormProps = {
   trips: TripChoice[]
   /** 全局当前行程；新建时用于锁定 tripName。 */
   currentTrip: string | null
+  /**
+   * 明细「复制为新账单」带回的种子；新建模式消费后调用 onCopySeedConsumed。
+   */
+  copySeed?: ExpenseCopySeed | null
+  /** 种子已写入表单后清空上层状态，避免重复回填。 */
+  onCopySeedConsumed?: () => void
   /** 记账页底部迷你行程汇总条（笔数 + 分币种合计）。 */
   tripOverview?: TripOverview | null
   /**
@@ -144,6 +154,8 @@ export default function ExpenseForm({
   preferredCategory,
   trips,
   currentTrip,
+  copySeed = null,
+  onCopySeedConsumed,
   tripOverview,
   fillHeight = false,
   isKeyboardOpen = false,
@@ -153,8 +165,18 @@ export default function ExpenseForm({
   const startingTrip = initial?.tripName.trim() || currentTrip?.trim() || ''
   /** 同步恢复标记：首屏就要正确 category，避免下划线从默认位滑过来 */
   const pendingRestoreToastRef = useRef(false)
+  const pendingCopyToastRef = useRef(false)
+  const onCopySeedConsumedRef = useRef(onCopySeedConsumed)
+  onCopySeedConsumedRef.current = onCopySeedConsumed
   const [draft, setDraft] = useState<FormDraft>(() => {
     if (initial) return formDraftFromExpense(initial, startingTrip)
+    // 复制种子优先于本地草稿，避免旧草稿盖住用户刚选的账单
+    if (copySeed) {
+      pendingCopyToastRef.current = true
+      const base = emptyCreateDraft(trips, startingTrip)
+      const clock = { date: todayLocal(), time: nowLocalTime() }
+      return applyCopySeedToDraft(base, copySeed, clock, clampCategoryForTrip)
+    }
     const preferred =
       preferredCategory &&
       (CATEGORIES as readonly string[]).includes(preferredCategory)
@@ -208,6 +230,28 @@ export default function ExpenseForm({
       showToast('已恢复上次未完成的草稿')
     }
   }, [])
+
+  // 复制种子：首屏已回填则清草稿并通知上层；若种子晚到再补一次
+  useEffect(() => {
+    if (initial || !copySeed) return
+    if (pendingCopyToastRef.current) {
+      pendingCopyToastRef.current = false
+      clearExpenseDraft()
+      saveLastCategory(clampCategoryForTrip(copySeed.category, startingTrip))
+      showToast('已填入复制内容')
+      onCopySeedConsumedRef.current?.()
+      return
+    }
+    const clock = { date: todayLocal(), time: nowLocalTime() }
+    baselineRef.current = clock
+    setDraft((current) =>
+      applyCopySeedToDraft(current, copySeed, clock, clampCategoryForTrip),
+    )
+    clearExpenseDraft()
+    saveLastCategory(clampCategoryForTrip(copySeed.category, startingTrip))
+    showToast('已填入复制内容')
+    onCopySeedConsumedRef.current?.()
+  }, [copySeed, initial, startingTrip])
 
   /**
    * 仅同步行程名：用户可能已填金额/类别，切换全局行程时不能整表重置。
@@ -336,9 +380,9 @@ export default function ExpenseForm({
       return
     }
 
-    // 交通/住宿/门票：列表标题由专属字段拼出；日常行程的交通改走说明框
+    // 交通/住宿/门票：列表标题由专属字段（及交通快捷标签）拼出；日常改走说明框
     const composed = usesCategoryExtraFields(category, tripName)
-      ? composeItemFromMetadata(category, poolMeta)
+      ? composeItemFromMetadata(category, poolMeta, draft.item)
       : ''
     const item = composed || draft.item.trim()
 

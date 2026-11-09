@@ -133,18 +133,26 @@ export function itemPlaceholderFor(
 }
 
 /**
- * @description 由专属字段拼列表标题；拼不出时返回空串。
+ * @description 由专属字段（及可选快捷标签）拼列表标题；拼不出时返回空串。
+ * 旅行交通：有标签+起终点 →「机票（北京 - 上海）」；仅标签或仅路线则单独展示。
  */
 export function composeItemFromMetadata(
   category: Category | '',
   metadata: ExpenseMetadata | undefined,
+  tag = '',
 ): string {
   const source = metadata ?? {}
   if (category === '交通') {
     const origin = String(source.origin ?? '').trim()
     const destination = String(source.destination ?? '').trim()
-    if (origin && destination) return `${origin} - ${destination}`
-    return origin || destination
+    const route =
+      origin && destination
+        ? `${origin} - ${destination}`
+        : origin || destination
+    const label = tag.trim()
+    if (label && route) return `${label}（${route}）`
+    if (label) return label
+    return route
   }
   if (category === '住宿') {
     return String(source.lodgingName ?? '').trim()

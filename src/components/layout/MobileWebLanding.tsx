@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react'
 
 const FALLBACK_APK =
-  'https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.8.0/TripLedger-1.8.0-android.apk'
+  'https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.8.1/TripLedger-1.8.1-android.apk'
 const RELEASES_PAGE = 'https://gitee.com/PencilSilent/trip-ledger/releases'
 
 type Props = {
@@ -53,6 +53,9 @@ export default function MobileWebLanding({ onContinueWeb }: Props) {
       </h1>
       <p className="mt-4 max-w-xs text-center text-sm font-light leading-relaxed text-[#64748b]">
         拾旅专为手机原生打造，为了获得最佳的记账与震动体验，请下载 Android App。
+      </p>
+      <p className="mt-3 max-w-xs text-center text-xs font-light leading-relaxed text-[#94a3b8]">
+        微信内无法直接下载 APK，请点击右上角选择「在浏览器中打开」再下载。
       </p>
       <a
         href={apkUrl}

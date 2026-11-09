@@ -6,6 +6,7 @@ import { tryCancelSelectMode } from '@/hooks/selectModeGate'
 import { tryDismissTopModal } from '@/hooks/modalDismissGate'
 import { tryCancelScanOverlay } from '@/hooks/scanOverlayGate'
 import { showToast } from '@/components/ui/Toast'
+import type { ExpenseCopySeed } from '@/components/business/expense/expenseCopySeed'
 import type { Category } from '@/types'
 
 /**
@@ -48,6 +49,10 @@ export function useAppNavigation() {
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false)
   /** 从记账统计条打开详情时记 'entry'；足迹内打开则为 null。 */
   const [detailReturnTab, setDetailReturnTab] = useState<TabId | null>(null)
+  /** 明细「复制为新账单」带到记账页的种子；表单消费后清空 */
+  const [entryCopySeed, setEntryCopySeed] = useState<ExpenseCopySeed | null>(null)
+  /** 每次复制递增，迫使记账表单 remount 以吃进新种子 */
+  const [entryCopyNonce, setEntryCopyNonce] = useState(0)
   const formRef = useRef<HTMLDivElement>(null)
   const selectedTripRef = useRef(selectedTrip)
   const activeTabRef = useRef(activeTab)
@@ -338,6 +343,22 @@ export function useAppNavigation() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  /**
+   * 明细复制：关掉详情/编辑态，带着种子进记账 Tab。
+   * 调用方需先 chooseTrip，保证记账页行程与源账单一致。
+   */
+  function openEntryWithCopy(seed: ExpenseCopySeed) {
+    setEditingId(null)
+    setListComposer(false)
+    setSelectedTrip(null)
+    setDetailReturnTab(null)
+    setEntryCopySeed(seed)
+    setEntryCopyNonce((value) => value + 1)
+    setActiveTab('entry')
+    resetToRootHistory()
+    window.scrollTo({ top: 0 })
+  }
+
   return {
     activeTab,
     setActiveTab,
@@ -349,6 +370,9 @@ export function useAppNavigation() {
     setListComposer,
     composeCategory,
     setComposeCategory,
+    entryCopySeed,
+    setEntryCopySeed,
+    entryCopyNonce,
     isKeyboardOpen,
     formRef,
     readNavState,
@@ -360,5 +384,6 @@ export function useAppNavigation() {
     openTripFromEntry,
     closeTrip,
     handleCancelListForm,
+    openEntryWithCopy,
   }
 }

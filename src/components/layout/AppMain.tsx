@@ -13,6 +13,7 @@ import {
   useSpaceSession,
   type SpaceSessionTripsApi,
 } from '@/hooks/useSpaceSession'
+import { seedFromExpense } from '@/components/business/expense/expenseCopySeed'
 import { buildTripOverview } from '@/utils/tripOverview'
 import { ensureGlobalExchangeRates } from '@/utils/fetchExchangeRate'
 
@@ -173,6 +174,9 @@ export default function AppMain({
         editingId={nav.editingId}
         listComposer={nav.listComposer}
         composeCategory={nav.composeCategory}
+        entryCopySeed={nav.entryCopySeed}
+        entryCopyNonce={nav.entryCopyNonce}
+        onCopySeedConsumed={() => nav.setEntryCopySeed(null)}
         selectedTrip={nav.selectedTrip}
         listedExpenses={tripsCtrl.listedExpenses}
         formRef={nav.formRef}
@@ -198,6 +202,13 @@ export default function AppMain({
         }}
         onAddToTrip={expensesCtrl.handleAddToTrip}
         onEdit={expensesCtrl.handleEdit}
+        onCopyExpense={(id) => {
+          const expense = expensesCtrl.expenses.find((row) => row.id === id)
+          if (!expense) return
+          const tripName = expense.tripName.trim()
+          if (tripName) tripsCtrl.chooseTrip(tripName)
+          nav.openEntryWithCopy(seedFromExpense(expense))
+        }}
         onDeleteExpense={(id) => {
           void expensesCtrl.deleteExpenseRecord(id)
         }}

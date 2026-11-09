@@ -29,7 +29,12 @@ export default function DailyQuickTags({
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label="快捷说明">
       {tags.map((tag) => {
-        const lit = flash === tag || activeValue.trim() === tag
+        const value = activeValue.trim()
+        // 旅行交通保存后可能是「机票（北京 - 上海）」；回填时仍应点亮对应标签
+        const lit =
+          flash === tag ||
+          value === tag ||
+          value.startsWith(`${tag}（`)
         return (
           <button
             key={tag}

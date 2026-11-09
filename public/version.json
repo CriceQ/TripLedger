@@ -1,10 +1,9 @@
 {
-  "version": "1.8.1",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.8.1/TripLedger-1.8.1-android.apk",
+  "version": "1.8.2",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.8.2/TripLedger-1.8.2-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "重点更新：\n- 餐饮 / 交通快捷标签（日常与旅行通用），点选即写入说明；旅行交通只高亮标签、不弹出大说明框\n- 手机浏览器打开站点时展示下载落地页（可选手动进网页版）；PC 与原生 App 不受影响",
-    "体验优化：\n- 日常行程保留住宿（通用说明）、继续隐藏门票"
+    "重点更新：\n- 新增账单明细长按复制为新账单一键回填记账页"
   ],
-  "notes": "餐饮交通快捷标签；手机浏览器下载落地页；日常保留住宿隐藏门票"
+  "notes": "新增账单明细长按复制为新账单一键回填记账页"
 }

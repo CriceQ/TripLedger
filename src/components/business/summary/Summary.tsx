@@ -15,6 +15,7 @@ import {
   formatAmountWithCurrency,
 } from '@/utils/currencyDisplay'
 import { formatBaseApprox, sumToBase } from '@/utils/fx'
+import DailyMonthTip from '@/components/business/summary/DailyMonthTip'
 import SummaryBudget from '@/components/business/summary/SummaryBudget'
 import SummaryChart, {
   makeCustomAmountLabel,
@@ -23,6 +24,7 @@ import { useSummaryExport } from '@/components/business/summary/SummaryExport'
 import SummaryHeader from '@/components/business/summary/SummaryHeader'
 import SummaryListView from '@/components/business/summary/SummaryListView'
 import { useSummaryBudget } from '@/components/business/summary/useSummaryBudget'
+import { shouldShowDailyMonthInsight } from '@/components/business/summary/dailyMonthInsight'
 import {
   DASHBOARD_CARD,
   VIEW_ORDER,
@@ -33,6 +35,8 @@ import {
 type SummaryProps = {
   tripName: string
   expenses: Expense[]
+  /** 账本全部账单：日常月度小结用来找上月同名行程 */
+  ledgerExpenses?: Expense[]
   /** 正数预算（基准币）；无预算不展示进度条 */
   budget?: number | null
   selectedCategory: string
@@ -43,8 +47,9 @@ type SummaryProps = {
 }
 
 export default function Summary({
-  tripName: _tripName,
+  tripName,
   expenses,
+  ledgerExpenses = [],
   budget = null,
   selectedCategory,
   onSelectCategory,
@@ -112,7 +117,22 @@ export default function Summary({
     [categories],
   )
 
+  const showDailyTip =
+    isAll && shouldShowDailyMonthInsight(tripName)
+
   if (!selectedCategory && expenses.length === 0) {
+    // 日常空账仍给一句小结；旅行空账保持原提示
+    if (showDailyTip) {
+      return (
+        <section className={`${DASHBOARD_CARD} px-5 py-4`}>
+          <DailyMonthTip
+            tripName={tripName}
+            expenses={expenses}
+            ledgerExpenses={ledgerExpenses}
+          />
+        </section>
+      )
+    }
     return <p className="text-sm font-light text-[#9ca3af]">当前筛选没有记录</p>
   }
 
@@ -194,6 +214,16 @@ export default function Summary({
             <p className="mt-3 text-[10px] font-light tabular-nums text-gray-400">
               折合{currencyLabel(baseCurrency, currencyMode)}共计 {baseTotalHint}
             </p>
+          ) : null}
+
+          {showDailyTip ? (
+            <div className="mt-3">
+              <DailyMonthTip
+                tripName={tripName}
+                expenses={expenses}
+                ledgerExpenses={ledgerExpenses}
+              />
+            </div>
           ) : null}
         </div>
       </section>
