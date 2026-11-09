@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react'
 
 const FALLBACK_APK =
-  'https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.8.1/TripLedger-1.8.1-android.apk'
+  'https://gitee.com/PencilSilent/trip-ledger/releases/download/v1.8.2/TripLedger-1.8.2-android.apk'
 const RELEASES_PAGE = 'https://gitee.com/PencilSilent/trip-ledger/releases'
 
 type Props = {
