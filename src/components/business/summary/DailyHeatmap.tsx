@@ -13,6 +13,7 @@ import {
   heatCellClass,
   localTodayIso,
   toIsoDay,
+  type DailyHeatmapData,
   type MoneyMode,
 } from '@/components/business/summary/dailyHeatmapModel'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
@@ -36,6 +37,8 @@ type Props = {
   embedded?: boolean
   /** 支出 / 收入口径 */
   moneyMode?: MoneyMode
+  /** 服务端按日聚合（优先于本地 expenses 聚合） */
+  heatData?: DailyHeatmapData | null
 }
 
 /** @description 日系极简单月日历热力图 */
@@ -46,12 +49,13 @@ export default function DailyHeatmap({
   onSelectDay,
   embedded = false,
   moneyMode = 'expense',
+  heatData = null,
 }: Props) {
   const currencyMode = useCurrencyDisplayMode()
   const moneyLabel = moneyMode === 'income' ? '收入' : '支出'
   const data = useMemo(
-    () => buildDailyMoneyHeatmap(expenses, moneyMode),
-    [expenses, moneyMode],
+    () => heatData ?? buildDailyMoneyHeatmap(expenses, moneyMode),
+    [heatData, expenses, moneyMode],
   )
 
   const allowedMonths = useMemo(

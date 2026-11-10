@@ -14,7 +14,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { buildMonthCompareRowsInRange } from '@/components/business/summary/dailyMonthCompareModel'
+import {
+  buildMonthCompareRowsInRange,
+  type MonthCompareRow,
+} from '@/components/business/summary/dailyMonthCompareModel'
 import { buildDailyDayInsight } from '@/components/business/summary/dailyMonthInsight'
 import type { MoneyMode } from '@/components/business/summary/dailyHeatmapModel'
 import { getCategoryColor } from '@/config/theme'
@@ -54,6 +57,8 @@ type Props = {
   dateRange: DateRange
   currencyMode: CurrencyDisplayMode
   moneyMode?: MoneyMode
+  /** 服务端月度行（优先于本地 ledgerExpenses 聚合） */
+  monthRows?: MonthCompareRow[] | null
 }
 
 /** @description 按全局区间聚合月度柱图；点柱切脚注 */
@@ -62,16 +67,20 @@ export default function DailyMonthCompare({
   dateRange,
   currencyMode,
   moneyMode = 'expense',
+  monthRows = null,
 }: Props) {
   const isIncome = moneyMode === 'income'
   const chartRows: ChartRow[] = useMemo(() => {
-    const base = buildMonthCompareRowsInRange(ledgerExpenses, dateRange)
+    const base =
+      monthRows && monthRows.length > 0
+        ? monthRows
+        : buildMonthCompareRowsInRange(ledgerExpenses, dateRange)
     const amounts = base.map((row) =>
       isIncome ? row.incomeTotal : row.expenseTotal,
     )
     const maxAmount = Math.max(...amounts, 0)
     const stub = maxAmount > 0 ? Math.max(maxAmount * 0.04, 1) : 1
-    return base.map((row) => {
+    return base.map((row: MonthCompareRow) => {
       const amount = isIncome ? row.incomeTotal : row.expenseTotal
       return {
         key: row.key,
@@ -84,7 +93,7 @@ export default function DailyMonthCompare({
         isCurrent: row.isCurrent,
       }
     })
-  }, [ledgerExpenses, dateRange, isIncome])
+  }, [ledgerExpenses, dateRange, isIncome, monthRows])
 
   const defaultKey =
     chartRows.find((row) => row.isCurrent)?.key ??

@@ -226,3 +226,319 @@ routerAdd(
   },
   $apis.requireAuth(),
 )
+
+/**
+ * P1：日常账本统计聚合
+ * GET /api/stats/daily-summary?spaceId=&startDate=&endDate=
+ * - 总收支 / 分类支出 / 按月收支：按币种原金额
+ * - 跨度 ≤31 天时额外返回按日聚合；更长区间不返回 daily，避免过大
+ */
+routerAdd(
+  'GET',
+  '/api/stats/daily-summary',
+  function (e) {
+    var ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+
+    var isFiniteNumber = function (n) {
+      return typeof n === 'number' && isFinite(n)
+    }
+
+    var isSpaceMember = function (userId, spaceId) {
+      try {
+        $app.findFirstRecordByFilter(
+          'space_members',
+          'user = {:uid} && space = {:sid}',
+          { uid: userId, sid: spaceId },
+        )
+        return true
+      } catch (err) {
+        return false
+      }
+    }
+
+    var inclusiveDaySpan = function (startDate, endDate) {
+      var a = String(startDate).split('-')
+      var b = String(endDate).split('-')
+      if (a.length < 3 || b.length < 3) return 0
+      var start = new Date(Number(a[0]), Number(a[1]) - 1, Number(a[2]))
+      var end = new Date(Number(b[0]), Number(b[1]) - 1, Number(b[2]))
+      var diff = Math.round((end.getTime() - start.getTime()) / 86400000)
+      return diff < 0 ? 0 : diff + 1
+    }
+
+    var sumByCurrency = function (spaceId, startDate, endDate, txType) {
+      var rows = arrayOf(
+        new DynamicModel({
+          currency: '',
+          total: -0,
+        }),
+      )
+      $app
+        .db()
+        .newQuery(
+          "SELECT COALESCE(NULLIF(TRIM(currency), ''), 'CNY') AS currency, " +
+            'COALESCE(SUM(amount), 0) AS total ' +
+            'FROM expenses ' +
+            'WHERE space = {:spaceId} ' +
+            'AND date >= {:startDate} ' +
+            'AND date <= {:endDate} ' +
+            "AND COALESCE(NULLIF(TRIM(transactionType), ''), 'expense') = {:txType} " +
+            "GROUP BY COALESCE(NULLIF(TRIM(currency), ''), 'CNY')",
+        )
+        .bind({
+          spaceId: spaceId,
+          startDate: startDate,
+          endDate: endDate,
+          txType: txType,
+        })
+        .all(rows)
+
+      var byCurrency = {}
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i]
+        var code = String(row.currency || 'CNY').trim().toUpperCase() || 'CNY'
+        var total = Number(row.total)
+        if (!isFiniteNumber(total)) continue
+        byCurrency[code] = (byCurrency[code] || 0) + total
+      }
+      return byCurrency
+    }
+
+    var sumByCategoryCurrency = function (spaceId, startDate, endDate, txType) {
+      var rows = arrayOf(
+        new DynamicModel({
+          category: '',
+          currency: '',
+          total: -0,
+        }),
+      )
+      $app
+        .db()
+        .newQuery(
+          "SELECT COALESCE(NULLIF(TRIM(category), ''), '其他') AS category, " +
+            "COALESCE(NULLIF(TRIM(currency), ''), 'CNY') AS currency, " +
+            'COALESCE(SUM(amount), 0) AS total ' +
+            'FROM expenses ' +
+            'WHERE space = {:spaceId} ' +
+            'AND date >= {:startDate} ' +
+            'AND date <= {:endDate} ' +
+            "AND COALESCE(NULLIF(TRIM(transactionType), ''), 'expense') = {:txType} " +
+            "GROUP BY COALESCE(NULLIF(TRIM(category), ''), '其他'), " +
+            "COALESCE(NULLIF(TRIM(currency), ''), 'CNY')",
+        )
+        .bind({
+          spaceId: spaceId,
+          startDate: startDate,
+          endDate: endDate,
+          txType: txType,
+        })
+        .all(rows)
+
+      var out = {}
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i]
+        var cat = String(row.category || '其他').trim() || '其他'
+        var code = String(row.currency || 'CNY').trim().toUpperCase() || 'CNY'
+        var total = Number(row.total)
+        if (!isFiniteNumber(total)) continue
+        if (!out[cat]) out[cat] = {}
+        out[cat][code] = (out[cat][code] || 0) + total
+      }
+      return out
+    }
+
+    var monthlyByCurrency = function (spaceId, startDate, endDate) {
+      var rows = arrayOf(
+        new DynamicModel({
+          month: '',
+          tx: '',
+          currency: '',
+          total: -0,
+        }),
+      )
+      $app
+        .db()
+        .newQuery(
+          'SELECT substr(date, 1, 7) AS month, ' +
+            "COALESCE(NULLIF(TRIM(transactionType), ''), 'expense') AS tx, " +
+            "COALESCE(NULLIF(TRIM(currency), ''), 'CNY') AS currency, " +
+            'COALESCE(SUM(amount), 0) AS total ' +
+            'FROM expenses ' +
+            'WHERE space = {:spaceId} ' +
+            'AND date >= {:startDate} ' +
+            'AND date <= {:endDate} ' +
+            'AND length(date) >= 7 ' +
+            'GROUP BY substr(date, 1, 7), ' +
+            "COALESCE(NULLIF(TRIM(transactionType), ''), 'expense'), " +
+            "COALESCE(NULLIF(TRIM(currency), ''), 'CNY') " +
+            'ORDER BY month ASC',
+        )
+        .bind({
+          spaceId: spaceId,
+          startDate: startDate,
+          endDate: endDate,
+        })
+        .all(rows)
+
+      var byMonth = {}
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i]
+        var month = String(row.month || '').trim()
+        if (!/^\d{4}-\d{2}$/.test(month)) continue
+        var tx = String(row.tx || 'expense').trim() || 'expense'
+        var code = String(row.currency || 'CNY').trim().toUpperCase() || 'CNY'
+        var total = Number(row.total)
+        if (!isFiniteNumber(total)) continue
+        if (!byMonth[month]) {
+          byMonth[month] = { expenseByCurrency: {}, incomeByCurrency: {} }
+        }
+        var bucket =
+          tx === 'income'
+            ? byMonth[month].incomeByCurrency
+            : byMonth[month].expenseByCurrency
+        bucket[code] = (bucket[code] || 0) + total
+      }
+
+      var months = Object.keys(byMonth).sort()
+      var out = []
+      for (var m = 0; m < months.length; m++) {
+        out.push({
+          month: months[m],
+          expenseByCurrency: byMonth[months[m]].expenseByCurrency,
+          incomeByCurrency: byMonth[months[m]].incomeByCurrency,
+        })
+      }
+      return out
+    }
+
+    var dailyByCurrency = function (spaceId, startDate, endDate) {
+      var rows = arrayOf(
+        new DynamicModel({
+          day: '',
+          tx: '',
+          currency: '',
+          total: -0,
+        }),
+      )
+      $app
+        .db()
+        .newQuery(
+          'SELECT substr(date, 1, 10) AS day, ' +
+            "COALESCE(NULLIF(TRIM(transactionType), ''), 'expense') AS tx, " +
+            "COALESCE(NULLIF(TRIM(currency), ''), 'CNY') AS currency, " +
+            'COALESCE(SUM(amount), 0) AS total ' +
+            'FROM expenses ' +
+            'WHERE space = {:spaceId} ' +
+            'AND date >= {:startDate} ' +
+            'AND date <= {:endDate} ' +
+            'AND length(date) >= 10 ' +
+            'GROUP BY substr(date, 1, 10), ' +
+            "COALESCE(NULLIF(TRIM(transactionType), ''), 'expense'), " +
+            "COALESCE(NULLIF(TRIM(currency), ''), 'CNY') " +
+            'ORDER BY day ASC',
+        )
+        .bind({
+          spaceId: spaceId,
+          startDate: startDate,
+          endDate: endDate,
+        })
+        .all(rows)
+
+      var byDay = {}
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i]
+        var day = String(row.day || '').trim()
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue
+        var tx = String(row.tx || 'expense').trim() || 'expense'
+        var code = String(row.currency || 'CNY').trim().toUpperCase() || 'CNY'
+        var total = Number(row.total)
+        if (!isFiniteNumber(total)) continue
+        if (!byDay[day]) {
+          byDay[day] = { expenseByCurrency: {}, incomeByCurrency: {} }
+        }
+        var bucket =
+          tx === 'income'
+            ? byDay[day].incomeByCurrency
+            : byDay[day].expenseByCurrency
+        bucket[code] = (bucket[code] || 0) + total
+      }
+
+      var days = Object.keys(byDay).sort()
+      var out = []
+      for (var d = 0; d < days.length; d++) {
+        out.push({
+          date: days[d],
+          expenseByCurrency: byDay[days[d]].expenseByCurrency,
+          incomeByCurrency: byDay[days[d]].incomeByCurrency,
+        })
+      }
+      return out
+    }
+
+    try {
+      var info = e.requestInfo()
+      var auth = e.auth || (info && info.auth)
+      if (!auth || !auth.id) {
+        throw new ApiError(401, '请先登录')
+      }
+      var userId = String(auth.id)
+      var query = (info && info.query) || {}
+
+      var spaceId = String(query.spaceId || '').trim()
+      var startDate = String(query.startDate || '').trim()
+      var endDate = String(query.endDate || '').trim()
+      if (!spaceId) throw new ApiError(400, '缺少 spaceId')
+      if (!ISO_DAY.test(startDate) || !ISO_DAY.test(endDate)) {
+        throw new ApiError(400, 'startDate/endDate 须为 YYYY-MM-DD')
+      }
+      if (startDate > endDate) {
+        throw new ApiError(400, 'startDate 不能晚于 endDate')
+      }
+
+      var isSuper = false
+      try {
+        isSuper = !!(e.hasSuperuserAuth && e.hasSuperuserAuth())
+      } catch (ignore) {
+        isSuper = false
+      }
+      if (!isSuper && !isSpaceMember(userId, spaceId)) {
+        throw new ApiError(403, '无权访问该账本')
+      }
+
+      var daySpan = inclusiveDaySpan(startDate, endDate)
+      var payload = {
+        spaceId: spaceId,
+        startDate: startDate,
+        endDate: endDate,
+        daySpan: daySpan,
+        expenseByCurrency: sumByCurrency(spaceId, startDate, endDate, 'expense'),
+        incomeByCurrency: sumByCurrency(spaceId, startDate, endDate, 'income'),
+        expenseByCategory: sumByCategoryCurrency(
+          spaceId,
+          startDate,
+          endDate,
+          'expense',
+        ),
+        incomeByCategory: sumByCategoryCurrency(
+          spaceId,
+          startDate,
+          endDate,
+          'income',
+        ),
+        monthly: monthlyByCurrency(spaceId, startDate, endDate),
+      }
+      // 仅短区间附带按日聚合，供日历/每日图
+      if (daySpan > 0 && daySpan <= 31) {
+        payload.daily = dailyByCurrency(spaceId, startDate, endDate)
+      }
+
+      return e.json(200, payload)
+    } catch (err) {
+      if (err && typeof err.status === 'number' && err.status >= 400) throw err
+      var msg = err && err.message ? String(err.message) : String(err)
+      console.log('[daily-summary] error: ' + msg)
+      throw new ApiError(500, 'daily-summary failed: ' + msg)
+    }
+  },
+  $apis.requireAuth(),
+)

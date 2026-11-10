@@ -129,8 +129,8 @@ export function DailyLedgerPage({
         : '暂无流水 · 点右上角记支出或收入'
       : stats.isLoading
         ? '统计加载中…'
-        : stats.items.length > 0
-          ? `区间内 ${stats.items.length} 笔`
+        : stats.summary
+          ? '区间汇总已就绪'
           : '该区间暂无账单'
 
   async function handleExport() {
@@ -276,6 +276,7 @@ export function DailyLedgerPage({
             <div className="flex min-h-0 flex-1 flex-col pt-1">
               <DailyStatsPanel
                 expenses={stats.items}
+                summary={stats.summary}
                 dateRange={statsRange}
                 onDateRangeChange={setStatsRange}
                 onEdit={onEdit}

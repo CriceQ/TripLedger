@@ -1,6 +1,6 @@
 /**
  * @file 日常账本 · 统计 Tab
- * @description 强时间筛选 + 汇总图表 + 支出 Top5；不含完整流水列表。
+ * @description 强时间筛选 + 服务端聚合图表；短区间才附带明细排行。
  */
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -8,16 +8,22 @@ import DailyDateRangeSheet from '@/components/business/daily/DailyDateRangeSheet
 import DailyExpenseRank from '@/components/business/daily/DailyExpenseRank'
 import type { DailyInsightView } from '@/components/business/summary/DailyInsightPanel'
 import Summary from '@/components/business/summary/Summary'
+import type { DailySummaryPayload } from '@/api/stats/dailySummary'
+import { useBaseCurrency, useExchangeRates } from '@/hooks/useFx'
 import type { Expense } from '@/types'
 import {
   DAILY_LEDGER_TRIP_NAME,
+  allowsDayCharts,
   formatDateRangeLabel,
   isDateInRange,
   type DateRange,
 } from '@/utils/dailyLedger'
+import { buildDailyServerChartBundle } from '@/utils/dailyStatsSummary'
+import { ensureGlobalExchangeRates } from '@/utils/fetchExchangeRate'
 
 type Props = {
   expenses: Expense[]
+  summary: DailySummaryPayload | null
   dateRange: DateRange
   onDateRangeChange: (next: DateRange) => void
   onEdit: (id: string) => void
@@ -31,9 +37,10 @@ const TX_TABS = [
   { value: 'income' as const, label: '收入' },
 ]
 
-/** @description 统计：时间筛选驱动图表与排行，互不带全量流水 */
+/** @description 统计：服务端 summary 喂图表；≤31 天明细喂排行 */
 export default function DailyStatsPanel({
   expenses,
+  summary,
   dateRange,
   onDateRangeChange,
   onEdit,
@@ -44,19 +51,35 @@ export default function DailyStatsPanel({
   const [subCategory, setSubCategory] = useState('')
   const [selectedDay, setSelectedDay] = useState('')
   const [insightView, setInsightView] = useState<DailyInsightView>('pie')
+  const baseCurrency = useBaseCurrency()
+  const rates = useExchangeRates()
+
+  const dayChartsOk = allowsDayCharts(dateRange)
+
+  useEffect(() => {
+    void ensureGlobalExchangeRates(false)
+  }, [])
+
+  const serverBundle = useMemo(() => {
+    if (!summary) return null
+    return buildDailyServerChartBundle(
+      summary,
+      dateRange,
+      baseCurrency,
+      rates,
+    )
+  }, [summary, dateRange, baseCurrency, rates])
 
   const rangedExpenses = useMemo(
     () => expenses.filter((row) => isDateInRange(row.date, dateRange)),
     [expenses, dateRange],
   )
 
-  // 区间变化：选中日若不在范围内则清空
   useEffect(() => {
     if (!selectedDay) return
     if (!isDateInRange(selectedDay, dateRange)) setSelectedDay('')
   }, [dateRange, selectedDay])
 
-  // 收入 Tab：禁止停留在日历 / 每日
   useEffect(() => {
     if (txFilter !== 'income') return
     if (insightView === 'heat' || insightView === 'day') {
@@ -69,8 +92,8 @@ export default function DailyStatsPanel({
     [dateRange],
   )
 
-  /** 排行与图表同一套可见账单（含一级/二级/按日） */
   const rankedSource = useMemo(() => {
+    if (!dayChartsOk) return []
     return rangedExpenses.filter((row) => {
       if (txFilter === 'expense' && row.transactionType === 'income') {
         return false
@@ -82,7 +105,7 @@ export default function DailyStatsPanel({
       if (selectedDay && row.date.slice(0, 10) !== selectedDay) return false
       return true
     })
-  }, [rangedExpenses, txFilter, subCategory, selectedDay])
+  }, [rangedExpenses, txFilter, subCategory, selectedDay, dayChartsOk])
 
   function switchTx(next: '' | 'expense' | 'income') {
     if (next === txFilter) return
@@ -187,9 +210,10 @@ export default function DailyStatsPanel({
               insightView={insightView}
               onInsightViewChange={setInsightView}
               dateRange={dateRange}
+              serverBundle={serverBundle}
             />
-            {/* 收入 Tab 不展示支出排行，避免口径混乱 */}
-            {txFilter !== 'income' ? (
+            {/* 长区间不拉明细：排行仅短区间展示 */}
+            {txFilter !== 'income' && dayChartsOk ? (
               <DailyExpenseRank expenses={rankedSource} onEdit={onEdit} />
             ) : null}
           </>

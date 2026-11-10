@@ -11,7 +11,11 @@ import DailyExpenseBreakdown, {
 } from '@/components/business/summary/DailyExpenseBreakdown'
 import DailyHeatmap from '@/components/business/summary/DailyHeatmap'
 import DailyMonthCompare from '@/components/business/summary/DailyMonthCompare'
-import type { MoneyMode } from '@/components/business/summary/dailyHeatmapModel'
+import type { MonthCompareRow } from '@/components/business/summary/dailyMonthCompareModel'
+import type {
+  DailyHeatmapData,
+  MoneyMode,
+} from '@/components/business/summary/dailyHeatmapModel'
 import type { Expense } from '@/types'
 import type { CurrencyDisplayMode } from '@/utils/currencyDisplay'
 import type { DateRange } from '@/utils/dailyLedger'
@@ -32,6 +36,10 @@ type Props = {
   selectedDay: string
   onSelectDay: (isoDay: string) => void
   moneyMode?: MoneyMode
+  /** 服务端月度行（优先） */
+  serverMonthRows?: MonthCompareRow[] | null
+  /** 服务端热力（优先） */
+  serverHeatData?: DailyHeatmapData | null
 }
 
 /** @description 单槽交叉淡入：构成 / 日历 / 每日 / 月度 */
@@ -48,6 +56,8 @@ export default function DailyInsightPanel({
   selectedDay,
   onSelectDay,
   moneyMode = 'expense',
+  serverMonthRows = null,
+  serverHeatData = null,
 }: Props) {
   const [mounted, setMounted] = useState<DailyInsightView>(view)
 
@@ -99,6 +109,7 @@ export default function DailyInsightPanel({
             selectedDay={selectedDay}
             onSelectDay={onSelectDay}
             moneyMode={moneyMode}
+            heatData={serverHeatData}
             embedded
           />
         </div>
@@ -127,6 +138,7 @@ export default function DailyInsightPanel({
             dateRange={dateRange}
             currencyMode={currencyMode}
             moneyMode={moneyMode}
+            monthRows={serverMonthRows}
           />
         </div>
       ) : null}

@@ -1,3 +1,4 @@
+// size-exempt: 日常/旅行共用汇总壳，服务端 bundle 与多洞察视图强相关一体，不宜再拆
 /**
  * @file 足迹页支出汇总卡（外壳）
  * @description
@@ -45,6 +46,7 @@ import {
   rangeThisYear,
   type DateRange,
 } from '@/utils/dailyLedger'
+import type { DailyServerChartBundle } from '@/utils/dailyStatsSummary'
 
 type SummaryProps = {
   tripName: string
@@ -72,6 +74,8 @@ type SummaryProps = {
    * 日常首页必传；未传时回落本月（兼容旧调用）。
    */
   dateRange?: DateRange
+  /** 服务端聚合图表包（日常统计 Tab）；有则优先于本地 groupBy */
+  serverBundle?: DailyServerChartBundle | null
 }
 
 export default function Summary({
@@ -87,6 +91,7 @@ export default function Summary({
   insightView: insightViewProp,
   onInsightViewChange,
   dateRange: dateRangeProp,
+  serverBundle = null,
 }: SummaryProps) {
   // 仅作初始值；页内 cycle 不写 localStorage，退出再进仍用设置默认
   const [viewMode, setViewMode] = useState<ViewMode>(() => loadDefaultChartType())
@@ -143,38 +148,77 @@ export default function Summary({
   const isCategoryAll = !subCategory
   /** 一级+二级都「全部」：日常结余 */
   const isLedgerAll = !txFilter && !subCategory
-  const showDailyBalance = isDailySpace && isLedgerAll && Boolean(dailyPrimary)
+  const useServer = Boolean(serverBundle) && isDailySpace
+  const showDailyBalance =
+    isDailySpace &&
+    isLedgerAll &&
+    (useServer || Boolean(dailyPrimary))
   const showDailyIncomeHero =
-    isDailySpace && txFilter === 'income' && isCategoryAll && Boolean(primary)
-  const totalCount = showDailyBalance
-    ? (dailyPrimary?.count ?? 0)
-    : (primary?.count ?? visible.length)
-  const amount = primary?.total ?? 0
+    isDailySpace &&
+    txFilter === 'income' &&
+    isCategoryAll &&
+    (useServer || Boolean(primary))
+  const totalCount = useServer
+    ? 0
+    : showDailyBalance
+      ? (dailyPrimary?.count ?? 0)
+      : (primary?.count ?? visible.length)
+  const amount = useServer
+    ? txFilter === 'income'
+      ? (serverBundle?.incomeTotal ?? 0)
+      : (serverBundle?.expenseTotal ?? 0)
+    : (primary?.total ?? 0)
   const primaryCurrency =
-    (showDailyBalance ? dailyPrimary?.currency : primary?.currency) ?? 'CNY'
+    (useServer
+      ? serverBundle?.currency
+      : showDailyBalance
+        ? dailyPrimary?.currency
+        : primary?.currency) ?? 'CNY'
   const amountText = formatAmountWithCurrency(amount, primaryCurrency, currencyMode)
+  const balanceAmount = useServer
+    ? (serverBundle?.balance ?? 0)
+    : (dailyPrimary?.balance ?? 0)
   const balanceText = formatAmountWithCurrency(
-    dailyPrimary?.balance ?? 0,
+    balanceAmount,
     primaryCurrency,
     currencyMode,
   )
   const incomeText = formatAmountWithCurrency(
-    dailyPrimary?.incomeTotal ?? 0,
+    useServer
+      ? (serverBundle?.incomeTotal ?? 0)
+      : (dailyPrimary?.incomeTotal ?? 0),
     primaryCurrency,
     currencyMode,
   )
   const expenseText = formatAmountWithCurrency(
-    dailyPrimary?.expenseTotal ?? 0,
+    useServer
+      ? (serverBundle?.expenseTotal ?? 0)
+      : (dailyPrimary?.expenseTotal ?? 0),
     primaryCurrency,
     currencyMode,
   )
-  const balanceNegative = (dailyPrimary?.balance ?? 0) < 0
+  const balanceNegative = balanceAmount < 0
   const categories = primary?.byCategory ?? []
 
   /** 构成图口径：收入 Tab 用收入；全部/支出用支出（全部不把收入混进环） */
   const moneyMode = txFilter === 'income' ? 'income' : 'expense'
   const moneyCompose = useMemo(() => {
     if (!isDailySpace || !isCategoryAll) return null
+    if (serverBundle) {
+      const rows =
+        moneyMode === 'income'
+          ? serverBundle.incomeBreakdown
+          : serverBundle.expenseBreakdown
+      const total =
+        moneyMode === 'income'
+          ? serverBundle.incomeTotal
+          : serverBundle.expenseTotal
+      return {
+        total,
+        currency: serverBundle.currency,
+        rows,
+      }
+    }
     const source =
       moneyMode === 'income'
         ? filterByTransactionType(expenses, 'income')
@@ -190,7 +234,16 @@ export default function Summary({
       currency: summary?.currency ?? 'CNY',
       rows: summary?.byCategory ?? [],
     }
-  }, [isDailySpace, isCategoryAll, moneyMode, txFilter, visible, expenses, subCategory])
+  }, [
+    isDailySpace,
+    isCategoryAll,
+    moneyMode,
+    txFilter,
+    visible,
+    expenses,
+    subCategory,
+    serverBundle,
+  ])
 
   /** 全局区间：图表聚合最高优先级边界 */
   const dateRange = dateRangeProp ?? rangeThisYear()
@@ -285,7 +338,12 @@ export default function Summary({
   const showDailyTip =
     isLedgerAll && shouldShowDailyMonthInsight(tripName)
 
-  if (isLedgerAll && expenses.length === 0) {
+  const serverHasMoney =
+    useServer &&
+    ((serverBundle?.expenseTotal ?? 0) > 0 ||
+      (serverBundle?.incomeTotal ?? 0) > 0)
+
+  if (isLedgerAll && expenses.length === 0 && !serverHasMoney) {
     // 日常空账仍给一句小结；旅行空账保持原提示
     if (showDailyTip) {
       return (
@@ -442,6 +500,12 @@ export default function Summary({
               selectedDay={selectedDay}
               onSelectDay={onSelectDay ?? (() => undefined)}
               moneyMode={moneyMode}
+              serverMonthRows={serverBundle?.monthRows ?? null}
+              serverHeatData={
+                moneyMode === 'income'
+                  ? (serverBundle?.heatIncome ?? null)
+                  : (serverBundle?.heatExpense ?? null)
+              }
             />
           ) : (
             <>
