@@ -89,7 +89,15 @@ export function useSummaryExport() {
   }
 
   function beginLongPress(clientX: number, clientY: number, target: EventTarget | null) {
-    if ((target as HTMLElement | null)?.closest?.('button')) return
+    // 按钮 / 构成图交互区不触发长按，避免吃掉色块与进度条点击
+    const node = target as HTMLElement | null
+    if (
+      node?.closest?.(
+        'button, a, input, textarea, [data-summary-interactive]',
+      )
+    ) {
+      return
+    }
     clearLongPress()
     pressOrigin.current = { x: clientX, y: clientY }
     setPressing(true)

@@ -16,6 +16,8 @@ type SummaryHeaderProps = {
   onToggleSort: () => void
   /** 日常账本「全部」时标题改为结余 */
   titleOverride?: string
+  /** 日常支出构成视图：隐藏 list/pie/line 切换 */
+  hideViewToggle?: boolean
 }
 
 export default function SummaryHeader({
@@ -27,6 +29,7 @@ export default function SummaryHeader({
   sortBy,
   onToggleSort,
   titleOverride,
+  hideViewToggle = false,
 }: SummaryHeaderProps) {
   return (
     <div className="flex items-center justify-between gap-2">
@@ -54,7 +57,7 @@ export default function SummaryHeader({
             {sortBy === 'expense' ? '消费时间' : '记录时间'}
           </span>
         </button>
-        {isAll ? (
+        {isAll && !hideViewToggle ? (
           <button
             type="button"
             aria-label={`切换视图，当前 ${viewMode}`}

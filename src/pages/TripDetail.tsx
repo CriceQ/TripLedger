@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import PullToRefresh from 'react-simple-pull-to-refresh'
 import ExpenseList from '@/components/business/expense/ExpenseList'
 import SettlementModal from '@/components/business/shared/SettlementModal'
@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/SelectModeChrome'
 import BackButton from '@/components/ui/BackButton'
 import { showToast } from '@/components/ui/Toast'
+import { registerModalDismiss } from '@/hooks/modalDismissGate'
 import { useListSelectMode } from '@/hooks/useListSelectMode'
 import {
   loadExpenseSortPref,
@@ -179,11 +180,55 @@ export function TripDetail({
     setSwipeResetKey((key) => key + 1)
   }
 
+  /**
+   * 细分类切换。日常从汇总构成点分类时：若仍停在「全部」，
+   * 必须先切到支出/收入一级，否则 useEffect 会立刻清空 detailSub（表现为闪一下）。
+   */
   function switchSub(next: string) {
+    if (isDailySpace && next) {
+      const isIncomeCat = (INCOME_CATEGORIES as readonly string[]).includes(next)
+      const nextTx: 'expense' | 'income' =
+        detailTx === 'income' && isIncomeCat ? 'income' : 'expense'
+      const txChanged = detailTx !== nextTx
+      const subChanged = detailSub !== next
+      if (!txChanged && !subChanged) return
+      if (txChanged) setDetailTx(nextTx)
+      if (subChanged) setDetailSub(next)
+      setSwipeResetKey((key) => key + 1)
+      return
+    }
     if (next === detailSub) return
     setDetailSub(next)
     setSwipeResetKey((key) => key + 1)
   }
+
+  /** 一级或二级任一非「全部」即视为已筛选 */
+  const hasDetailFilter = detailTx !== '' || detailSub !== ''
+
+  /** 清空筛选，回到详情总览（不退出行程） */
+  const clearDetailFilters = useCallback(() => {
+    setDetailTx('')
+    setDetailSub('')
+    setSwipeResetKey((key) => key + 1)
+  }, [])
+
+  /**
+   * 返回：有筛选先清空；已是总览才真正退出详情。
+   * 左上角与系统返回键共用（系统键经 registerModalDismiss）。
+   */
+  function handleBack() {
+    if (hasDetailFilter) {
+      clearDetailFilters()
+      return
+    }
+    onBack()
+  }
+
+  // 有筛选且非多选时注册返回闸门，硬件返回优先清筛选
+  useEffect(() => {
+    if (!hasDetailFilter || select.selectMode) return
+    return registerModalDismiss(clearDetailFilters)
+  }, [hasDetailFilter, select.selectMode, clearDetailFilters])
 
   async function confirmBatchDelete() {
     if (select.batchDeleting || select.selectedCount === 0) return
@@ -227,7 +272,7 @@ export function TripDetail({
         ) : (
           <>
             <div className="flex items-center justify-between px-4 py-2">
-              <BackButton onClick={onBack} />
+              <BackButton onClick={handleBack} />
               <div className="flex items-center gap-4">
                 <div className="flex items-center gap-1">
                   {settlementEnabled ? (

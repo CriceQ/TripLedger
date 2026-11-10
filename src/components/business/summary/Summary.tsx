@@ -16,6 +16,7 @@ import {
   formatAmountWithCurrency,
 } from '@/utils/currencyDisplay'
 import { formatBaseApprox, sumToBase } from '@/utils/fx'
+import DailyExpenseBreakdown from '@/components/business/summary/DailyExpenseBreakdown'
 import DailyMonthTip from '@/components/business/summary/DailyMonthTip'
 import SummaryBudget from '@/components/business/summary/SummaryBudget'
 import SummaryChart, {
@@ -140,6 +141,32 @@ export default function Summary({
   )
   const balanceNegative = (dailyPrimary?.balance ?? 0) < 0
   const categories = primary?.byCategory ?? []
+
+  // 日常「支出构成」：始终按支出账单聚合（全部 Tab 下也不把收入算进环）
+  const expenseCompose = useMemo(() => {
+    if (!isDailySpace) return null
+    const source =
+      txFilter === 'income'
+        ? []
+        : txFilter === 'expense'
+          ? visible
+          : filterByTransactionType(expenses, 'expense')
+    const scoped = subCategory
+      ? source.filter((row) => row.category === subCategory)
+      : source
+    const summary = summarize(scoped, 'expense')[0]
+    if (!summary || summary.total <= 0) return null
+    return {
+      total: summary.total,
+      currency: summary.currency,
+      rows: summary.byCategory,
+    }
+  }, [isDailySpace, txFilter, visible, expenses, subCategory])
+
+  /** 日常 + 细分类全部 + 非收入层 → 微信风环形 + 进度条 */
+  const showDailyComposition =
+    isDailySpace && isCategoryAll && txFilter !== 'income' && Boolean(expenseCompose)
+
   const chartAmountLabel = useMemo(
     () => makeCustomAmountLabel(primaryCurrency, currencyMode),
     [primaryCurrency, currencyMode],
@@ -244,6 +271,8 @@ export default function Summary({
           onCycleViewMode={cycleViewMode}
           sortBy={sortBy}
           onToggleSort={onToggleSort}
+          /** 日常构成视图固定环形，隐藏 list/pie/line 切换 */
+          hideViewToggle={showDailyComposition}
           titleOverride={
             showDailyBalance
               ? '本月结余'
@@ -258,15 +287,18 @@ export default function Summary({
         />
 
         {/* key 强制重挂载 + soft-enter：文字/环/折线切换统一轻浮上场 */}
-        <div key={viewMode} className="soft-enter">
+        <div
+          key={showDailyComposition ? 'daily-compose' : viewMode}
+          className="soft-enter"
+        >
           {/* 日常「全部」：大数字结余 + 小字收入/支出；旅行保持总支出 */}
-          {showHero ? (
+          {showHero || showDailyComposition ? (
             <div className="mt-2">
               {showDailyBalance ? (
                 <>
                   <p
                     className={`text-4xl font-medium tracking-tight tabular-nums ${
-                      balanceNegative ? 'text-rose-500' : 'text-[#1e293b]'
+                      balanceNegative ? 'text-[#ef4444]' : 'text-[#1e293b]'
                     }`}
                   >
                     {balanceText}
@@ -293,7 +325,7 @@ export default function Summary({
               <p
                 className={`text-xl font-medium leading-none tabular-nums tracking-tight ${
                   showDailyBalance && balanceNegative
-                    ? 'text-rose-500'
+                    ? 'text-[#ef4444]'
                     : showDailyIncomeHero
                       ? 'text-emerald-700/70'
                       : 'text-[#1e293b]'
@@ -308,32 +340,44 @@ export default function Summary({
           {budgetMeta ? (
             <SummaryBudget
               budgetMeta={budgetMeta}
-              showHero={showHero}
+              showHero={showHero || showDailyComposition}
               baseCurrency={baseCurrency}
               currencyMode={currencyMode}
             />
           ) : null}
 
-          {showHero ? (
-            <SummaryListView
-              summaries={summaries}
-              categories={categories}
-              primaryCurrency={primaryCurrency}
+          {showDailyComposition && expenseCompose ? (
+            <DailyExpenseBreakdown
+              rows={expenseCompose.rows}
+              total={expenseCompose.total}
+              currency={expenseCompose.currency}
               currencyMode={currencyMode}
-              isAll={isCategoryAll}
-              totalCount={totalCount}
+              onSelectCategory={onSelectCategory}
             />
-          ) : null}
+          ) : (
+            <>
+              {showHero ? (
+                <SummaryListView
+                  summaries={summaries}
+                  categories={categories}
+                  primaryCurrency={primaryCurrency}
+                  currencyMode={currencyMode}
+                  isAll={isCategoryAll}
+                  totalCount={totalCount}
+                />
+              ) : null}
 
-          <SummaryChart
-            viewMode={viewMode}
-            categoryChartData={categoryChartData}
-            primaryCurrency={primaryCurrency}
-            currencyMode={currencyMode}
-            isAll={isCategoryAll}
-            onSelectCategory={onSelectCategory}
-            chartAmountLabel={chartAmountLabel}
-          />
+              <SummaryChart
+                viewMode={viewMode}
+                categoryChartData={categoryChartData}
+                primaryCurrency={primaryCurrency}
+                currencyMode={currencyMode}
+                isAll={isCategoryAll}
+                onSelectCategory={onSelectCategory}
+                chartAmountLabel={chartAmountLabel}
+              />
+            </>
+          )}
 
           {baseTotalHint ? (
             <p className="mt-3 text-[10px] font-light tabular-nums text-gray-400">
