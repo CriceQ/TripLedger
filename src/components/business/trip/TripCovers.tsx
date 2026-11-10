@@ -30,6 +30,10 @@ import {
   type TripSortBy,
 } from '@/lib/storage'
 import {
+  composeTripName,
+  isDailyTripName,
+} from '@/components/business/trip/createTripModalHelpers'
+import {
   compareTripNamesByPeriodDesc,
   currencyTotals,
   latestDate,
@@ -270,7 +274,13 @@ export default function TripCovers({
       showToast('请输入有效的预算金额')
       return
     }
-    const next = `${place}${year}年${Number(month)}月`
+    // 日常名保留「…月日常」；年月只拼一次，避免叠成「…日常2026年11月」
+    const next = composeTripName(
+      place,
+      year,
+      month,
+      isDailyTripName(editingTrip) || isDailyTripName(place),
+    )
     setBusy(true)
     try {
       await onRenameTrip(editingTrip, next, budget)

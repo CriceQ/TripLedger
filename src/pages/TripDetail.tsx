@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import PullToRefresh from 'react-simple-pull-to-refresh'
 import ExpenseList from '@/components/business/expense/ExpenseList'
 import SettlementModal from '@/components/business/shared/SettlementModal'
+import ExpenseSortToggle from '@/components/business/summary/ExpenseSortToggle'
 import Summary from '@/components/business/Summary'
+import { normalizeTripName } from '@/components/business/trip/createTripModalHelpers'
 import {
   PullRefreshHint,
   PullRefreshRefreshing,
@@ -101,6 +103,8 @@ export function TripDetail({
   const [detailTx, setDetailTx] = useState<'' | 'expense' | 'income'>('')
   /** 细分类 / 旅行单层分类 */
   const [detailSub, setDetailSub] = useState<string>('')
+  /** 日常热力图按日筛选：YYYY-MM-DD；空 = 不限日 */
+  const [detailDay, setDetailDay] = useState<string>('')
   const [sortBy, setSortBy] = useState<ExpenseSortBy>(loadExpenseSortPref)
   const [swipeResetKey, setSwipeResetKey] = useState(0)
   const [settlementOpen, setSettlementOpen] = useState(false)
@@ -126,7 +130,7 @@ export function TripDetail({
     if (!allowed.has(detailSub)) setDetailSub('')
   }, [isDailySpace, showDailySubTabs, dailySubTabs, detailSub])
 
-  /** 双重过滤：先 transactionType，再 category；旅行仅 category */
+  /** 双重过滤：先 transactionType，再 category；日常可再按日；旅行仅 category */
   const filteredList = useMemo(() => {
     const filtered = expenses.filter((expense) => {
       if (isDailySpace) {
@@ -140,13 +144,16 @@ export function TripDetail({
         if (detailTx && detailSub && expense.category !== detailSub) {
           return false
         }
+        if (detailDay && expense.date.slice(0, 10) !== detailDay) {
+          return false
+        }
         return true
       }
       if (detailSub && expense.category !== detailSub) return false
       return true
     })
     return sortExpensesBy(filtered, sortBy)
-  }, [detailTx, detailSub, expenses, isDailySpace, sortBy])
+  }, [detailTx, detailSub, detailDay, expenses, isDailySpace, sortBy])
 
   function toggleSortBy() {
     const next: ExpenseSortBy = sortBy === 'expense' ? 'created' : 'expense'
@@ -202,15 +209,23 @@ export function TripDetail({
     setSwipeResetKey((key) => key + 1)
   }
 
-  /** 一级或二级任一非「全部」即视为已筛选 */
-  const hasDetailFilter = detailTx !== '' || detailSub !== ''
+  /** 一级 / 二级 / 按日 任一非默认即视为已筛选 */
+  const hasDetailFilter =
+    detailTx !== '' || detailSub !== '' || detailDay !== ''
 
   /** 清空筛选，回到详情总览（不退出行程） */
   const clearDetailFilters = useCallback(() => {
     setDetailTx('')
     setDetailSub('')
+    setDetailDay('')
     setSwipeResetKey((key) => key + 1)
   }, [])
+
+  /** 热力图选日：筛列表；再点同一天则取消按日 */
+  function selectHeatDay(isoDay: string) {
+    setDetailDay((prev) => (prev === isoDay ? '' : isoDay))
+    setSwipeResetKey((key) => key + 1)
+  }
 
   /**
    * 返回：有筛选先清空；已是总览才真正退出详情。
@@ -324,7 +339,7 @@ export function TripDetail({
             </div>
             <div className={`px-6 ${showDailySubTabs ? 'space-y-2' : 'space-y-1.5'}`}>
               <h2 className="text-xl font-extralight tracking-wide text-[#4a5568]">
-                {tripName}
+                {normalizeTripName(tripName)}
               </h2>
               {isDailySpace ? (
                 <>
@@ -446,29 +461,34 @@ export function TripDetail({
           }`}
         >
           {!select.selectMode ? (
-            <Summary
-              tripName={tripName}
-              expenses={expenses}
-              ledgerExpenses={ledgerExpenses}
-              budget={budget}
-              selectedCategory={detailSub}
-              transactionFilter={isDailySpace ? detailTx : ''}
-              onSelectCategory={switchSub}
-              sortBy={sortBy}
-              onToggleSort={toggleSortBy}
-            />
+            <div className="flex flex-col gap-2">
+              <Summary
+                tripName={tripName}
+                expenses={expenses}
+                ledgerExpenses={ledgerExpenses}
+                budget={budget}
+                selectedCategory={detailSub}
+                transactionFilter={isDailySpace ? detailTx : ''}
+                onSelectCategory={switchSub}
+                selectedDay={isDailySpace ? detailDay : ''}
+                onSelectDay={isDailySpace ? selectHeatDay : undefined}
+              />
+              {/* 排序在汇总卡下、列表上，靠右，不抢图表切换 */}
+              <ExpenseSortToggle sortBy={sortBy} onToggle={toggleSortBy} />
+            </div>
           ) : null}
           <div className="flex flex-col">
-            {(detailTx || detailSub) && filteredList.length === 0 ? (
+            {(detailTx || detailSub || detailDay) &&
+            filteredList.length === 0 ? (
               <p
-                key={`empty-${detailTx}-${detailSub}`}
+                key={`empty-${detailTx}-${detailSub}-${detailDay}`}
                 className="soft-enter text-sm font-light text-[#9ca3af]"
               >
-                该分类下暂无记录
+                该筛选下暂无记录
               </p>
             ) : (
               <div
-                key={`list-${detailTx || 'all'}-${detailSub || 'all'}-${sortBy}`}
+                key={`list-${detailTx || 'all'}-${detailSub || 'all'}-${detailDay || 'day'}-${sortBy}`}
                 className="soft-enter"
               >
                 <ExpenseList

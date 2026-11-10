@@ -14,6 +14,8 @@ type Props = {
   formatAmount: (value: number) => string
   activeIndex: number | undefined
   onPeek: (index: number) => void
+  /** 汇总单槽：收紧行距与图标 */
+  compact?: boolean
 }
 
 /** @description 图标 | 极细进度条 | 金额 */
@@ -23,9 +25,10 @@ export default function DailyExpenseProgressList({
   formatAmount,
   activeIndex,
   onPeek,
+  compact = false,
 }: Props) {
   return (
-    <ul className="space-y-3.5 pt-1">
+    <ul className={compact ? 'space-y-2 pt-0.5' : 'space-y-3.5 pt-1'}>
       {rows.map((row, index) => {
         const ratio = total > 0 ? Math.min(1, row.value / total) : 0
         const amountText = formatAmount(row.value)
@@ -35,21 +38,33 @@ export default function DailyExpenseProgressList({
             <button
               type="button"
               aria-label={`${row.category} ${amountText}`}
-              className="flex w-full items-center gap-2.5 transition-opacity duration-100 active:opacity-75"
+              className={`flex w-full items-center transition-opacity duration-100 active:opacity-75 ${
+                compact ? 'gap-2' : 'gap-2.5'
+              }`}
               style={{ opacity: selected ? 1 : 0.92 }}
               onClick={() => onPeek(index)}
             >
               <span
-                className="flex h-8 w-8 shrink-0 flex-col items-center justify-center rounded-full"
+                className={`flex shrink-0 flex-col items-center justify-center rounded-full ${
+                  compact ? 'h-6 w-6' : 'h-8 w-8'
+                }`}
                 style={{ backgroundColor: `${row.fill}B3` }}
                 aria-hidden
               >
-                <span className="text-[11px] font-medium leading-none text-[#475569]">
+                <span
+                  className={`font-medium leading-none text-[#475569] ${
+                    compact ? 'text-[10px]' : 'text-[11px]'
+                  }`}
+                >
                   {row.category.slice(0, 1)}
                 </span>
               </span>
               <div className="min-w-0 flex-1">
-                <p className="mb-1 truncate text-left text-[11px] font-light text-[#64748b]">
+                <p
+                  className={`truncate text-left font-light text-[#64748b] ${
+                    compact ? 'mb-0.5 text-[10px]' : 'mb-1 text-[11px]'
+                  }`}
+                >
                   {row.category}
                 </p>
                 <div className="h-0.5 w-full overflow-hidden rounded-full bg-[#f1f5f9]">
@@ -62,7 +77,11 @@ export default function DailyExpenseProgressList({
                   />
                 </div>
               </div>
-              <span className="shrink-0 text-[12px] font-medium tabular-nums text-[#475569]">
+              <span
+                className={`shrink-0 font-medium tabular-nums text-[#475569] ${
+                  compact ? 'text-[11px]' : 'text-[12px]'
+                }`}
+              >
                 {amountText}
               </span>
             </button>

@@ -11,6 +11,7 @@ import DailyExpenseLegend from '@/components/business/summary/DailyExpenseLegend
 import DailyExpenseProgressList from '@/components/business/summary/DailyExpenseProgressList'
 import { DailyExpenseTooltipContent } from '@/components/business/summary/DailyExpenseTooltip'
 import {
+  COMPACT_TIP_POS,
   DEFAULT_TIP_POS,
   resolveCategoryName,
   takeTopBreakdownRows,
@@ -32,6 +33,8 @@ type Props = {
   currency: string
   currencyMode: CurrencyDisplayMode
   onSelectCategory: (category: string) => void
+  /** 汇总单槽压缩：更小环 + 更少进度条 */
+  compact?: boolean
 }
 
 /** @description 环形图 + 图例 + Top 进度条 + 轻量气泡 */
@@ -41,8 +44,10 @@ export default function DailyExpenseBreakdown({
   currency,
   currencyMode,
   onSelectCategory,
+  compact = false,
 }: Props) {
-  const chartData = takeTopBreakdownRows(rows).map((row) => ({
+  const topLimit = compact ? 4 : undefined
+  const chartData = takeTopBreakdownRows(rows, topLimit).map((row) => ({
     name: row.category,
     category: row.category,
     value: row.total,
@@ -64,14 +69,16 @@ export default function DailyExpenseBreakdown({
     setTipPos(undefined)
   }, [])
 
+  const fallbackTip = compact ? COMPACT_TIP_POS : DEFAULT_TIP_POS
+
   /** 选中色块：外扩 + 显示气泡（不直接筛列表） */
   const openPeek = useCallback(
     (index: number, anchor?: TipPos) => {
       if (index < 0 || index >= chartData.length) return
       setActiveIndex(index)
-      setTipPos(anchor ?? DEFAULT_TIP_POS)
+      setTipPos(anchor ?? fallbackTip)
     },
-    [chartData.length],
+    [chartData.length, fallbackTip],
   )
 
   const confirmPeek = useCallback(
@@ -108,9 +115,11 @@ export default function DailyExpenseBreakdown({
     )
   }
 
+  const chartSize = compact ? 'h-[132px] w-[132px]' : 'h-[180px] w-[180px]'
+
   return (
     <div
-      className="mt-4 space-y-4"
+      className={compact ? 'space-y-2.5' : 'mt-4 space-y-4'}
       data-summary-interactive
       onClick={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.stopPropagation()}
@@ -118,7 +127,7 @@ export default function DailyExpenseBreakdown({
     >
       <div
         data-breakdown-chart
-        className="relative mx-auto h-[180px] w-[180px] overflow-visible select-none [-webkit-tap-highlight-color:transparent] [&_.recharts-sector]:outline-none [&_path]:outline-none [&_svg]:outline-none"
+        className={`relative mx-auto overflow-visible select-none [-webkit-tap-highlight-color:transparent] [&_.recharts-sector]:outline-none [&_path]:outline-none [&_svg]:outline-none ${chartSize}`}
       >
         <ResponsiveContainer width="100%" height="100%">
           <PieChart margin={{ top: 4, right: 4, bottom: 4, left: 4 }}>
@@ -172,7 +181,7 @@ export default function DailyExpenseBreakdown({
               position={
                 tipPos
                   ? { x: tipPos.x, y: tipPos.y }
-                  : { x: DEFAULT_TIP_POS.x, y: DEFAULT_TIP_POS.y }
+                  : { x: fallbackTip.x, y: fallbackTip.y }
               }
               allowEscapeViewBox={{ x: true, y: true }}
               wrapperStyle={{
@@ -200,7 +209,13 @@ export default function DailyExpenseBreakdown({
           <p className="text-[10px] font-light tracking-wide text-[#c4c0ba]">
             总支出
           </p>
-          <p className="mt-0.5 max-w-[7.5rem] truncate text-center text-base font-medium tabular-nums tracking-tight text-[#1e293b]">
+          <p
+            className={`mt-0.5 truncate text-center font-medium tabular-nums tracking-tight text-[#1e293b] ${
+              compact
+                ? 'max-w-[6.5rem] text-sm'
+                : 'max-w-[7.5rem] text-base'
+            }`}
+          >
             {totalText}
           </p>
         </div>
@@ -222,6 +237,7 @@ export default function DailyExpenseBreakdown({
           }
           activeIndex={activeIndex}
           onPeek={openPeek}
+          compact={compact}
         />
       </div>
     </div>

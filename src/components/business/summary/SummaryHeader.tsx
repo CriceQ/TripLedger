@@ -1,10 +1,16 @@
 /**
- * @file 汇总卡顶栏：标题、笔数、排序、视图切换
+ * @file 汇总卡顶栏：标题、笔数、视图 / 图表切换
+ * @description 日常构成视图用分段切换「构成|日历」；排序已移出本卡。
  */
-import { SortArrowIcon } from '@/components/layout/icons'
+import type { DailyInsightView } from '@/components/business/summary/DailyInsightPanel'
 import ViewModeIcon from '@/components/business/summary/ViewModeIcon'
 import type { ViewMode } from '@/components/business/summary/summaryModel'
-import type { ExpenseSortBy } from '@/lib/storage'
+import SegmentedControl from '@/components/ui/SegmentedControl'
+
+const INSIGHT_OPTIONS = [
+  { value: 'pie', label: '构成' },
+  { value: 'heat', label: '日历' },
+] as const
 
 type SummaryHeaderProps = {
   selectedCategory: string
@@ -12,12 +18,13 @@ type SummaryHeaderProps = {
   isAll: boolean
   viewMode: ViewMode
   onCycleViewMode: () => void
-  sortBy: ExpenseSortBy
-  onToggleSort: () => void
   /** 日常账本「全部」时标题改为结余 */
   titleOverride?: string
   /** 日常支出构成视图：隐藏 list/pie/line 切换 */
   hideViewToggle?: boolean
+  /** 日常：环形 / 日历单槽 */
+  insightView?: DailyInsightView
+  onInsightViewChange?: (view: DailyInsightView) => void
 }
 
 export default function SummaryHeader({
@@ -26,10 +33,10 @@ export default function SummaryHeader({
   isAll,
   viewMode,
   onCycleViewMode,
-  sortBy,
-  onToggleSort,
   titleOverride,
   hideViewToggle = false,
+  insightView,
+  onInsightViewChange,
 }: SummaryHeaderProps) {
   return (
     <div className="flex items-center justify-between gap-2">
@@ -42,21 +49,16 @@ export default function SummaryHeader({
         <span className="rounded-full bg-[#f3f4f6] px-2 py-0.5 text-[10px] font-light text-[#9ca3af]">
           共 {totalCount} 笔
         </span>
-        <button
-          type="button"
-          aria-label={
-            sortBy === 'expense'
-              ? '当前按消费时间，点击改为按记录时间'
-              : '当前按记录时间，点击改为按消费时间'
-          }
-          className="flex items-center gap-0.5 rounded-full px-1 py-0.5 text-[10px] font-light text-[#9ca3af] transition-opacity active:opacity-60"
-          onClick={onToggleSort}
-        >
-          <SortArrowIcon flipped={sortBy === 'created'} />
-          <span key={sortBy} className="soft-enter whitespace-nowrap">
-            {sortBy === 'expense' ? '消费时间' : '记录时间'}
-          </span>
-        </button>
+        {/* 日常：清晰分段「构成 | 日历」 */}
+        {insightView && onInsightViewChange ? (
+          <SegmentedControl
+            compact
+            ariaLabel="切换图表"
+            options={INSIGHT_OPTIONS}
+            value={insightView}
+            onChange={onInsightViewChange}
+          />
+        ) : null}
         {isAll && !hideViewToggle ? (
           <button
             type="button"

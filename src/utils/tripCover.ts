@@ -135,36 +135,40 @@ function cleanCityLabel(raw: string): string {
 }
 
 /**
- * @description 拆「城市 + 末尾年月」。对不上整段格式时周期为空，城市仍走清洗。
+ * @description 拆「城市 + 末尾年月(日常)?」。对不上整段格式时周期为空，城市仍走清洗。
  * @param name 完整行程名
- * @returns city 为展示城市，period 为末尾年月或空串
+ * @returns city 为展示城市，period 为末尾年月或空串（不含「日常」）
  */
 export function splitTripName(name: string): { city: string; period: string } {
-  const match = /^(.*?)(\d{4}年\d{1,2}月)$/.exec(name.trim())
+  const match = /^(.*?)(\d{4}年\d{1,2}月)(日常)?\s*$/.exec(name.trim())
   if (!match) return { city: cleanCityLabel(name), period: '' }
   return { city: cleanCityLabel(match[1]), period: match[2] }
 }
 
 /**
  * @description 编辑弹窗回填。能解析则用名称里的年月，否则用今天，避免滚轮空值。
+ * 支持「…2026年11月日常」；多重错误拼接时取最后一段年月。
  * @param name 正在编辑的行程名
  * @returns 城市、年、月（月不补零，与滚轮 value 一致）
  */
 export function parseTripParts(name: string): { city: string; year: string; month: string } {
-  const match = /^(.*?)(\d{4})年(\d{1,2})月$/.exec(name.trim())
+  const text = name.trim()
+  const matches = [...text.matchAll(/(\d{4})年(\d{1,2})月(日常)?/g)]
   const now = new Date()
-  if (!match) {
+  if (matches.length === 0) {
     return {
-      city: cleanCityLabel(name),
+      city: cleanCityLabel(text),
       // 名称里没有年月时滚轮仍需合法初值
       year: String(now.getFullYear()),
       month: String(now.getMonth() + 1),
     }
   }
+  const last = matches[matches.length - 1]
+  const place = text.slice(0, matches[0].index ?? 0)
   return {
-    city: cleanCityLabel(match[1]),
-    year: match[2],
-    month: String(Number(match[3])),
+    city: cleanCityLabel(place),
+    year: last[1],
+    month: String(Number(last[2])),
   }
 }
 
@@ -206,7 +210,7 @@ export function latestDate(dates: string[]) {
  * @returns 形如 `2026-10`；无年月后缀则空串
  */
 export function tripPeriodSortKey(name: string): string {
-  const match = name.trim().match(/(\d{4})年(\d{1,2})月$/)
+  const match = name.trim().match(/(\d{4})年(\d{1,2})月(?:日常)?\s*$/)
   if (!match) return ''
   return `${match[1]}-${String(Number(match[2])).padStart(2, '0')}`
 }

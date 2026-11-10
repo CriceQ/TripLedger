@@ -1,11 +1,14 @@
 /**
- * @file 日常行程月度小结一行文案
- * @description 挂在汇总卡金额/分类区下方；分类名用马卡龙深色，无 Emoji、不加粗。
+ * @file 日常行程小结一行文案
+ * @description
+ * 未选日：本月 Top1（可带上月环比）；
+ * 日历选中某日：切换为「本日」Top1。挂在汇总卡底部，极小字号不抢戏。
  */
 import { useMemo } from 'react'
 import type { Expense } from '@/types'
 import { deepenMacaron } from '@/components/business/summary/summaryModel'
 import {
+  buildDailyDayInsight,
   buildDailyMonthInsight,
   previousDailyTripName,
   shouldShowDailyMonthInsight,
@@ -21,6 +24,8 @@ type DailyMonthTipProps = {
   expenses: Expense[]
   /** 账本全部账单，用于找上月同名日常行程 */
   ledgerExpenses: Expense[]
+  /** 日历选中日 ISO；空 = 本月小结 */
+  selectedDay?: string
 }
 
 function SparklesIcon() {
@@ -47,26 +52,81 @@ export default function DailyMonthTip({
   tripName,
   expenses,
   ledgerExpenses,
+  selectedDay = '',
 }: DailyMonthTipProps) {
   const currencyMode = useCurrencyDisplayMode()
   const baseCurrency = useBaseCurrency()
   const rates = useExchangeRates()
 
-  const insight = useMemo(() => {
+  const dayInsight = useMemo(() => {
+    if (!selectedDay) return null
+    if (!shouldShowDailyMonthInsight(tripName)) return null
+    const dayRows = expenses.filter(
+      (row) => row.date.slice(0, 10) === selectedDay,
+    )
+    return buildDailyDayInsight(dayRows)
+  }, [selectedDay, tripName, expenses])
+
+  const monthInsight = useMemo(() => {
+    if (selectedDay) return null
     if (!shouldShowDailyMonthInsight(tripName)) return null
     const prevName = previousDailyTripName(tripName)
     const previousExpenses = prevName
       ? ledgerExpenses.filter((row) => row.tripName.trim() === prevName)
       : []
-    return buildDailyMonthInsight(expenses, previousExpenses, baseCurrency, rates)
-  }, [tripName, expenses, ledgerExpenses, baseCurrency, rates])
-
-  if (!insight) return null
+    return buildDailyMonthInsight(
+      expenses,
+      previousExpenses,
+      baseCurrency,
+      rates,
+    )
+  }, [
+    selectedDay,
+    tripName,
+    expenses,
+    ledgerExpenses,
+    baseCurrency,
+    rates,
+  ])
 
   const rowClass =
     'flex items-start gap-1.5 text-[11px] font-light leading-relaxed text-[#64748b]'
 
-  if (insight.kind === 'empty') {
+  // —— 本日小结 ——
+  if (selectedDay && dayInsight) {
+    if (dayInsight.kind === 'empty') {
+      return (
+        <p key={`day-empty-${selectedDay}`} className={`soft-enter ${rowClass}`}>
+          <SparklesIcon />
+          <span>本日还没有支出记录。</span>
+        </p>
+      )
+    }
+    const categoryColor = deepenMacaron(
+      getCategoryColor(dayInsight.topCategory),
+    )
+    const totalText = formatAmountWithCurrency(
+      dayInsight.total,
+      dayInsight.currency,
+      currencyMode,
+    )
+    return (
+      <p key={`day-${selectedDay}`} className={`soft-enter ${rowClass}`}>
+        <SparklesIcon />
+        <span>
+          本日
+          <span style={{ color: categoryColor }}>
+            【{dayInsight.topCategory}】
+          </span>
+          花得最多，共计 {totalText}。
+        </span>
+      </p>
+    )
+  }
+
+  if (!monthInsight) return null
+
+  if (monthInsight.kind === 'empty') {
     return (
       <p className={rowClass}>
         <SparklesIcon />
@@ -75,19 +135,23 @@ export default function DailyMonthTip({
     )
   }
 
-  const categoryColor = deepenMacaron(getCategoryColor(insight.topCategory))
+  const categoryColor = deepenMacaron(
+    getCategoryColor(monthInsight.topCategory),
+  )
 
-  if (insight.kind === 'mom') {
-    const down = insight.momDeltaPct < 0
-    const flat = insight.momDeltaPct === 0
-    const absPct = Math.abs(insight.momDeltaPct)
+  if (monthInsight.kind === 'mom') {
+    const down = monthInsight.momDeltaPct < 0
+    const flat = monthInsight.momDeltaPct === 0
+    const absPct = Math.abs(monthInsight.momDeltaPct)
     return (
       <p className={rowClass}>
         <SparklesIcon />
         <span>
           本月
-          <span style={{ color: categoryColor }}>【{insight.topCategory}】</span>
-          占比最高（{insight.topSharePct}%），
+          <span style={{ color: categoryColor }}>
+            【{monthInsight.topCategory}】
+          </span>
+          占比最高（{monthInsight.topSharePct}%），
           {flat
             ? '总花销与上月持平。'
             : down
@@ -99,8 +163,8 @@ export default function DailyMonthTip({
   }
 
   const totalText = formatAmountWithCurrency(
-    insight.total,
-    insight.currency,
+    monthInsight.total,
+    monthInsight.currency,
     currencyMode,
   )
 
@@ -109,7 +173,9 @@ export default function DailyMonthTip({
       <SparklesIcon />
       <span>
         本月
-        <span style={{ color: categoryColor }}>【{insight.topCategory}】</span>
+        <span style={{ color: categoryColor }}>
+          【{monthInsight.topCategory}】
+        </span>
         花得最多，共计 {totalText}。
       </span>
     </p>

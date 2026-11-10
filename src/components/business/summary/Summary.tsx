@@ -5,7 +5,7 @@
  * 预算 / 图表 / 长按导出已拆至同目录子模块；本文件只组合状态与布局。
  */
 import { useEffect, useMemo, useState } from 'react'
-import { loadDefaultChartType, type ExpenseSortBy } from '@/lib/storage'
+import { loadDefaultChartType } from '@/lib/storage'
 import type { Expense } from '@/types'
 import { getCategoryColor } from '@/config/theme'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
@@ -16,7 +16,9 @@ import {
   formatAmountWithCurrency,
 } from '@/utils/currencyDisplay'
 import { formatBaseApprox, sumToBase } from '@/utils/fx'
-import DailyExpenseBreakdown from '@/components/business/summary/DailyExpenseBreakdown'
+import DailyInsightPanel, {
+  type DailyInsightView,
+} from '@/components/business/summary/DailyInsightPanel'
 import DailyMonthTip from '@/components/business/summary/DailyMonthTip'
 import SummaryBudget from '@/components/business/summary/SummaryBudget'
 import SummaryChart, {
@@ -51,9 +53,9 @@ type SummaryProps = {
    */
   transactionFilter?: '' | 'expense' | 'income'
   onSelectCategory: (category: string) => void
-  /** 账单列表排序（消费时间 / 记录时间） */
-  sortBy: ExpenseSortBy
-  onToggleSort: () => void
+  /** 日常热力图：按日筛选 ISO；空 = 未筛 */
+  selectedDay?: string
+  onSelectDay?: (isoDay: string) => void
 }
 
 export default function Summary({
@@ -64,11 +66,13 @@ export default function Summary({
   selectedCategory,
   transactionFilter = '',
   onSelectCategory,
-  sortBy,
-  onToggleSort,
+  selectedDay = '',
+  onSelectDay,
 }: SummaryProps) {
   // 仅作初始值；页内 cycle 不写 localStorage，退出再进仍用设置默认
   const [viewMode, setViewMode] = useState<ViewMode>(() => loadDefaultChartType())
+  /** 日常：默认环形构成；与日历热力图单槽互斥 */
+  const [insightView, setInsightView] = useState<DailyInsightView>('pie')
   const currencyMode = useCurrencyDisplayMode()
   const { currentSpace } = useCurrentSpace()
   const isDailySpace = currentSpace?.spaceType === 'daily'
@@ -240,6 +244,7 @@ export default function Summary({
             tripName={tripName}
             expenses={expenses}
             ledgerExpenses={ledgerExpenses}
+            selectedDay={selectedDay}
           />
         </section>
       )
@@ -269,10 +274,20 @@ export default function Summary({
           isAll={isCategoryAll}
           viewMode={viewMode}
           onCycleViewMode={cycleViewMode}
-          sortBy={sortBy}
-          onToggleSort={onToggleSort}
-          /** 日常构成视图固定环形，隐藏 list/pie/line 切换 */
+          /** 日常构成视图固定单槽，隐藏 list/pie/line 切换 */
           hideViewToggle={showDailyComposition}
+          insightView={showDailyComposition ? insightView : undefined}
+          onInsightViewChange={
+            showDailyComposition
+              ? (next) => {
+                  setInsightView(next)
+                  // 离开日历时清掉按日筛选，避免列表仍被锁在某天
+                  if (next === 'pie' && selectedDay && onSelectDay) {
+                    onSelectDay(selectedDay)
+                  }
+                }
+              : undefined
+          }
           titleOverride={
             showDailyBalance
               ? '本月结余'
@@ -347,12 +362,16 @@ export default function Summary({
           ) : null}
 
           {showDailyComposition && expenseCompose ? (
-            <DailyExpenseBreakdown
+            <DailyInsightPanel
+              view={insightView}
               rows={expenseCompose.rows}
               total={expenseCompose.total}
               currency={expenseCompose.currency}
               currencyMode={currencyMode}
               onSelectCategory={onSelectCategory}
+              expenses={expenses}
+              selectedDay={selectedDay}
+              onSelectDay={onSelectDay ?? (() => undefined)}
             />
           ) : (
             <>
@@ -391,6 +410,7 @@ export default function Summary({
                 tripName={tripName}
                 expenses={expenses}
                 ledgerExpenses={ledgerExpenses}
+                selectedDay={selectedDay}
               />
             </div>
           ) : null}

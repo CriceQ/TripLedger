@@ -58,12 +58,13 @@ export type TripOverview = {
 }
 
 /**
- * 行程胶囊用的短标题：去掉结尾的「YYYY年M月」，连续竖线压成空格。
+ * 行程胶囊用的短标题：去掉结尾的「YYYY年M月(日常)?」，连续竖线压成空格。
  */
 export function tripDisplayName(name: string) {
   return (
     name
-      .replace(/(\d{4}年\d{1,2}月)$/, '')
+      .replace(/(\d{4}年\d{1,2}月)(日常)?\s*$/g, '')
+      .replace(/(\d{4}年\d{1,2}月)(日常)?\s*/g, '')
       .replace(/\|+/g, ' ')
       .replace(/\s+/g, ' ')
       // 清洗后若变成空串，回退原名，避免胶囊标题空白。

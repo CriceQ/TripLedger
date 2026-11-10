@@ -60,8 +60,11 @@ export type TipPos = {
   side: 'above' | 'below'
 }
 
-/** 图例/进度条点击时：固定停在圆环正上方 */
+/** 图例/进度条点击时：固定停在圆环正上方（180 环） */
 export const DEFAULT_TIP_POS: TipPos = { x: 90, y: 6, side: 'above' }
+
+/** 压缩环（132）图例点击气泡锚点 */
+export const COMPACT_TIP_POS: TipPos = { x: 66, y: 4, side: 'above' }
 
 /**
  * @description 气泡锚点：默认圆环正上方，避开圆心「总支出」；

@@ -1,7 +1,10 @@
 /**
- * @file 日常月度小结验收数据（本月 + 上月「××月日常」）
+ * @file 日常账本 · 整月按天测试数据
  * @description
  *   node scripts/seed-daily-insight.js
+ *
+ * 为测试账号「测试-日常开销」写入本月（及上月）几乎每天都有的支出/收入，
+ * 方便验收日历热力图与汇总构成。
  *
  * 环境变量：
  *   PB_URL            默认 http://120.77.250.125/pb
@@ -30,6 +33,23 @@ const ADMIN_PASSWORD =
 const SPACE_NAME = '测试-日常开销'
 const PAYMENTS = ['微信', '支付宝', '现金', '银行卡']
 
+const EXPENSE_POOL = [
+  { category: '餐饮', items: ['早餐', '午餐', '晚餐', '夜宵', '咖啡', '奶茶'], min: 12, max: 96 },
+  { category: '交通', items: ['公交', '地铁', '打车', '共享单车'], min: 2, max: 68 },
+  { category: '购物', items: ['超市', '日用品', '零食', '快递'], min: 18, max: 320 },
+  { category: '住宿', items: ['酒店', '民宿'], min: 180, max: 680 },
+  { category: '门票', items: ['电影票', '展览', '景点'], min: 35, max: 198 },
+  { category: '其他', items: ['杂项', '话费', '会员'], min: 8, max: 128 },
+]
+
+const INCOME_POOL = [
+  { category: '工资', items: ['月薪'], min: 8000, max: 12000 },
+  { category: '奖金', items: ['绩效', '项目奖'], min: 500, max: 3000 },
+  { category: '红包', items: ['微信红包', '转账'], min: 20, max: 200 },
+  { category: '理财', items: ['基金收益', '利息'], min: 15, max: 260 },
+  { category: '退款', items: ['购物退款', '车票退款'], min: 30, max: 180 },
+]
+
 const pb = new PocketBase(PB_URL)
 pb.autoCancellation(false)
 
@@ -56,6 +76,11 @@ function pick(list) {
 
 function randInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min
+}
+
+function randAmount(min, max) {
+  const cents = randInt(min * 100, max * 100)
+  return Math.round(cents) / 100
 }
 
 async function markVerified(userId) {
@@ -94,7 +119,7 @@ async function ensureUser() {
   return pb.authStore.record
 }
 
-async function ensureSpace(userId) {
+async function ensureDailySpace(userId) {
   const members = await pb.collection('space_members').getFullList({
     filter: `user = "${userId}"`,
     expand: 'space',
@@ -103,19 +128,32 @@ async function ensureSpace(userId) {
   for (const row of members) {
     const space = row.expand?.space
     if (space && String(space.name) === SPACE_NAME) {
-      console.log(`[skip] 账本已存在：${SPACE_NAME}`)
-      return { id: String(space.id), name: SPACE_NAME }
+      const id = String(space.id)
+      if (String(space.spaceType || '') !== 'daily') {
+        try {
+          await pb.collection('spaces').update(id, { spaceType: 'daily' })
+          console.log(`[ok] 已标记账本为日常：${SPACE_NAME}`)
+        } catch (err) {
+          console.warn(
+            `[warn] 更新 spaceType 失败：${err instanceof Error ? err.message : err}`,
+          )
+        }
+      } else {
+        console.log(`[skip] 账本已存在：${SPACE_NAME}`)
+      }
+      return { id, name: SPACE_NAME }
     }
   }
   const space = await pb.collection('spaces').create({
     name: SPACE_NAME,
     owner: userId,
+    spaceType: 'daily',
   })
   await pb.collection('space_members').create({
     space: space.id,
     user: userId,
   })
-  console.log(`[ok] 已创建账本：${SPACE_NAME}`)
+  console.log(`[ok] 已创建日常账本：${SPACE_NAME}`)
   return { id: String(space.id), name: SPACE_NAME }
 }
 
@@ -127,7 +165,7 @@ async function ensureTrip(spaceId, tripName) {
     })
     if (existing.length > 0) return existing[0]
   } catch {
-    // trips 集合或字段差异时跳过，账单仍可按 tripName 展示
+    // trips 集合或字段差异时跳过
   }
   try {
     return await pb.collection('trips').create({
@@ -159,67 +197,104 @@ async function clearTripExpenses(spaceId, tripNames) {
   }
 }
 
+async function createExpense(payload) {
+  await pb.collection('expenses').create(payload)
+}
+
 /**
- * @description 写入一批账单；weights 控制分类倾向（餐饮偏高便于小结展示）
+ * @description 按天灌数据：几乎每天都有支出，部分天多笔；穿插收入
  */
-async function seedMonthExpenses({
+async function seedDenseMonth({
   spaceId,
   userId,
   tripName,
   year,
   month,
-  count,
-  weights,
+  /** 本月是否灌满到月末（上月）；本月则到今天 */
+  fillToEnd,
 }) {
   const dim = daysInMonth(year, month)
   const now = new Date()
-  const isCurrent =
-    year === now.getFullYear() && month === now.getMonth() + 1
-  const maxDay = isCurrent ? Math.min(dim, now.getDate()) : dim
+  const maxDay = fillToEnd
+    ? dim
+    : year === now.getFullYear() && month === now.getMonth() + 1
+      ? Math.min(dim, now.getDate())
+      : dim
 
-  const pool = []
-  for (const [category, weight] of Object.entries(weights)) {
-    for (let i = 0; i < weight; i += 1) pool.push(category)
+  let expenseCount = 0
+  let incomeCount = 0
+
+  for (let day = 1; day <= maxDay; day += 1) {
+    const isoDate = `${year}-${pad2(month)}-${pad2(day)}`
+
+    // 每天 3~6 笔支出，保证热力图每天有色、层次更丰富
+    const expenseTimes = randInt(3, 6)
+    for (let i = 0; i < expenseTimes; i += 1) {
+      // 约 8% 概率出一笔大额（>1000）方便测深色格子
+      const big = Math.random() < 0.08
+      const pool = big
+        ? EXPENSE_POOL.filter((row) => row.category === '购物' || row.category === '住宿')
+        : EXPENSE_POOL
+      const kind = pick(pool.length > 0 ? pool : EXPENSE_POOL)
+      const amount = big
+        ? randAmount(1000, 2200)
+        : randAmount(kind.min, kind.max)
+      await createExpense({
+        date: isoDate,
+        time: `${pad2(randInt(7, 22))}:${pad2(randInt(0, 59))}`,
+        location: pick(['家附近', '公司', '商场', '地铁站', '']),
+        tripName,
+        category: kind.category,
+        item: pick(kind.items),
+        amount,
+        currency: 'CNY',
+        paymentMethod: pick(PAYMENTS),
+        receipt: '',
+        note: '日常热力图种子',
+        space: spaceId,
+        createdBy: userId,
+        transactionType: 'expense',
+        metadata: null,
+      })
+      expenseCount += 1
+    }
+
+    // 1 / 15 号必有收入；其余约 22% 有小额收入，方便测构成与结余
+    const incomeToday =
+      day === 1 || day === 15 || Math.random() < 0.22
+    if (incomeToday) {
+      const kinds =
+        day === 1
+          ? [INCOME_POOL[0], pick(INCOME_POOL.slice(1))]
+          : day === 15
+            ? [pick(INCOME_POOL.slice(0, 3))]
+            : [pick(INCOME_POOL.slice(2))]
+      for (const kind of kinds) {
+        await createExpense({
+          date: isoDate,
+          time: `${pad2(randInt(9, 18))}:${pad2(randInt(0, 59))}`,
+          location: '',
+          tripName,
+          category: kind.category,
+          item: pick(kind.items),
+          amount: randAmount(kind.min, kind.max),
+          currency: 'CNY',
+          paymentMethod: pick(['微信', '支付宝', '银行卡']),
+          receipt: '',
+          note: '日常收入种子',
+          space: spaceId,
+          createdBy: userId,
+          transactionType: 'income',
+          metadata: null,
+        })
+        incomeCount += 1
+      }
+    }
   }
 
-  for (let i = 0; i < count; i += 1) {
-    const category = pick(pool)
-    const day = randInt(1, Math.max(1, maxDay))
-    const amount =
-      category === '餐饮'
-        ? randInt(18, 88)
-        : category === '交通'
-          ? randInt(8, 45)
-          : category === '购物'
-            ? randInt(30, 260)
-            : randInt(20, 150)
-    const item =
-      category === '餐饮'
-        ? pick(['早餐', '午餐', '晚餐', '夜宵', '咖啡'])
-        : category === '交通'
-          ? pick(['公交', '打车', '地铁'])
-          : category === '购物'
-            ? pick(['超市', '日用品', '零食'])
-            : pick(['杂项', '快递', '其他'])
-
-    await pb.collection('expenses').create({
-      date: `${year}-${pad2(month)}-${pad2(day)}`,
-      time: `${pad2(randInt(8, 21))}:${pad2(randInt(0, 59))}`,
-      location: '',
-      tripName,
-      category,
-      item,
-      amount,
-      currency: 'CNY',
-      paymentMethod: pick(PAYMENTS),
-      receipt: '',
-      note: '月度小结种子',
-      space: spaceId,
-      createdBy: userId,
-      metadata: null,
-    })
-  }
-  console.log(`[ok] ${tripName} 写入 ${count} 条`)
+  console.log(
+    `[ok] ${tripName} 写入支出 ${expenseCount} 条、收入 ${incomeCount} 条（覆盖 ${maxDay} 天）`,
+  )
 }
 
 async function main() {
@@ -231,7 +306,7 @@ async function main() {
     process.exit(1)
   }
 
-  const space = await ensureSpace(userId)
+  const space = await ensureDailySpace(userId)
   const now = new Date()
   const cur = { year: now.getFullYear(), month: now.getMonth() + 1 }
   const prev = shiftMonth(cur.year, cur.month, -1)
@@ -242,31 +317,28 @@ async function main() {
   await ensureTrip(space.id, prevTrip)
   await clearTripExpenses(space.id, [thisTrip, prevTrip])
 
-  // 本月：餐饮明显偏高；上月总量略高，方便看出「比上月减少」
-  await seedMonthExpenses({
+  await seedDenseMonth({
     spaceId: space.id,
     userId,
     tripName: thisTrip,
     year: cur.year,
     month: cur.month,
-    count: 28,
-    weights: { 餐饮: 12, 交通: 5, 购物: 4, 其他: 3, 住宿: 1 },
+    fillToEnd: false,
   })
-  await seedMonthExpenses({
+  await seedDenseMonth({
     spaceId: space.id,
     userId,
     tripName: prevTrip,
     year: prev.year,
     month: prev.month,
-    count: 36,
-    weights: { 餐饮: 10, 交通: 6, 购物: 8, 其他: 5, 住宿: 2 },
+    fillToEnd: true,
   })
 
-  console.log('[done] 日常月度小结测试数据已就绪')
+  console.log('[done] 日常账本整月测试数据已就绪')
   console.log(`  账号：${SEED_EMAIL} / ${SEED_PASSWORD}`)
-  console.log(`  账本：${SPACE_NAME}`)
+  console.log(`  账本：${SPACE_NAME}（daily）`)
   console.log(`  行程：${thisTrip} 、 ${prevTrip}`)
-  console.log('  请打开足迹 → 点进本月日常，看汇总卡底部小结文案')
+  console.log('  请打开足迹 → 本月日常，看日历热力图与汇总构成')
 }
 
 main().catch((err) => {

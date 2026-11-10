@@ -34,13 +34,19 @@ export function shouldShowDailyMonthInsight(tripName: string): boolean {
  * @description 由「…2026年11月日常」推出上月同结构行程名；解析失败返回 null。
  */
 export function previousDailyTripName(tripName: string): string | null {
-  const match = tripName
+  // 兼容错误叠名：取最后一段「YYYY年M月日常」
+  const matches = [
+    ...tripName.trim().matchAll(/(\d{4})年(\d{1,2})月日常/g),
+  ]
+  if (matches.length === 0) return null
+  const last = matches[matches.length - 1]
+  const place = tripName
     .trim()
-    .match(/^(.*?)(\d{4})年(\d{1,2})月日常\s*$/)
-  if (!match) return null
-  const place = match[1].trim()
-  let year = Number(match[2])
-  let month = Number(match[3])
+    .slice(0, matches[0].index ?? 0)
+    .replace(/(\d{4}年\d{1,2}月)(日常)?/g, '')
+    .trim()
+  let year = Number(last[1])
+  let month = Number(last[2])
   if (!Number.isFinite(year) || !Number.isFinite(month)) return null
   month -= 1
   if (month < 1) {
@@ -48,7 +54,7 @@ export function previousDailyTripName(tripName: string): string | null {
     year -= 1
   }
   const period = `${year}年${month}月日常`
-  return place ? `${place} ${period}` : period
+  return place ? `${place}${period}` : period
 }
 
 /**
@@ -124,5 +130,44 @@ export function buildDailyMonthInsight(
     topCategory,
     total: current?.amount ?? primary.total,
     currency: current?.currency ?? primary.currency,
+  }
+}
+
+export type DailyDayInsight =
+  | { kind: 'empty' }
+  | {
+      kind: 'solo'
+      topCategory: Category
+      total: number
+      currency: string
+    }
+
+/**
+ * @description 单日支出 Top1 分类；无支出返回 empty。
+ */
+export function buildDailyDayInsight(
+  dayExpenses: readonly Expense[],
+): DailyDayInsight {
+  const onlyExpense = dayExpenses.filter(
+    (row) => row.transactionType !== 'income',
+  )
+  if (onlyExpense.length === 0) return { kind: 'empty' }
+  const primary = summarize([...onlyExpense], 'expense')[0]
+  if (!primary || primary.total <= 0 || primary.byCategory.length === 0) {
+    return { kind: 'empty' }
+  }
+  let topCategory = primary.byCategory[0].category
+  let topTotal = primary.byCategory[0].total
+  for (const row of primary.byCategory) {
+    if (row.total > topTotal) {
+      topTotal = row.total
+      topCategory = row.category
+    }
+  }
+  return {
+    kind: 'solo',
+    topCategory,
+    total: topTotal,
+    currency: primary.currency,
   }
 }

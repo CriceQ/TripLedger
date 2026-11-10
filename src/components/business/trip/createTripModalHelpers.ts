@@ -31,15 +31,66 @@ export function parseBudgetInput(raw: string): number | null | 'invalid' {
   return n
 }
 
-/** 日常行程名：有城市则「深圳 2026年11月日常」，否则「2026年11月日常」 */
-export function monthlyDailyName(year: string, month: string, cityLabel = '') {
-  const period = `${year}年${Number(month)}月日常`
-  const place = cityLabel.trim()
-  return place ? `${place} ${period}` : period
+/** 末尾「YYYY年M月」或「YYYY年M月日常」 */
+const TRIP_PERIOD_SUFFIX = /(\d{4})年(\d{1,2})月(日常)?\s*$/
+
+/** @description 是否日常类行程名（含「日常 / 开销」） */
+export function isDailyTripName(name: string): boolean {
+  return /日常|开销/.test(name.trim())
 }
 
 /**
- * @description 输入框已是完整行程名则原样用；否则按「城市+年月」拼接。
+ * @description 去掉末尾全部年月/日常后缀，只留城市段（可连续剥多重错误拼接）
+ */
+export function stripTripPeriodSuffix(name: string): string {
+  let text = name.trim()
+  // 错误数据可能叠了多段「YYYY年M月(日常)?」，逐段剥干净
+  while (TRIP_PERIOD_SUFFIX.test(text)) {
+    text = text.replace(TRIP_PERIOD_SUFFIX, '').trim()
+  }
+  return text.replace(/\|+/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+/** 日常行程名：有城市则「深圳 2026年11月日常」，否则「2026年11月日常」 */
+export function monthlyDailyName(year: string, month: string, cityLabel = '') {
+  const period = `${year}年${Number(month)}月日常`
+  const place = stripTripPeriodSuffix(cityLabel)
+  const city = bareCityName(place) || place
+  return city ? `${city}${period}` : period
+}
+
+/**
+ * @description 按城市 + 年月拼行程名；daily 时后缀「日常」，且年月只出现一次。
+ */
+export function composeTripName(
+  rawPlace: string,
+  year: string,
+  month: string,
+  daily: boolean,
+): string {
+  const place = stripTripPeriodSuffix(rawPlace)
+  const city = bareCityName(place) || place
+  if (daily) return monthlyDailyName(year, month, city)
+  if (!city) return `${year}年${Number(month)}月`
+  return `${city}${year}年${Number(month)}月`
+}
+
+/**
+ * @description 纠正「…月日常2026年11月」这类重复拼接；保留最后一段年月。
+ */
+export function normalizeTripName(name: string): string {
+  const text = name.trim()
+  if (!text) return text
+  const matches = [...text.matchAll(/(\d{4})年(\d{1,2})月(日常)?/g)]
+  if (matches.length === 0) return text
+  const daily = isDailyTripName(text)
+  const last = matches[matches.length - 1]
+  const place = text.slice(0, matches[0].index ?? 0)
+  return composeTripName(place, last[1], last[2], daily)
+}
+
+/**
+ * @description 输入框已是完整/半成品行程名时，用滚轮年月重拼，避免年月叠两次。
  */
 export function resolveTripNameFromInput(
   raw: string,
@@ -48,8 +99,13 @@ export function resolveTripNameFromInput(
 ): string | null {
   const text = raw.trim()
   if (!text || text === '定位中...') return null
-  if (text.includes('日常') || text.includes('开销')) return text
-  if (/\d{4}年\d{1,2}月/.test(text)) return text
+  const daily = isDailyTripName(text)
+  if (daily || TRIP_PERIOD_SUFFIX.test(text)) {
+    const place = stripTripPeriodSuffix(text)
+    if (!place && !daily) return `${year}年${Number(month)}月`
+    if (!place && daily) return monthlyDailyName(year, month, '')
+    return composeTripName(place, year, month, daily)
+  }
   const place = bareCityName(text)
   if (!place) return null
   return `${place}${year}年${Number(month)}月`

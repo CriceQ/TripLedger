@@ -4,7 +4,9 @@ import { compareTripNamesByPeriodDesc } from '@/utils/tripCover'
 export function tripCityLabel(name: string) {
   return (
     name
-      .replace(/(\d{4}年\d{1,2}月)$/, '')
+      .replace(/(\d{4}年\d{1,2}月)(日常)?\s*$/g, '')
+      // 错误叠名时可能残留多段年月，再剥一轮
+      .replace(/(\d{4}年\d{1,2}月)(日常)?\s*/g, '')
       .replace(/\|+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim() || name
@@ -12,7 +14,7 @@ export function tripCityLabel(name: string) {
 }
 
 export function tripPeriodLabel(name: string): string | null {
-  const match = name.trim().match(/(\d{4}年\d{1,2}月)$/)
+  const match = name.trim().match(/(\d{4}年\d{1,2}月)(?:日常)?\s*$/)
   return match?.[1] ?? null
 }
 

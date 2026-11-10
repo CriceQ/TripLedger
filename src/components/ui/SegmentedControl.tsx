@@ -14,6 +14,8 @@ type SegmentedControlProps<T extends string> = {
   /** 无障碍名称 */
   ariaLabel?: string
   disabled?: boolean
+  /** 顶栏内联小尺寸（非通栏） */
+  compact?: boolean
 }
 
 /** @description 等高胶囊分段；选项 2～4 个为宜 */
@@ -23,12 +25,17 @@ export default function SegmentedControl<T extends string>({
   onChange,
   ariaLabel,
   disabled = false,
+  compact = false,
 }: SegmentedControlProps<T>) {
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="flex w-full gap-1 rounded-xl bg-[#f1f5f9] p-1"
+      className={
+        compact
+          ? 'inline-flex w-auto gap-0.5 rounded-full bg-[#f1f5f9] p-0.5'
+          : 'flex w-full gap-1 rounded-xl bg-[#f1f5f9] p-1'
+      }
     >
       {options.map((option) => {
         const selected = option.value === value
@@ -39,9 +46,13 @@ export default function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={selected}
             disabled={disabled}
-            className={`min-h-9 flex-1 rounded-lg px-2 text-sm font-light transition-colors active:opacity-80 disabled:opacity-50 ${
+            className={`rounded-full transition-colors active:opacity-80 disabled:opacity-50 ${
+              compact
+                ? 'min-h-7 flex-none px-2.5 text-[11px] font-medium'
+                : 'min-h-9 flex-1 rounded-lg px-2 text-sm font-light'
+            } ${
               selected
-                ? 'bg-white text-[#475569] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                ? 'bg-white text-[#334155] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
                 : 'bg-transparent text-[#94a3b8]'
             }`}
             onClick={() => {
