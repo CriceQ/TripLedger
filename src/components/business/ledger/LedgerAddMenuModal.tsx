@@ -14,14 +14,14 @@ export default function LedgerAddMenuModal({ open, onClose, onCreate, onJoin }: 
       <div className="px-2 pb-2 pt-1">
         <button
           type="button"
-          className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-[#4a5568] transition-colors active:bg-[#fafaf8]"
+          className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-ink transition-colors active:bg-paper"
           onClick={onCreate}
         >
           新建账本
         </button>
         <button
           type="button"
-          className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-[#4a5568] transition-colors active:bg-[#fafaf8]"
+          className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-ink transition-colors active:bg-paper"
           onClick={onJoin}
         >
           通过邀请码加入

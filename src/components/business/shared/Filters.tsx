@@ -20,13 +20,13 @@ export type ExpenseFilters = {
 }
 
 const lineField =
-  'w-full min-w-0 border-b border-[#d4d4cf] bg-transparent px-0 py-1.5 text-sm font-light text-[#4a5568] transition-colors duration-500 ease-in-out focus:outline-none focus:border-b-gray-400 placeholder:text-[#9ca3af]'
+  'w-full min-w-0 border-b border-hairline/40 bg-transparent px-0 py-1.5 text-sm font-light text-ink transition-colors duration-500 ease-in-out focus:outline-none focus:border-b-ink-soft placeholder:text-mute-soft'
 
-const fieldLabel = 'mb-1.5 block text-xs font-light text-[#9ca3af]'
+const fieldLabel = 'mb-1.5 block text-xs font-light text-mute-soft'
 
 /** min-h-[44px]：满足触控最小点击区域，避免导出/导入难点。 */
 const actionButton =
-  'flex items-center gap-1.5 text-sm font-light text-[#787774] hover:text-[#4a5568] active:opacity-70 transition-colors duration-500 min-h-[44px] py-2'
+  'flex items-center gap-1.5 text-sm font-light text-mute-warm hover:text-ink active:opacity-70 transition-colors duration-500 min-h-[44px] py-2'
 
 /** 导出图标。线宽 1.5 与全站细描边图标一致，避免默认 2px 过粗。 */
 function DownloadIcon() {
@@ -156,7 +156,7 @@ export default function Filters({ filters, expenses, onChange, onExport, onImpor
   }, [open])
 
   return (
-    <div className="border-t border-[#d4d4cf]/60 pt-8">
+    <div className="border-t border-hairline/40 pt-8">
       <div className="space-y-6">
         <div className="flex items-end justify-between gap-4">
           <label className="block min-w-0 flex-1">
@@ -226,7 +226,7 @@ export default function Filters({ filters, expenses, onChange, onExport, onImpor
                   role="option"
                   aria-selected={location === filters.location}
                   className={`flex min-h-11 w-full items-center px-3 text-left text-base font-light focus:outline-none ${
-                    location === filters.location ? 'text-[#37352f]' : 'text-[#787774]'
+                    location === filters.location ? 'text-ink-body' : 'text-mute-warm'
                   }`}
                   // 防止 mousedown 抢焦导致列表先关、click 丢失。
                   onMouseDown={(event) => event.preventDefault()}

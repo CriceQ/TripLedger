@@ -103,7 +103,7 @@ export function useLedgerMembers({
       setActionSpace(updated)
       const list = await listSpaceMembers(space.id, target.userId)
       setMembers(list)
-      await loadRows()
+      await loadRows({ silent: true })
       showToast('转让成功')
     } catch (error) {
       const raw = error instanceof Error ? error.message : String(error ?? '转让失败')
@@ -131,7 +131,7 @@ export function useLedgerMembers({
         ...space,
         memberCount: Math.max(list.length, 1),
       })
-      await loadRows()
+      await loadRows({ silent: true })
       showToast('已移出')
     } catch (error) {
       const raw = error instanceof Error ? error.message : String(error ?? '移出失败')

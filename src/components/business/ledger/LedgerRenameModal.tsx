@@ -37,7 +37,7 @@ export default function LedgerRenameModal({
       <div className="px-5 pb-2 pt-1">
         <input
           ref={inputRef}
-          className="h-11 w-full rounded-lg border border-[#d4d4cf]/80 bg-white px-3 text-sm font-light text-[#4a5568] outline-none placeholder:text-[#9ca3af] focus:border-gray-400/40"
+          className="h-11 w-full rounded-lg border border-hairline/40 bg-white px-3 text-sm font-light text-ink outline-none placeholder:text-mute-soft focus:border-ink-soft/40"
           placeholder="账本名称"
           maxLength={32}
           value={name}

@@ -1,15 +1,38 @@
 /**
  * 全局样式与动画
- * - 纸色底 #f5f5f4 与原生状态栏/导航栏一致，刘海区无色差缝
+ * - 纸色底 canvas 与原生状态栏/导航栏一致，刘海区无色差缝
+ * - 日系极简色票：ink / mute / paper / hairline（见 @theme）
  * - --sat/--sab 由 MainActivity 注入：Android 15+ 上 env(safe-area-*) 常为 0
  * - 扫码态隐藏 #root，相机画在 WebView 后方；激光线只用 transform，避免 layout thrash
  */
 @import "tailwindcss";
 
+/*
+ * 拾旅 · 日系极简 Design Tokens（Tailwind v4）
+ * 用法：text-ink / bg-paper / border-hairline/30 / shadow-paper
+ */
+@theme {
+  --color-ink: #4a5568;
+  --color-ink-deep: #1e293b;
+  --color-ink-soft: #64748b;
+  --color-ink-body: #37352f;
+  --color-mute: #94a3b8;
+  --color-mute-soft: #9ca3af;
+  --color-mute-warm: #787774;
+  --color-mute-warm-soft: #c4c0ba;
+  --color-paper: #fafaf8;
+  --color-canvas: #f5f5f4;
+  --color-hairline: #d4d4cf;
+  --color-line: #e2e8f0;
+  --color-line-soft: #f1f5f9;
+  --shadow-paper: 0 4px 20px rgb(0 0 0 / 0.03);
+  --shadow-paper-sm: 0 2px 10px rgb(0 0 0 / 0.03);
+}
+
 html,
 body,
 #root {
-  background-color: #f5f5f4;
+  background-color: var(--color-canvas);
   min-height: 100%;
 }
 
@@ -22,7 +45,7 @@ body,
 }
 
 body {
-  color: #37352f;
+  color: var(--color-ink-body);
   @apply font-sans font-light;
   /* 保留选字；仅压低 iOS 呼出。Android 系统菜单由 MainActivity 关掉 */
   -webkit-touch-callout: none;
@@ -30,14 +53,14 @@ body {
   user-select: text;
 }
 
-/* 选区高亮：深灰蓝半透明 */
+/* 选区高亮：ink 半透明 */
 ::selection {
-  background-color: rgba(74, 85, 104, 0.3);
+  background-color: color-mix(in srgb, var(--color-ink) 30%, transparent);
   color: inherit;
 }
 
 ::-moz-selection {
-  background-color: rgba(74, 85, 104, 0.3);
+  background-color: color-mix(in srgb, var(--color-ink) 30%, transparent);
   color: inherit;
 }
 
@@ -100,11 +123,11 @@ html.barcode-scanner-active #root {
   }
 }
 
-/* 列表/卡片/分类表单轻微上浮入场（位移越轻越松弛） */
+/* 列表/卡片/分类表单轻微上浮入场（约 300ms，勿过度） */
 @keyframes fadeInUp {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -113,12 +136,34 @@ html.barcode-scanner-active #root {
 }
 
 .detail-fade-in-up {
-  animation: fadeInUp 0.4s ease-in-out forwards;
+  animation: fadeInUp 0.3s ease-out forwards;
 }
 
-/* 内容区切换（图表/列表/空态）：与分类表单同手感 */
+/* 内容区切换（图表/列表/空态 / 流水⇄统计） */
 .soft-enter {
-  animation: fadeInUp 0.4s ease-in-out forwards;
+  animation: fadeInUp 0.3s ease-out forwards;
+}
+
+/* 日常月度柱图：封死 Recharts 激活态橙框 / 焦点环 / 系统点击高亮 */
+.daily-month-chart,
+.daily-month-chart * {
+  -webkit-tap-highlight-color: transparent !important;
+  outline: none !important;
+}
+.daily-month-chart .recharts-active-bar,
+.daily-month-chart .recharts-tooltip-cursor,
+.daily-month-chart .recharts-rectangle.recharts-tooltip-cursor {
+  display: none !important;
+  fill: transparent !important;
+  stroke: none !important;
+}
+/* 选中切换：柱色 / 透明度柔和过渡 */
+.daily-month-chart .recharts-bar-rectangle,
+.daily-month-chart .recharts-rectangle {
+  transition:
+    fill 0.3s ease,
+    fill-opacity 0.3s ease,
+    opacity 0.3s ease;
 }
 
 /* Tab 页切换入场（6px / 0.3s） */
@@ -231,11 +276,11 @@ html.barcode-scanner-active #root {
 }
 
 /*
- * 软麻布底纹：底色仍 #f5f5f4，与状态栏无缝；
+ * 软麻布底纹：底色 canvas，与状态栏无缝；
  * 细网格 + 暖/冷径向光，避免纯色死板，又不抢内容。
  */
 .paper-ledger {
-  background-color: #f5f5f4;
+  background-color: var(--color-canvas);
   background-image:
     repeating-linear-gradient(
       0deg,

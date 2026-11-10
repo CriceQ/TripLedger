@@ -5,10 +5,10 @@
 
 /** 覆盖库默认字重/颜色，贴近日系浅色表单 */
 export const wheelClassNames = {
-  optionItem: '!text-lg !font-normal text-[#1f2937]',
+  optionItem: '!text-lg !font-normal text-ink-deep',
   highlightWrapper:
-    'border-y border-[#d4d4cf]/50 bg-[#fafaf8] !font-medium shadow-none',
-  highlightItem: 'bg-transparent !text-lg !font-medium text-[#1f2937]',
+    'border-y border-hairline/50 bg-paper !font-medium shadow-none',
+  highlightItem: 'bg-transparent !text-lg !font-medium text-ink-deep',
 }
 
 /** 单行选项高度（px），须与高亮条视觉对齐 */

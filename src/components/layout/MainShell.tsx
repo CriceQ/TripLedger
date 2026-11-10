@@ -105,13 +105,13 @@ type MainShellProps = {
   onExportListed: () => void
   onAddToTrip: (category?: string, transactionType?: TransactionType) => void
   onEdit: (id: string) => void
-  onDeleteExpense: (id: string) => void
+  onDeleteExpense: (id: string) => void | Promise<void>
   onDeleteExpenses: (ids: string[]) => Promise<void>
   onExportAll: () => void
-  /** 导出指定账单行（日常二级页按时间范围导出） */
-  onExportRows: (rows: Expense[]) => void
+  /** 导出指定账单行（日常二级页按选定区间拉数后导出） */
+  onExportRows: (rows: Expense[]) => void | Promise<void>
   onExportTrip: (tripName: string) => void
-  onImportFile: (file: File) => void
+  onImportFile: (file: File) => void | Promise<void>
   onOpenTrip: (tripName: string) => void
   /** 记账页统计条：切到明细并打开该行程/日常详情。 */
   onNavigateToTripDetail: (tripName: string) => void
@@ -255,7 +255,7 @@ export function MainShell({
   }, [tripSearchOpen])
 
   return (
-    <div className="paper-ledger mx-auto flex h-[100dvh] max-w-lg flex-col overflow-hidden text-[#37352f]">
+    <div className="paper-ledger mx-auto flex h-[100dvh] max-w-lg flex-col overflow-hidden text-ink-body">
       {/*
         主 Tab：底距 = --bottom-nav-offset（底栏 h-16 + 安全区）。
         二级页无底栏：只留安全区 + 少量余量，列表末条不被 Home Indicator 挡住。
@@ -300,10 +300,10 @@ export function MainShell({
               className="soft-enter space-y-4 pt-20 text-center"
               style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 5rem)' }}
             >
-              <p className="text-sm font-light text-[#787774]">加载失败：{loadError}</p>
+              <p className="text-sm font-light text-mute-warm">加载失败：{loadError}</p>
               <button
                 type="button"
-                className="text-sm font-light text-[#4a5568] underline-offset-2 active:opacity-70"
+                className="text-sm font-light text-ink underline-offset-2 active:opacity-70"
                 onClick={onRetry}
               >
                 点击重试
@@ -316,10 +316,10 @@ export function MainShell({
               className="soft-enter space-y-4 text-center"
               style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 5rem)' }}
             >
-              <p className="text-sm font-light text-[#787774]">同步中…</p>
+              <p className="text-sm font-light text-mute-warm">同步中…</p>
               <button
                 type="button"
-                className="text-sm font-light text-[#4a5568] underline-offset-2 active:opacity-70"
+                className="text-sm font-light text-ink underline-offset-2 active:opacity-70"
                 onClick={onRetry}
               >
                 点击重试
@@ -347,8 +347,8 @@ export function MainShell({
                   <ExpenseForm
                     key={
                       entryCopyNonce > 0
-                        ? `entry-copy-${entryCopyNonce}`
-                        : 'entry-new'
+                        ? `entry-copy-${entryCopyNonce}-${currentSpaceId ?? 'none'}`
+                        : `entry-new-${currentSpaceId ?? 'none'}`
                     }
                     fillHeight
                     isKeyboardOpen={isKeyboardOpen}
@@ -416,7 +416,7 @@ export function MainShell({
                         >
                           <div className="flex items-center justify-between gap-3">
                             <BackButton onClick={onCancelListForm} />
-                            <h2 className="text-base font-light text-[#4a5568]">
+                            <h2 className="text-base font-light text-ink">
                               {editingExpense
                                 ? '编辑账单'
                                 : composeTransactionType === 'income'
@@ -435,7 +435,7 @@ export function MainShell({
                             <ExpenseForm
                               key={
                                 editingId ??
-                                `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}-${composeTransactionType ?? 'expense'}`
+                                `compose-${currentSpaceId ?? 'none'}-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}-${composeTransactionType ?? 'expense'}`
                               }
                               initial={editingExpense}
                               preferredCategory={

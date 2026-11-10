@@ -24,7 +24,7 @@ export default function BackButton({
     <button
       type="button"
       aria-label={ariaLabel}
-      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#4a5568] transition-colors active:bg-black/5 ${className}`}
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink transition-colors active:bg-black/5 ${className}`}
       onClick={onClick}
     >
       <svg

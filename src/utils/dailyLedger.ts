@@ -81,6 +81,19 @@ export function rangeThisYear(now = new Date()): DateRange {
   return rangeForYear(now.getFullYear())
 }
 
+/**
+ * @description 近 N 个自然月：从「当前月往前 N-1 月」的 1 号到今天（含）。
+ * 例：今天 11/10、N=3 → 9/1～11/10。
+ */
+export function rangeLastMonths(months: number, now = new Date()): DateRange {
+  const count = Math.max(1, Math.floor(months))
+  const start = new Date(now.getFullYear(), now.getMonth() - (count - 1), 1)
+  return {
+    start: toLocalIsoDay(start),
+    end: toLocalIsoDay(now),
+  }
+}
+
 /** @description 账单日是否落在闭区间内 */
 export function isDateInRange(
   isoDate: string,
@@ -119,7 +132,7 @@ export function exceedsMaxDateRange(
 
 /**
  * @description 自定义模式：结束 − 起始天数是否超过上限（默认 730）。
- * 同日差 0；隔一天差 1。
+ * 同日差 0；隔一天差 1。导出与自定义筛选用同一上限，防整本/超长区间 OOM。
  */
 export function exceedsMaxDaySpan(
   range: Pick<DateRange, 'start' | 'end'>,
@@ -132,6 +145,17 @@ export function exceedsMaxDaySpan(
   const end = new Date(b.year, b.month - 1, b.day)
   const diff = Math.round((end.getTime() - start.getTime()) / 86_400_000)
   return diff > maxDays
+}
+
+/**
+ * @description 导出是否允许该闭区间（默认不超过 2 年 / 730 天差）。
+ */
+export function allowsExportSpan(
+  range: Pick<DateRange, 'start' | 'end'>,
+): boolean {
+  if (!range.start || !range.end) return false
+  if (range.start > range.end) return false
+  return !exceedsMaxDaySpan(range)
 }
 
 /** @description 起止是否落在同一自然月 */

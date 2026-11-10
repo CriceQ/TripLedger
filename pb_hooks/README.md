@@ -8,6 +8,29 @@
 |------|------|------|
 | GET | `/api/stats/cross-space` | 跨账本总收支（按币种）+ 月度支出趋势；需登录且为账本成员 |
 | GET | `/api/stats/daily-summary` | 单账本日常统计：总收支、分类、按月；跨度≤31 天附带按日 |
+| POST | `/api/import/expenses-batch` | 备份恢复：事务批量写入账单（单批最多 500）；需登录且为账本成员 |
+
+### POST `/api/import/expenses-batch`
+
+```json
+{
+  "expenses": [
+    {
+      "spaceId": "<新账本 id>",
+      "date": "2024-01-01",
+      "time": "12:00",
+      "amount": 12.5,
+      "currency": "CNY",
+      "category": "餐饮",
+      "transactionType": "expense"
+    }
+  ]
+}
+```
+
+- `createdBy` 强制为当前登录用户，忽略客户端伪造
+- 响应：`{ "inserted": 500, "skipped": 0 }`
+- 改 hooks 后需重启 PocketBase（`docker restart tripledger`）才能加载新路由
 
 ### 查询参数
 

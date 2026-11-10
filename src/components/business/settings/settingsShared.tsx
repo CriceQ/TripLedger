@@ -8,19 +8,19 @@ import {
 } from '@/utils/currencyDisplay'
 
 export const cardClass =
-  'rounded-2xl border border-gray-200/40 bg-white px-4 shadow-[0_4px_24px_rgba(0,0,0,0.02)]'
+  'rounded-2xl border border-hairline/40 bg-white px-4 shadow-paper'
 
 export const rowClass = 'flex w-full items-center gap-3 py-4 text-left'
-export const rowBorder = 'border-b border-[#f1f5f9]'
-export const labelClass = 'min-w-0 flex-1 text-sm font-light text-[#4a5568]'
-export const trailingClass = 'flex min-w-0 items-center gap-1 text-xs font-light text-[#9ca3af]'
+export const rowBorder = 'border-b border-line-soft'
+export const labelClass = 'min-w-0 flex-1 text-sm font-light text-ink'
+export const trailingClass = 'flex min-w-0 items-center gap-1 text-xs font-light text-mute-soft'
 
 export function ChevronIcon() {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 20 20"
-      className="h-4 w-4 shrink-0 text-[#9ca3af]"
+      className="h-4 w-4 shrink-0 text-mute-soft"
       fill="none"
       stroke="currentColor"
       strokeWidth={1.5}
@@ -32,7 +32,7 @@ export function ChevronIcon() {
 
 export function RowIcon({ children }: { children: ReactNode }) {
   return (
-    <span className="flex h-5 w-5 shrink-0 items-center justify-center text-[#7a8a9e]">
+    <span className="flex h-5 w-5 shrink-0 items-center justify-center text-ink-soft">
       {children}
     </span>
   )
@@ -145,12 +145,12 @@ export function ToggleSwitch({
       aria-checked={checked}
       aria-label={label}
       className={`relative h-7 w-[2.875rem] shrink-0 rounded-full transition-colors duration-200 ${
-        checked ? 'bg-[#4a5568]' : 'bg-[#e2e8f0]'
+        checked ? 'bg-ink' : 'bg-line'
       }`}
       onClick={onToggle}
     >
       <span
-        className={`absolute top-[3px] left-[3px] h-[22px] w-[22px] rounded-full bg-white shadow-sm transition-transform duration-200 ${
+        className={`absolute top-[3px] left-[3px] h-[22px] w-[22px] rounded-full bg-white shadow-paper-sm transition-transform duration-200 ${
           checked ? 'translate-x-[1.125rem]' : 'translate-x-0'
         }`}
       />
@@ -175,7 +175,7 @@ export function CheckIcon() {
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      className="h-4 w-4 text-[#4a5568]"
+      className="h-4 w-4 text-ink"
       fill="none"
       stroke="currentColor"
       strokeWidth={2}

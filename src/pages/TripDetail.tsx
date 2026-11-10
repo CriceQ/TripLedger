@@ -1,7 +1,10 @@
+// size-exempt: 日常/旅行详情共用筛选·汇总·列表状态机，强相关不可拆
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import PullToRefresh from 'react-simple-pull-to-refresh'
 import ExpenseList from '@/components/business/expense/ExpenseList'
 import SettlementModal from '@/components/business/shared/SettlementModal'
+import type { DailyInsightView } from '@/components/business/summary/DailyInsightPanel'
 import ExpenseSortToggle from '@/components/business/summary/ExpenseSortToggle'
 import Summary from '@/components/business/Summary'
 import { normalizeTripName } from '@/components/business/trip/createTripModalHelpers'
@@ -15,6 +18,8 @@ import {
   SelectModeHeader,
 } from '@/components/ui/SelectModeChrome'
 import BackButton from '@/components/ui/BackButton'
+import BusyOverlay from '@/components/ui/BusyOverlay'
+import EmptyState from '@/components/ui/EmptyState'
 import { showToast } from '@/components/ui/Toast'
 import { registerModalDismiss } from '@/hooks/modalDismissGate'
 import { useListSelectMode } from '@/hooks/useListSelectMode'
@@ -32,6 +37,7 @@ import {
 } from '@/types'
 import { ExportNavIcon, SettleIcon } from '@/components/layout/icons'
 import { useCurrentSpace } from '@/hooks/useCurrentSpace'
+import { isDateInRange, type DateRange } from '@/utils/dailyLedger'
 import { sortExpensesBy } from '@/utils/tripOverview'
 
 /** 日常一级：全部 / 支出 / 收入 */
@@ -63,6 +69,7 @@ const EMPTY_SUB_TABS: { value: string; label: string }[] = []
 
 /**
  * 足迹里打开的单条行程：分类筛选、结算、导出、长按菜单和记一笔入口。
+ * 日常首页（variant=daily-home）复用同一套筛选/汇总/列表，无返回、带时间筛选入口。
  * 不在整页绑左右滑切手势，避免与列表左滑删除冲突。
  */
 export function TripDetail({
@@ -78,6 +85,11 @@ export function TripDetail({
   onDelete,
   onDeleteMany,
   onRefresh,
+  variant = 'trip',
+  homeTitle,
+  dateRange,
+  dateRangeLabel,
+  onOpenDateRange,
 }: {
   tripName: string
   expenses: Expense[]
@@ -96,15 +108,28 @@ export function TripDetail({
   onDeleteMany: (ids: string[]) => Promise<void>
   /** 下拉刷新：重拉当前账本账单（含本行程） */
   onRefresh: () => Promise<void>
+  /** trip=行程详情；daily-home=日常账本首页流水 */
+  variant?: 'trip' | 'daily-home'
+  /** 日常首页标题（账本名） */
+  homeTitle?: string
+  /** 日常首页全局时间范围（图表聚合最高优先级） */
+  dateRange?: DateRange
+  /** 日常首页当前时间范围文案 */
+  dateRangeLabel?: string
+  /** 打开全局时间筛选面板 */
+  onOpenDateRange?: () => void
 }) {
   const { currentSpace } = useCurrentSpace()
-  const isDailySpace = currentSpace?.spaceType === 'daily'
+  const isDailyHome = variant === 'daily-home'
+  const isDailySpace = isDailyHome || currentSpace?.spaceType === 'daily'
   /** 日常一级筛选；旅行不用 */
   const [detailTx, setDetailTx] = useState<'' | 'expense' | 'income'>('')
   /** 细分类 / 旅行单层分类 */
   const [detailSub, setDetailSub] = useState<string>('')
-  /** 日常热力图按日筛选：YYYY-MM-DD；空 = 不限日 */
+  /** 日常按日筛选：YYYY-MM-DD；空 = 不限日（跨 Tab 保持） */
   const [detailDay, setDetailDay] = useState<string>('')
+  /** 构成|日历|每日|月度：跨 Tab 保持；有选日切 Tab 时强制回日历 */
+  const [insightView, setInsightView] = useState<DailyInsightView>('pie')
   const [sortBy, setSortBy] = useState<ExpenseSortBy>(loadExpenseSortPref)
   const [swipeResetKey, setSwipeResetKey] = useState(0)
   const [settlementOpen, setSettlementOpen] = useState(false)
@@ -184,8 +209,31 @@ export function TripDetail({
     if (next === detailTx) return
     setDetailTx(next)
     setDetailSub('')
+    if (next === 'income') {
+      // 收入无日历/每日：若停在这两档，回落构成
+      if (insightView === 'heat' || insightView === 'day') {
+        setInsightView('pie')
+      }
+    } else if (detailDay) {
+      // 全部/支出：有选日则回到日历高亮
+      setInsightView('heat')
+    }
     setSwipeResetKey((key) => key + 1)
   }
+
+  // 收入 Tab 兜底：禁止停留在日历 / 每日
+  useEffect(() => {
+    if (detailTx !== 'income') return
+    if (insightView === 'heat' || insightView === 'day') {
+      setInsightView('pie')
+    }
+  }, [detailTx, insightView])
+
+  // 全局区间变化：选中日若不在新区间内则清空
+  useEffect(() => {
+    if (!dateRange || !detailDay) return
+    if (!isDateInRange(detailDay, dateRange)) setDetailDay('')
+  }, [dateRange, detailDay])
 
   /**
    * 细分类切换。日常从汇总构成点分类时：若仍停在「全部」，
@@ -218,10 +266,11 @@ export function TripDetail({
     setDetailTx('')
     setDetailSub('')
     setDetailDay('')
+    setInsightView('pie')
     setSwipeResetKey((key) => key + 1)
   }, [])
 
-  /** 热力图选日：筛列表；再点同一天则取消按日 */
+  /** 日历 / 每日图选日：筛列表；再点同一天则取消按日 */
   function selectHeatDay(isoDay: string) {
     setDetailDay((prev) => (prev === isoDay ? '' : isoDay))
     setSwipeResetKey((key) => key + 1)
@@ -229,6 +278,7 @@ export function TripDetail({
 
   /**
    * 返回：有筛选先清空；已是总览才真正退出详情。
+   * 日常首页无「退出行程」，无筛选时不动作。
    * 左上角与系统返回键共用（系统键经 registerModalDismiss）。
    */
   function handleBack() {
@@ -236,6 +286,7 @@ export function TripDetail({
       clearDetailFilters()
       return
     }
+    if (isDailyHome) return
     onBack()
   }
 
@@ -254,9 +305,11 @@ export function TripDetail({
       await onDeleteMany(ids)
       select.setConfirmOpen(false)
       select.exitSelectMode()
-      showToast(`已删除 ${ids.length} 笔账单`)
+      showToast('已成功删除')
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '删除失败')
+      showToast(
+        error instanceof Error ? `删除失败，请重试：${error.message}` : '删除失败，请重试',
+      )
     } finally {
       select.setBatchDeleting(false)
     }
@@ -272,7 +325,7 @@ export function TripDetail({
     <div className="flex min-h-0 flex-1 flex-col">
       {/* 顶栏固定在 PTR 外，下拉只带动下方汇总与列表；分类仅点击切换 */}
       <header
-        className="z-40 shrink-0 space-y-2 bg-[#f5f5f4] pb-2"
+        className="z-40 shrink-0 space-y-2 bg-canvas pb-2"
         style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 0.25rem)' }}
       >
         {select.selectMode ? (
@@ -287,13 +340,17 @@ export function TripDetail({
         ) : (
           <>
             <div className="flex items-center justify-between px-4 py-2">
-              <BackButton onClick={handleBack} />
+              {isDailyHome ? (
+                <span className="w-11 shrink-0" aria-hidden="true" />
+              ) : (
+                <BackButton onClick={handleBack} />
+              )}
               <div className="flex items-center gap-4">
                 <div className="flex items-center gap-1">
-                  {settlementEnabled ? (
+                  {!isDailyHome && settlementEnabled ? (
                     <button
                       type="button"
-                      className="flex h-11 min-w-11 flex-col items-center justify-center gap-0.5 px-1.5 text-[#7a8a9e] transition-opacity active:opacity-70"
+                      className="flex h-11 min-w-11 flex-col items-center justify-center gap-0.5 px-1.5 text-ink-soft transition-opacity active:opacity-70"
                       onClick={() => setSettlementOpen(true)}
                     >
                       <SettleIcon />
@@ -302,7 +359,7 @@ export function TripDetail({
                   ) : null}
                   <button
                     type="button"
-                    className="flex h-11 min-w-11 flex-col items-center justify-center gap-0.5 px-1.5 text-[#7a8a9e] transition-opacity active:opacity-70"
+                    className="flex h-11 min-w-11 flex-col items-center justify-center gap-0.5 px-1.5 text-ink-soft transition-opacity active:opacity-70"
                     onClick={onExport}
                   >
                     <ExportNavIcon />
@@ -313,14 +370,14 @@ export function TripDetail({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      className="rounded-full bg-[#4a5568] px-2.5 py-1.5 text-xs font-light text-white transition-opacity active:opacity-80"
+                      className="rounded-full bg-ink px-2.5 py-1.5 text-xs font-light text-white transition-opacity active:opacity-80"
                       onClick={() => onAdd(undefined, 'expense')}
                     >
                       + 支出
                     </button>
                     <button
                       type="button"
-                      className="rounded-full border border-[#4a5568]/25 bg-white px-2.5 py-1.5 text-xs font-light text-[#4a5568] transition-opacity active:opacity-80"
+                      className="rounded-full border border-ink/25 bg-white px-2.5 py-1.5 text-xs font-light text-ink transition-opacity active:opacity-80"
                       onClick={() => onAdd(undefined, 'income')}
                     >
                       + 收入
@@ -329,7 +386,7 @@ export function TripDetail({
                 ) : (
                   <button
                     type="button"
-                    className="rounded-full bg-[#4a5568] px-3.5 py-1.5 text-sm font-light text-white transition-opacity active:opacity-80"
+                    className="rounded-full bg-ink px-3.5 py-1.5 text-sm font-light text-white transition-opacity active:opacity-80"
                     onClick={() => onAdd(detailSub || undefined)}
                   >
                     + 记一笔
@@ -338,9 +395,33 @@ export function TripDetail({
               </div>
             </div>
             <div className={`px-6 ${showDailySubTabs ? 'space-y-2' : 'space-y-1.5'}`}>
-              <h2 className="text-xl font-extralight tracking-wide text-[#4a5568]">
-                {normalizeTripName(tripName)}
-              </h2>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="min-w-0 truncate text-xl font-extralight tracking-wide text-ink">
+                  {isDailyHome
+                    ? homeTitle?.trim() || '日常账本'
+                    : normalizeTripName(tripName)}
+                </h2>
+                {isDailyHome && onOpenDateRange ? (
+                  <button
+                    type="button"
+                    className="relative shrink-0 overflow-hidden rounded-full border border-line bg-white px-3 py-1.5 text-xs font-light text-ink-soft transition-opacity active:opacity-80"
+                    onClick={onOpenDateRange}
+                  >
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.span
+                        key={dateRangeLabel || 'range'}
+                        className="block tabular-nums"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{ duration: 0.22, ease: 'easeOut' }}
+                      >
+                        {dateRangeLabel || '筛选时间'}
+                      </motion.span>
+                    </AnimatePresence>
+                  </button>
+                ) : null}
+              </div>
               {isDailySpace ? (
                 <>
                   <div className="flex w-full items-center justify-between">
@@ -352,8 +433,8 @@ export function TripDetail({
                           type="button"
                           className={`relative flex min-h-9 flex-1 flex-col items-center justify-end pb-1.5 text-[13px] font-light tracking-tight transition-colors duration-[450ms] ease-in-out ${
                             selected
-                              ? 'font-medium text-[#4a5568]'
-                              : 'text-[#9ca3af]'
+                              ? 'font-medium text-ink'
+                              : 'text-mute-soft'
                           }`}
                           onClick={() => switchTx(tab.value)}
                         >
@@ -362,7 +443,7 @@ export function TripDetail({
                             aria-hidden="true"
                             className={`mt-1 h-0.5 w-4 rounded-full transition-opacity duration-[450ms] ease-in-out ${
                               selected
-                                ? 'bg-[#4a5568] opacity-100'
+                                ? 'bg-ink opacity-100'
                                 : 'opacity-0'
                             }`}
                           />
@@ -381,8 +462,8 @@ export function TripDetail({
                               type="button"
                               className={`relative shrink-0 px-2.5 pb-1.5 text-[12px] font-light tracking-tight transition-colors duration-[450ms] ease-in-out ${
                                 selected
-                                  ? 'font-medium text-[#4a5568]'
-                                  : 'text-[#9ca3af]'
+                                  ? 'font-medium text-ink'
+                                  : 'text-mute-soft'
                               }`}
                               onClick={() => switchSub(tab.value)}
                             >
@@ -393,7 +474,7 @@ export function TripDetail({
                                 aria-hidden="true"
                                 className={`absolute bottom-0 left-1/2 h-0.5 w-3.5 -translate-x-1/2 rounded-full transition-opacity duration-[450ms] ease-in-out ${
                                   selected
-                                    ? 'bg-[#4a5568] opacity-100'
+                                    ? 'bg-ink opacity-100'
                                     : 'opacity-0'
                                 }`}
                               />
@@ -404,7 +485,7 @@ export function TripDetail({
                       {/* 右侧淡出：暗示可横滑看更多，避免生硬截断 */}
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[#f5f5f4] to-transparent"
+                        className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-canvas to-transparent"
                       />
                     </div>
                   ) : null}
@@ -419,8 +500,8 @@ export function TripDetail({
                         type="button"
                         className={`relative flex min-h-9 flex-1 flex-col items-center justify-end pb-1.5 text-[13px] font-light tracking-tight transition-colors duration-[450ms] ease-in-out ${
                           selected
-                            ? 'font-medium text-[#4a5568]'
-                            : 'text-[#9ca3af]'
+                            ? 'font-medium text-ink'
+                            : 'text-mute-soft'
                         }`}
                         onClick={() => switchSub(tab.value)}
                       >
@@ -429,7 +510,7 @@ export function TripDetail({
                           aria-hidden="true"
                           className={`mt-1 h-0.5 w-4 rounded-full transition-opacity duration-[450ms] ease-in-out ${
                             selected
-                              ? 'bg-[#4a5568] opacity-100'
+                              ? 'bg-ink opacity-100'
                               : 'opacity-0'
                           }`}
                         />
@@ -461,7 +542,7 @@ export function TripDetail({
           }`}
         >
           {!select.selectMode ? (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-1">
               <Summary
                 tripName={tripName}
                 expenses={expenses}
@@ -472,20 +553,36 @@ export function TripDetail({
                 onSelectCategory={switchSub}
                 selectedDay={isDailySpace ? detailDay : ''}
                 onSelectDay={isDailySpace ? selectHeatDay : undefined}
+                insightView={isDailySpace ? insightView : undefined}
+                onInsightViewChange={
+                  isDailySpace ? setInsightView : undefined
+                }
+                dateRange={isDailyHome ? dateRange : undefined}
               />
-              {/* 排序在汇总卡下、列表上，靠右，不抢图表切换 */}
-              <ExpenseSortToggle sortBy={sortBy} onToggle={toggleSortBy} />
+              <div className="flex justify-end py-0.5">
+                <ExpenseSortToggle sortBy={sortBy} onToggle={toggleSortBy} />
+              </div>
             </div>
           ) : null}
           <div className="flex flex-col">
             {(detailTx || detailSub || detailDay) &&
             filteredList.length === 0 ? (
-              <p
+              <div
                 key={`empty-${detailTx}-${detailSub}-${detailDay}`}
-                className="soft-enter text-sm font-light text-[#9ca3af]"
+                className="soft-enter"
               >
-                该筛选下暂无记录
-              </p>
+                <EmptyState
+                  illustration="leaf"
+                  title={
+                    detailDay ? '这一天还很安静' : '这里空空如也'
+                  }
+                  hint={
+                    detailDay
+                      ? '该日暂无流水记录'
+                      : '换个筛选，或者去记一笔吧'
+                  }
+                />
+              </div>
             ) : (
               <div
                 key={`list-${detailTx || 'all'}-${detailSub || 'all'}-${detailDay || 'day'}-${sortBy}`}
@@ -503,7 +600,7 @@ export function TripDetail({
                   onEnterSelect={select.enterSelectMode}
                 />
                 {filteredList.length > 0 ? (
-                  <p className="mt-6 mb-12 text-center text-xs text-[#b0b8c4]">
+                  <p className="mt-8 mb-12 text-center text-[11px] font-light tracking-wide text-stone-300/80">
                     没有更多记录了
                   </p>
                 ) : null}
@@ -538,7 +635,7 @@ export function TripDetail({
           void confirmBatchDelete()
         }}
       >
-        <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+        <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-mute-soft">
           确认删除选中的 {select.selectedCount} 笔账单吗？数据无法恢复。
         </p>
       </BatchDeleteConfirmModal>
@@ -548,6 +645,12 @@ export function TripDetail({
         tripName={tripName}
         expenses={expenses}
         onClose={() => setSettlementOpen(false)}
+      />
+
+      {/* 与 AppMain isDeleting 双保险：批量删时锁屏 */}
+      <BusyOverlay
+        open={select.batchDeleting}
+        message="正在清理数据，请稍候..."
       />
     </div>
   )

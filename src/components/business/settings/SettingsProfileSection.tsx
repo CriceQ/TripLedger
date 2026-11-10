@@ -11,7 +11,7 @@ import { LogOutIcon, PencilIcon } from '@/components/layout/icons'
 import { ChevronIcon } from '@/components/business/settings/settingsShared'
 
 const cardClass =
-  'rounded-2xl border border-gray-200/40 bg-white p-5 shadow-[0_4px_24px_rgba(0,0,0,0.02)]'
+  'rounded-2xl border border-hairline/40 bg-white p-5 shadow-paper'
 
 type SettingsProfileSectionProps = {
   busy: boolean
@@ -82,12 +82,12 @@ export default function SettingsProfileSection({
           onClick={openAccountMenu}
           aria-label="账户管理"
         >
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#eef2f7] text-lg font-medium text-[#4a5568]">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#eef2f7] text-lg font-medium text-ink">
             {avatarLetter}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-medium text-[#1e293b]">{userName}</p>
-            <p className="mt-1 truncate text-xs font-light text-[#94a3b8]">
+            <p className="truncate text-lg font-medium text-ink-deep">{userName}</p>
+            <p className="mt-1 truncate text-xs font-light text-mute">
               {email || '未登录'}
             </p>
           </div>
@@ -130,7 +130,7 @@ export default function SettingsProfileSection({
       >
         <div className="px-5 pb-2 pt-1">
           <input
-            className="h-11 w-full rounded-lg border border-[#d4d4cf]/80 bg-[#fafaf8] px-3 text-sm font-light text-[#4a5568] outline-none placeholder:text-[#9ca3af] focus:border-gray-400/40"
+            className="h-11 w-full rounded-lg border border-hairline/40 bg-paper px-3 text-sm font-light text-ink outline-none placeholder:text-mute-soft focus:border-ink-soft/40"
             placeholder="输入昵称"
             maxLength={32}
             value={nameDraft}
@@ -157,7 +157,7 @@ export default function SettingsProfileSection({
         confirmLabel="退出"
         cancelLabel="取消"
       >
-        <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+        <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-mute-soft">
           退出后将清除当前设备的登录状态与本地草稿，确定退出吗？
         </p>
       </CenterModal>

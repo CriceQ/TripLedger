@@ -89,11 +89,11 @@ export default function TimePicker({
         className={
           isBlock
             ? `flex min-h-11 w-full min-w-0 items-center gap-1.5 bg-transparent px-3 py-2.5 text-left text-sm font-light focus:outline-none active:opacity-70 ${
-                parsed ? 'text-[#37352f]' : 'text-[#9b9a97]'
+                parsed ? 'text-ink-body' : 'text-mute-warm-soft'
               }`
             : `flex h-8 w-full min-w-0 items-center border-b bg-transparent px-0 py-1 pr-6 text-left text-sm font-light transition-colors duration-500 ease-in-out focus:outline-none ${
-                open ? 'border-gray-400' : 'border-gray-200 focus:border-b-gray-400'
-              } ${parsed ? 'text-[#37352f]' : 'text-[#9b9a97]'}`
+                open ? 'border-ink-soft' : 'border-hairline/40 focus:border-b-ink-soft'
+              } ${parsed ? 'text-ink-body' : 'text-mute-warm-soft'}`
         }
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -104,7 +104,7 @@ export default function TimePicker({
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
-            className="h-3.5 w-3.5 shrink-0 text-[#94a3b8]"
+            className="h-3.5 w-3.5 shrink-0 text-mute"
             fill="none"
             stroke="currentColor"
             strokeWidth={1.5}
@@ -119,7 +119,7 @@ export default function TimePicker({
         <svg
           aria-hidden="true"
           viewBox="0 0 24 24"
-          className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9ca3af]"
+          className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-mute-soft"
           fill="none"
           stroke="currentColor"
           strokeWidth={1.5}
@@ -146,8 +146,8 @@ export default function TimePicker({
       >
         <div id={panelId} className="bg-white px-1 pt-1 pb-2">
           <div className="grid grid-cols-2 px-4 pb-1">
-            <p className="text-center text-xs font-light text-[#9ca3af]">小时</p>
-            <p className="text-center text-xs font-light text-[#9ca3af]">分钟</p>
+            <p className="text-center text-xs font-light text-mute-soft">小时</p>
+            <p className="text-center text-xs font-light text-mute-soft">分钟</p>
           </div>
           <WheelPickerWrapper className="bg-white">
             <WheelPicker

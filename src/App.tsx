@@ -50,10 +50,10 @@ function App() {
   let body: ReactNode
   if (versionBlocked) {
     // 一旦确认版本不匹配，立刻全屏拦截，不再等 auth、不挂登录页
-    body = <div className="mx-auto h-[100dvh] max-w-lg bg-[#f5f5f4]" />
+    body = <div className="mx-auto h-[100dvh] max-w-lg bg-canvas" />
   } else if (versionChecking || !auth.authReady) {
     body = (
-      <div className="mx-auto flex h-[100dvh] max-w-lg items-center justify-center bg-[#f5f5f4] text-sm font-light text-[#9b9a97]">
+      <div className="mx-auto flex h-[100dvh] max-w-lg items-center justify-center bg-canvas text-sm font-light text-mute-warm-soft">
         加载中…
       </div>
     )
@@ -79,7 +79,7 @@ function App() {
       </div>
     )
   } else {
-    body = <div className="mx-auto h-[100dvh] max-w-lg bg-[#f5f5f4]" />
+    body = <div className="mx-auto h-[100dvh] max-w-lg bg-canvas" />
   }
 
   return (

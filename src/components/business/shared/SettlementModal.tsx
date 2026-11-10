@@ -70,22 +70,22 @@ export default function SettlementModal({
     <CenterModal open={open} title="本次行程结算" onClose={onClose} showFooter={false}>
       <div className="max-h-[min(70vh,32rem)] space-y-5 overflow-y-auto px-5 pb-5 pt-2">
         {!hasData ? (
-          <p className="soft-enter py-6 text-center text-sm font-light text-[#9ca3af]">
+          <p className="soft-enter py-6 text-center text-sm font-light text-mute-soft">
             暂无账单可结算
           </p>
         ) : (
           <div className="soft-enter space-y-5">
             {/* 总支出 / 人均 */}
-            <div className="space-y-2 text-sm font-light text-[#4a5568]">
+            <div className="space-y-2 text-sm font-light text-ink">
               <p>
                 总支出：
-                <span className="font-medium tabular-nums text-[#1e293b]">{totalText}</span>
+                <span className="font-medium tabular-nums text-ink-deep">{totalText}</span>
               </p>
               {result.participantCount >= 2 && Object.keys(result.shareByCurrency).length > 0 ? (
                 <p>
                   人均应承担：
-                  <span className="font-medium tabular-nums text-[#1e293b]">{shareText}</span>
-                  <span className="text-[#94a3b8]">
+                  <span className="font-medium tabular-nums text-ink-deep">{shareText}</span>
+                  <span className="text-mute">
                     （{result.participantCount}人平摊）
                   </span>
                 </p>
@@ -94,7 +94,7 @@ export default function SettlementModal({
 
             {/* 各人已垫付 */}
             <div>
-              <p className="mb-2 text-[11px] font-light tracking-wide text-[#94a3b8]">
+              <p className="mb-2 text-[11px] font-light tracking-wide text-mute">
                 各人已垫付
               </p>
               <ul className="space-y-2.5">
@@ -103,8 +103,8 @@ export default function SettlementModal({
                   return (
                     <li key={payer.userId || payer.name}>
                       <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-sm font-light text-[#64748b]">{payer.name}</span>
-                        <span className="text-sm font-medium tabular-nums text-[#1e293b]">
+                        <span className="text-sm font-light text-ink-soft">{payer.name}</span>
+                        <span className="text-sm font-medium tabular-nums text-ink-deep">
                           {primary}
                         </span>
                       </div>
@@ -113,7 +113,7 @@ export default function SettlementModal({
                           {notes.map((note) => (
                             <p
                               key={note}
-                              className="text-[10px] font-light tabular-nums text-[#94a3b8]"
+                              className="text-[10px] font-light tabular-nums text-mute"
                             >
                               {note}
                             </p>
@@ -129,7 +129,7 @@ export default function SettlementModal({
             {/* 净收支 */}
             {result.balances.length > 0 ? (
               <div>
-                <p className="mb-2 text-[11px] font-light tracking-wide text-[#94a3b8]">
+                <p className="mb-2 text-[11px] font-light tracking-wide text-mute">
                   净收支（应收 / 应付）
                 </p>
                 <ul className="space-y-2">
@@ -140,13 +140,13 @@ export default function SettlementModal({
                         ? 'text-[#5a8f6a]'
                         : net.kind === 'pay'
                           ? 'text-[#c07878]'
-                          : 'text-[#94a3b8]'
+                          : 'text-mute'
                     return (
                       <li
                         key={bal.userId}
                         className="flex items-baseline justify-between gap-3"
                       >
-                        <span className="text-sm font-light text-[#64748b]">{bal.name}</span>
+                        <span className="text-sm font-light text-ink-soft">{bal.name}</span>
                         <span className={`text-sm font-medium tabular-nums ${color}`}>
                           {net.text}
                         </span>
@@ -158,22 +158,22 @@ export default function SettlementModal({
             ) : null}
 
             {/* 最简转账 */}
-            <div className="rounded-xl bg-[#f1f5f9]/90 px-4 py-3.5">
+            <div className="rounded-xl bg-line-soft/90 px-4 py-3.5">
               {result.transfers.length === 0 ? (
-                <p className="text-center text-base font-medium leading-relaxed text-[#4a5568]">
+                <p className="text-center text-base font-medium leading-relaxed text-ink">
                   {result.participantCount === 2
                     ? '哈哈，你们俩扯平啦！'
                     : '账已结清，无需转账'}
                 </p>
               ) : (
                 <div className="space-y-2.5">
-                  <p className="text-center text-[11px] font-light tracking-wide text-[#94a3b8]">
+                  <p className="text-center text-[11px] font-light tracking-wide text-mute">
                     最终结算方案（最简转账路径）
                   </p>
                   {result.transfers.map((transfer, index) => (
                     <p
                       key={`${transfer.fromUserId}-${transfer.toUserId}-${transfer.currency}-${index}`}
-                      className="text-center text-base font-medium leading-snug tracking-wide text-[#1e293b]"
+                      className="text-center text-base font-medium leading-snug tracking-wide text-ink-deep"
                     >
                       {transferConclusion(transfer)}
                     </p>
@@ -188,7 +188,7 @@ export default function SettlementModal({
           <button
             type="button"
             disabled={copying || !hasData}
-            className="w-full rounded-xl bg-[#4a5568] py-2.5 text-center text-sm font-light text-white transition-opacity active:opacity-80 disabled:opacity-40"
+            className="w-full rounded-xl bg-ink py-2.5 text-center text-sm font-light text-white transition-opacity active:opacity-80 disabled:opacity-40"
             onClick={() => void handleCopy()}
           >
             复制结算文本

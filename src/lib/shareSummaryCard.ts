@@ -26,7 +26,7 @@ export async function captureSummaryCardElement(element: HTMLElement): Promise<s
   const dataUrl = await toPng(element, {
     quality: 1,
     pixelRatio: 2,
-    backgroundColor: '#fafaf8',
+    backgroundColor: '#fafaf8', // theme.paper
     cacheBust: true,
     style: {
       transform: 'scale(1)',

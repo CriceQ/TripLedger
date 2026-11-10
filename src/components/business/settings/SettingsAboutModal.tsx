@@ -44,7 +44,7 @@ function ChevronTiny() {
     <svg
       aria-hidden="true"
       viewBox="0 0 20 20"
-      className="h-3.5 w-3.5 shrink-0 text-[#9ca3af]"
+      className="h-3.5 w-3.5 shrink-0 text-mute-soft"
       fill="none"
       stroke="currentColor"
       strokeWidth={1.5}
@@ -56,8 +56,8 @@ function ChevronTiny() {
 
 const rowClass =
   'flex w-full items-center justify-between gap-3 py-3.5 text-left active:opacity-70'
-const labelClass = 'text-sm font-light text-[#4a5568]'
-const trailingClass = 'flex items-center gap-1 text-xs font-light text-[#9ca3af]'
+const labelClass = 'text-sm font-light text-ink'
+const trailingClass = 'flex items-center gap-1 text-xs font-light text-mute-soft'
 
 /**
  * @description 居中关于弹窗：检查更新 / 开源 / 开发者。
@@ -95,18 +95,18 @@ export default function SettingsAboutModal({
     >
       <div className="px-5 pt-5 pb-2">
         <div className="space-y-1 text-center">
-          <p className="text-base font-light tracking-wide text-[#4a5568]">
+          <p className="text-base font-light tracking-wide text-ink">
             拾旅 TripLedger
           </p>
-          <p className="text-[11px] font-light tabular-nums text-[#94a3b8]">
+          <p className="text-[11px] font-light tabular-nums text-mute">
             {versionLabel}
           </p>
         </div>
 
-        <div className="mt-5 border-t border-gray-100">
+        <div className="mt-5 border-t border-line-soft">
           <button
             type="button"
-            className={`${rowClass} border-b border-gray-100 disabled:opacity-60`}
+            className={`${rowClass} border-b border-line-soft disabled:opacity-60`}
             disabled={updateBusy}
             onClick={() => {
               void onCheckUpdate()
@@ -118,7 +118,7 @@ export default function SettingsAboutModal({
 
           <button
             type="button"
-            className={`${rowClass} border-b border-gray-100`}
+            className={`${rowClass} border-b border-line-soft`}
             onClick={() => {
               void openOpenSourceRepo()
             }}
@@ -136,7 +136,7 @@ export default function SettingsAboutModal({
           </div>
         </div>
 
-        <p className="pt-3 pb-1 text-center text-[10px] font-light leading-relaxed text-[#94a3b8]">
+        <p className="pt-3 pb-1 text-center text-[10px] font-light leading-relaxed text-mute">
           基于 MIT 协议开源 · 仅供学习与个人使用
         </p>
       </div>

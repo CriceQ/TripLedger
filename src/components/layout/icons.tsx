@@ -211,6 +211,27 @@ export function LogOutIcon({ className = LINE_ICON }: { className?: string }) {
   )
 }
 
+/** 流水按日筛选入口：极简线框日历 */
+export function CalendarLineIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+      <path d="M8 3.5v3" />
+      <path d="M16 3.5v3" />
+      <path d="M3.5 10h17" />
+    </svg>
+  )
+}
+
 /** 列表双排序切换旁的上下箭头；flipped 时旋转示意当前模式 */
 export function SortArrowIcon({ flipped = false }: { flipped?: boolean }) {
   return (

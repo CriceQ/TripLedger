@@ -40,10 +40,10 @@ export default function DailyExpenseLegend({
               className="h-1.5 w-1.5 shrink-0 rounded-full"
               style={{ backgroundColor: row.fill }}
             />
-            <span className="text-[11px] font-light text-[#787774]">
+            <span className="text-[11px] font-light text-mute-warm">
               {row.category}
             </span>
-            <span className="text-[11px] font-medium tabular-nums text-[#94a3b8]">
+            <span className="text-[11px] font-medium tabular-nums text-mute">
               {pct}%
             </span>
           </button>

@@ -125,14 +125,17 @@ export function useAppNavigation() {
 
     // 优先级 3：足迹里正在编辑或记一笔。先回到列表侧，而不是退出应用。
     if (editingIdRef.current || listComposerRef.current) {
+      const active = document.activeElement
+      if (active instanceof HTMLElement) active.blur()
       setEditingId(null)
       setListComposer(false)
+      setSelectedTrip(null)
       setActiveTab('list')
       window.scrollTo({ top: 0 })
       return
     }
 
-    // 优先级 4：正在看某条行程详情。从记账跳入则回记账；否则回足迹列表。
+    // 优先级 4：正在看某条旅行行程详情。从记账跳入则回记账；否则回足迹列表。
     if (selectedTripRef.current) {
       const returnTo = detailReturnTabRef.current
       setSelectedTrip(null)
@@ -259,7 +262,7 @@ export function useAppNavigation() {
   }, [])
 
   /**
-   * 底栏切 Tab。离开足迹时收起编辑和行程详情，并按 root / tab / detail 改写历史，让返回键和底栏一致。
+   * 底栏切 Tab。离开明细时收起编辑和二级详情，并按 root / tab / detail 改写历史。
    */
   function handleTabChange(tab: TabId) {
     // 切 Tab 前先退出多选，避免带着选中态跨页
@@ -297,7 +300,7 @@ export function useAppNavigation() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  /** 打开行程详情，并压一条 detail 历史，使系统返回能先关掉详情。 */
+  /** 打开旅行行程详情，并压一条 detail 历史，使系统返回能先关掉详情。 */
   function openTrip(tripName: string) {
     setEditingId(null)
     setListComposer(false)
@@ -324,6 +327,17 @@ export function useAppNavigation() {
     window.scrollTo({ top: 0 })
   }
 
+  /**
+   * 从记账页统计条进入日常明细：切到明细 Tab 直接看流水/统计（无二级套娃）。
+   */
+  function openDailyLedgerFromEntry() {
+    setEditingId(null)
+    setListComposer(false)
+    setSelectedTrip(null)
+    setDetailReturnTab(null)
+    handleTabChange('list')
+  }
+
   /** 关闭行程详情。从记账跳入则回记账；否则收成足迹 Tab 再压 guard。 */
   function closeTrip() {
     const returnTo = detailReturnTab
@@ -343,10 +357,16 @@ export function useAppNavigation() {
 
   /** 取消足迹里的编辑或记一笔，回到列表，不改账单。 */
   function handleCancelListForm() {
+    const active = document.activeElement
+    if (active instanceof HTMLElement) active.blur()
     setEditingId(null)
     setListComposer(false)
+    // 日常若误留 selectedTrip（占位名），清掉以免壳层 unlock
+    setSelectedTrip(null)
     setActiveTab('list')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({ top: 0 })
+    document.documentElement.scrollTop = 0
+    document.body.scrollTop = 0
   }
 
   /**
@@ -390,6 +410,7 @@ export function useAppNavigation() {
     handleTabChange,
     openTrip,
     openTripFromEntry,
+    openDailyLedgerFromEntry,
     closeTrip,
     handleCancelListForm,
     openEntryWithCopy,

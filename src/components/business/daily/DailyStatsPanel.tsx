@@ -22,6 +22,7 @@ import { buildDailyServerChartBundle } from '@/utils/dailyStatsSummary'
 import { ensureGlobalExchangeRates } from '@/utils/fetchExchangeRate'
 
 type Props = {
+  spaceId: string | null
   expenses: Expense[]
   summary: DailySummaryPayload | null
   dateRange: DateRange
@@ -39,6 +40,7 @@ const TX_TABS = [
 
 /** @description 统计：服务端 summary 喂图表；≤31 天明细喂排行 */
 export default function DailyStatsPanel({
+  spaceId,
   expenses,
   summary,
   dateRange,
@@ -132,7 +134,7 @@ export default function DailyStatsPanel({
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
-            className="relative shrink-0 overflow-hidden rounded-full border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-light text-[#64748b] transition-opacity active:opacity-80"
+            className="relative shrink-0 overflow-hidden rounded-full border border-line bg-white px-3 py-1.5 text-xs font-light text-ink-soft transition-opacity active:opacity-80"
             onClick={() => setRangeOpen(true)}
           >
             <AnimatePresence mode="wait" initial={false}>
@@ -151,7 +153,7 @@ export default function DailyStatsPanel({
           {subCategory || selectedDay ? (
             <button
               type="button"
-              className="text-xs font-light text-[#94a3b8] transition-opacity active:opacity-70"
+              className="text-xs font-light text-mute transition-opacity active:opacity-70"
               onClick={() => {
                 setSubCategory('')
                 setSelectedDay('')
@@ -172,8 +174,8 @@ export default function DailyStatsPanel({
                 type="button"
                 className={`relative flex min-h-9 flex-1 flex-col items-center justify-end pb-1.5 text-[13px] font-light tracking-tight transition-colors duration-[450ms] ease-in-out ${
                   selected
-                    ? 'font-medium text-[#4a5568]'
-                    : 'text-[#9ca3af]'
+                    ? 'font-medium text-ink'
+                    : 'text-mute-soft'
                 }`}
                 onClick={() => switchTx(tab.value)}
               >
@@ -181,7 +183,7 @@ export default function DailyStatsPanel({
                 <span
                   aria-hidden="true"
                   className={`mt-1 h-0.5 w-4 rounded-full transition-opacity duration-[450ms] ease-in-out ${
-                    selected ? 'bg-[#4a5568] opacity-100' : 'opacity-0'
+                    selected ? 'bg-ink opacity-100' : 'opacity-0'
                   }`}
                 />
               </button>
@@ -212,9 +214,14 @@ export default function DailyStatsPanel({
               dateRange={dateRange}
               serverBundle={serverBundle}
             />
-            {/* 长区间不拉明细：排行仅短区间展示 */}
-            {txFilter !== 'income' && dayChartsOk ? (
-              <DailyExpenseRank expenses={rankedSource} onEdit={onEdit} />
+            {/* 支出排行：短区间用本地明细 Top5；长区间走服务端金额分页 */}
+            {txFilter !== 'income' ? (
+              <DailyExpenseRank
+                spaceId={spaceId}
+                dateRange={dateRange}
+                expenses={dayChartsOk ? rankedSource : []}
+                onEdit={onEdit}
+              />
             ) : null}
           </>
         )}

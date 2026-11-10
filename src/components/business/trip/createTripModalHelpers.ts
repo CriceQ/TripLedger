@@ -1,7 +1,7 @@
 /** @file 新建行程弹窗的纯函数与滚轮选项 */
 
 export const CREATE_TRIP_LINE_FIELD =
-  'w-full min-w-0 border-b border-[#d4d4cf]/80 bg-transparent px-0 py-1.5 font-light text-[#4a5568] focus:outline-none focus:border-b-gray-400'
+  'w-full min-w-0 border-b border-hairline/40 bg-transparent px-0 py-1.5 font-light text-ink focus:outline-none focus:border-b-ink-soft'
 
 export const YEAR_OPTIONS = Array.from({ length: 11 }, (_, i) => {
   const y = String(2020 + i)
@@ -57,6 +57,28 @@ export function monthlyDailyName(year: string, month: string, cityLabel = '') {
   const place = stripTripPeriodSuffix(cityLabel)
   const city = bareCityName(place) || place
   return city ? `${city}${period}` : period
+}
+
+/** @description 本月默认日常行程名（无城市）：如「2026年11月日常」 */
+export function currentMonthlyDailyTripName(): string {
+  const { year, month } = currentYearMonth()
+  return monthlyDailyName(year, month, '')
+}
+
+/**
+ * @description 在已有行程里找本月日常账（精确名优先，其次后缀匹配）。
+ */
+export function findCurrentMonthDailyTrip(
+  trips: readonly string[],
+): string | null {
+  const exact = currentMonthlyDailyTripName()
+  const trimmed = trips.map((name) => name.trim()).filter(Boolean)
+  if (trimmed.includes(exact)) return exact
+  const suffix = exact
+  const hit = trimmed.find(
+    (name) => name === suffix || name.endsWith(suffix) || name.includes(suffix),
+  )
+  return hit ?? null
 }
 
 /**

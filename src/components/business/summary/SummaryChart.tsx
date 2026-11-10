@@ -13,6 +13,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import EmptyState from '@/components/ui/EmptyState'
 import { getCategoryColor } from '@/config/theme'
 import { formatAmountWithCurrency } from '@/utils/currencyDisplay'
 import type { CurrencyDisplayMode } from '@/utils/currencyDisplay'
@@ -104,9 +105,12 @@ export default function SummaryChart({
     return (
       <div className="mt-3 flex w-full flex-col items-center justify-center">
         {categoryChartData.length === 0 ? (
-          <p className="flex h-[140px] items-center justify-center text-sm font-light text-[#c4c0ba]">
-            暂无分类数据
-          </p>
+          <EmptyState
+            compact
+            illustration="leaf"
+            title="还没有分类数据"
+            className="h-[140px] py-4"
+          />
         ) : (
           <div className="flex w-full flex-col items-center gap-5">
             {/* 苹果风圆环：间隙 + 圆角端头 */}
@@ -145,7 +149,7 @@ export default function SummaryChart({
                 <button
                   key={row.category}
                   type="button"
-                  className="inline-flex items-center gap-1.5 text-xs text-[#4a5568] transition-opacity active:opacity-70"
+                  className="inline-flex items-center gap-1.5 text-xs text-ink transition-opacity active:opacity-70"
                   onClick={() => {
                     if (isAll) onSelectCategory(row.category)
                   }}
@@ -175,9 +179,12 @@ export default function SummaryChart({
     return (
       <div className="pointer-events-none mt-2 h-[180px] w-full select-none [-webkit-tap-highlight-color:transparent] [&_svg]:outline-none">
         {categoryChartData.length === 0 ? (
-          <p className="flex h-full items-center justify-center text-sm font-light text-[#c4c0ba]">
-            暂无分类数据
-          </p>
+          <EmptyState
+            compact
+            illustration="leaf"
+            title="还没有分类数据"
+            className="h-full py-4"
+          />
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
@@ -192,7 +199,7 @@ export default function SummaryChart({
               </defs>
               <XAxis
                 dataKey="category"
-                tick={{ fill: '#9ca3af', fontSize: 11 }}
+                tick={{ fill: '#9ca3af', fontSize: 11 }} /* theme.muteSoft */
                 axisLine={false}
                 tickLine={false}
                 interval={0}

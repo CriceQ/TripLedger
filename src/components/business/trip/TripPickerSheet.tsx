@@ -60,7 +60,7 @@ export default function TripPickerSheet({
           <div className="px-5 pb-3">
             <button
               type="button"
-              className="min-h-11 w-full rounded-xl border border-[#4a5568]/25 bg-[#4a5568]/10 text-sm font-light text-[#4a5568] transition-opacity active:opacity-70"
+              className="min-h-11 w-full rounded-xl border border-ink/25 bg-ink/10 text-sm font-light text-ink transition-opacity active:opacity-70"
               onClick={onCreate}
             >
               + 新建行程
@@ -70,7 +70,7 @@ export default function TripPickerSheet({
 
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           {trips.length === 0 ? (
-            <p className="px-5 py-10 text-center text-sm font-light text-[#787774]">还没有行程</p>
+            <p className="px-5 py-10 text-center text-sm font-light text-mute-warm">还没有行程</p>
           ) : (
             <ul className="space-y-0.5">
               {[...trips].sort(compareTripNamesByPeriodDesc).map((name) => {
@@ -81,19 +81,19 @@ export default function TripPickerSheet({
                     <button
                       type="button"
                       className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 text-left ${
-                        selected ? 'bg-[#4a5568]/10' : 'hover:bg-[#faf6f0]'
+                        selected ? 'bg-ink/10' : 'hover:bg-[#faf6f0]'
                       }`}
                       onClick={() => onSelect(name)}
                     >
                       <span
                         className={`min-w-0 truncate text-base font-light ${
-                          selected ? 'text-[#37352f]' : 'text-[#787774]'
+                          selected ? 'text-ink-body' : 'text-mute-warm'
                         }`}
                       >
                         {tripCity(name)}
                       </span>
                       {period ? (
-                        <span className="shrink-0 text-xs font-light text-[#9ca3af]">{period}</span>
+                        <span className="shrink-0 text-xs font-light text-mute-soft">{period}</span>
                       ) : null}
                     </button>
                   </li>

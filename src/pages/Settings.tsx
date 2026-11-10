@@ -28,11 +28,11 @@ export default function Settings({ onLogout }: SettingsProps) {
   return (
     <div className="space-y-6">
       <header
-        className="sticky top-0 z-40 bg-[#f5f5f4] px-6 pb-2"
+        className="sticky top-0 z-40 bg-canvas px-6 pb-2"
         style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 0.5rem)' }}
       >
-        <h1 className="font-sans text-2xl font-extralight tracking-wide text-[#4a5568]">设置</h1>
-        <p className="mt-1 text-xs font-light text-[#9ca3af]">个人中心</p>
+        <h1 className="font-sans text-2xl font-extralight tracking-wide text-ink">设置</h1>
+        <p className="mt-1 text-xs font-light text-mute-soft">个人中心</p>
       </header>
 
       <div className="space-y-6 px-6 pb-10">

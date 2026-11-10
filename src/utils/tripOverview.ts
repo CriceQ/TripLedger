@@ -85,8 +85,11 @@ export function buildTripOverview(
   const trip = tripName?.trim()
   // 空白行程名视为未选择，调用方得到 null 而不是一张 0 笔的空卡片。
   if (!trip) return null
-  const list = expenses.filter((expense) => expense.tripName.trim() === trip)
   const isDaily = spaceType === 'daily'
+  // 日常：调用方已按账本/时间范围筛好，不再按 tripName 切（兼容旧月度行程名）
+  const list = isDaily
+    ? expenses
+    : expenses.filter((expense) => expense.tripName.trim() === trip)
 
   const expenseByCurrency = new Map<string, number>()
   const incomeByCurrency = new Map<string, number>()

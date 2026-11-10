@@ -14,6 +14,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import EmptyState from '@/components/ui/EmptyState'
 import {
   buildMonthCompareRowsInRange,
   type MonthCompareRow,
@@ -235,7 +236,7 @@ export default function DailyMonthCompare({
         isIncome ? (
           <p
             key={selected.key}
-            className="soft-enter text-center text-sm font-medium tabular-nums tracking-tight text-[#334155]"
+            className="soft-enter text-center text-sm font-medium tabular-nums tracking-tight text-ink-deep"
           >
             {selected.label}：总收入{' '}
             {formatAmountWithCurrency(
@@ -249,7 +250,7 @@ export default function DailyMonthCompare({
             key={selected.key}
             className="soft-enter flex flex-col items-center gap-1 text-center"
           >
-            <p className="text-sm font-medium tabular-nums tracking-tight text-[#334155]">
+            <p className="text-sm font-medium tabular-nums tracking-tight text-ink-deep">
               {selected.label}总支出{' '}
               {formatAmountWithCurrency(
                 selected.expenseTotal,
@@ -257,7 +258,7 @@ export default function DailyMonthCompare({
                 currencyMode,
               )}
             </p>
-            <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-[11px] font-light tabular-nums text-[#94a3b8]">
+            <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-[11px] font-light tabular-nums text-mute">
               <span>
                 收入{' '}
                 {formatAmountWithCurrency(
@@ -268,7 +269,7 @@ export default function DailyMonthCompare({
               </span>
               {monthTip?.kind === 'solo' ? (
                 <>
-                  <span aria-hidden className="text-[#d1d5db]">
+                  <span aria-hidden className="text-mute">
                     ·
                   </span>
                   <span className="inline-flex items-center gap-1">
@@ -294,9 +295,12 @@ export default function DailyMonthCompare({
           </div>
         )
       ) : (
-        <p className="text-center text-[11px] font-light text-[#c4c0ba]">
-          该时间范围暂无记账
-        </p>
+        <EmptyState
+          compact
+          illustration="calendar"
+          title="这段时间还很安静"
+          hint="该时间范围暂无记账"
+        />
       )}
     </div>
   )

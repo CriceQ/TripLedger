@@ -11,10 +11,10 @@ import {
 } from '@/components/business/auth/authIcons'
 
 export const authFieldClass =
-  'w-full min-w-0 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-3 text-sm font-light text-[#4a5568] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-[#cbd5e1] focus:border-[#4a5568] focus:bg-white'
+  'w-full min-w-0 rounded-xl border border-line bg-paper px-3.5 py-3 text-sm font-light text-ink outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-mute focus:border-ink focus:bg-white'
 
 const eyeBtn =
-  'absolute right-2.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#94a3b8] transition-opacity active:opacity-60'
+  'absolute right-2.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-mute transition-opacity active:opacity-60'
 
 type AuthFieldProps = {
   label: string
@@ -24,7 +24,7 @@ type AuthFieldProps = {
 export function AuthField({ label, children }: AuthFieldProps) {
   return (
     <label className="block space-y-1.5">
-      <span className="text-xs font-light text-[#787774]">{label}</span>
+      <span className="text-xs font-light text-mute-warm">{label}</span>
       {children}
     </label>
   )
@@ -90,7 +90,7 @@ export function AuthSubmitButton({
   const locked = busy || succeeded
   return (
     <button
-      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#4a5568] to-[#3b4252] px-5 text-sm font-light text-white transition-[transform,opacity] duration-150 active:scale-[0.98] active:opacity-80 disabled:opacity-60"
+      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-ink to-[#3b4252] px-5 text-sm font-light text-white transition-[transform,opacity] duration-150 active:scale-[0.98] active:opacity-80 disabled:opacity-60"
       type="submit"
       disabled={locked}
     >
@@ -118,13 +118,13 @@ type AuthSwitchLinkProps = {
 export function AuthSwitchLink({ prefix, action, disabled, onClick }: AuthSwitchLinkProps) {
   return (
     <button
-      className="min-h-10 w-full text-sm font-light text-[#64748b] transition-opacity active:opacity-70 disabled:opacity-50"
+      className="min-h-10 w-full text-sm font-light text-ink-soft transition-opacity active:opacity-70 disabled:opacity-50"
       type="button"
       disabled={disabled}
       onClick={onClick}
     >
       {prefix}
-      <span className="font-medium text-[#4a5568]">{action}</span>
+      <span className="font-medium text-ink">{action}</span>
     </button>
   )
 }
@@ -137,7 +137,7 @@ type AuthServerLinkProps = {
 export function AuthServerLink({ disabled, onClick }: AuthServerLinkProps) {
   return (
     <button
-      className="flex min-h-9 w-full items-center justify-center gap-1.5 text-[11px] font-light text-[#94a3b8] transition-opacity active:opacity-70 disabled:opacity-50"
+      className="flex min-h-9 w-full items-center justify-center gap-1.5 text-[11px] font-light text-mute transition-opacity active:opacity-70 disabled:opacity-50"
       type="button"
       disabled={disabled}
       onClick={onClick}
@@ -159,14 +159,14 @@ type AuthShellProps = {
 export function AuthShell({ subtitle, notice, children, compact = false }: AuthShellProps) {
   return (
     <div
-      className={`mx-auto flex min-h-screen max-w-lg flex-col bg-[#f5f5f4] px-6 text-[#4a5568] ${
+      className={`mx-auto flex min-h-screen max-w-lg flex-col bg-canvas px-6 text-ink ${
         compact ? 'justify-start pt-[12vh] pb-8' : 'justify-start pt-[16vh] pb-8'
       }`}
     >
       <h1 className="text-center text-2xl font-extralight tracking-wide">拾旅</h1>
-      <p className="mt-2 text-center text-sm font-light text-[#787774]">{subtitle}</p>
+      <p className="mt-2 text-center text-sm font-light text-mute-warm">{subtitle}</p>
       {notice}
-      <div className="mt-6 rounded-2xl border border-[#e8e8e3]/90 bg-white/80 p-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] transition-[transform,box-shadow] duration-300 ease-out focus-within:scale-[1.01] focus-within:shadow-[0_10px_28px_rgba(55,53,47,0.08)]">
+      <div className="mt-6 rounded-2xl border border-hairline/40/90 bg-white/80 p-5 shadow-paper transition-[transform,box-shadow] duration-300 ease-out focus-within:scale-[1.01] focus-within:shadow-[0_10px_28px_rgba(55,53,47,0.08)]">
         {children}
       </div>
     </div>

@@ -11,15 +11,15 @@ export default function CrossSpaceStatsEntryCard({ onClick }: Props) {
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center justify-between rounded-2xl border border-[#d4d4cf]/50 bg-white px-4 py-3 text-left transition-opacity active:opacity-70"
+      className="flex w-full items-center justify-between rounded-2xl border border-hairline/50 bg-white px-4 py-3 text-left transition-opacity active:opacity-70"
     >
       <div className="min-w-0">
-        <p className="text-sm font-light text-[#4a5568]">全局数据统计</p>
-        <p className="mt-0.5 text-[11px] font-light text-[#9ca3af]">
+        <p className="text-sm font-light text-ink">全局数据统计</p>
+        <p className="mt-0.5 text-[11px] font-light text-mute-soft">
           查看所有账本汇总
         </p>
       </div>
-      <span className="shrink-0 text-sm font-light text-[#c4c0ba]" aria-hidden>
+      <span className="shrink-0 text-sm font-light text-mute-warm-soft" aria-hidden>
         ›
       </span>
     </button>

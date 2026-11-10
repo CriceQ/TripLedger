@@ -19,7 +19,7 @@ export default function LocateCityButton({
       type="button"
       aria-label={locating ? '定位中' : '获取当前城市'}
       disabled={disabled || locating}
-      className="absolute bottom-1.5 right-0 flex h-7 w-7 items-center justify-center text-[#94a3b8] transition-opacity active:opacity-70 disabled:opacity-40"
+      className="absolute bottom-1.5 right-0 flex h-7 w-7 items-center justify-center text-mute transition-opacity active:opacity-70 disabled:opacity-40"
       onMouseDown={(event) => {
         event.preventDefault()
         event.stopPropagation()

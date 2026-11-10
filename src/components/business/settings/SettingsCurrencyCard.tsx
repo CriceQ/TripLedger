@@ -187,10 +187,10 @@ export default function SettingsCurrencyCard() {
       >
         <div className="space-y-5 px-5 pb-5 pt-1">
           <div>
-            <p className="mb-1 text-[11px] font-light tracking-wide text-[#94a3b8]">
+            <p className="mb-1 text-[11px] font-light tracking-wide text-mute">
               默认记账币种
             </p>
-            <p className="mb-2.5 text-[10px] font-light text-[#cbd5e1]">
+            <p className="mb-2.5 text-[10px] font-light text-mute">
               记一笔时默认选中的币种（可临时改成日元等）
             </p>
             <div className="flex flex-wrap gap-2">
@@ -202,8 +202,8 @@ export default function SettingsCurrencyCard() {
                     type="button"
                     className={`rounded-full border px-3 py-1.5 text-sm font-light transition-opacity active:opacity-70 ${
                       selected
-                        ? 'border-[#4a5568]/40 bg-[#4a5568]/10 text-[#4a5568]'
-                        : 'border-[#d4d4cf]/80 text-[#787774]'
+                        ? 'border-ink/40 bg-ink/10 text-ink'
+                        : 'border-hairline/40 text-mute-warm'
                     }`}
                     onClick={() => setTempCurrency(currency)}
                   >
@@ -214,11 +214,11 @@ export default function SettingsCurrencyCard() {
             </div>
           </div>
 
-          <div className="border-t border-[#f1f5f9] pt-4">
-            <p className="mb-1 text-[11px] font-light tracking-wide text-[#94a3b8]">
+          <div className="border-t border-line-soft pt-4">
+            <p className="mb-1 text-[11px] font-light tracking-wide text-mute">
               基准币种（折算用）
             </p>
-            <p className="mb-2.5 text-[10px] font-light text-[#cbd5e1]">
+            <p className="mb-2.5 text-[10px] font-light text-mute">
               通常为本国货币；外币账单会按汇率折算到此币种显示
             </p>
             <div className="flex flex-wrap gap-2">
@@ -230,8 +230,8 @@ export default function SettingsCurrencyCard() {
                     type="button"
                     className={`rounded-full border px-3 py-1.5 text-sm font-light transition-opacity active:opacity-70 ${
                       selected
-                        ? 'border-[#4a5568]/40 bg-[#4a5568]/10 text-[#4a5568]'
-                        : 'border-[#d4d4cf]/80 text-[#787774]'
+                        ? 'border-ink/40 bg-ink/10 text-ink'
+                        : 'border-hairline/40 text-mute-warm'
                     }`}
                     onClick={() => setTempBaseCurrency(currency)}
                   >
@@ -242,13 +242,13 @@ export default function SettingsCurrencyCard() {
             </div>
           </div>
 
-          <div className="border-t border-[#f1f5f9] pt-4">
+          <div className="border-t border-line-soft pt-4">
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-light tracking-wide text-[#94a3b8]">
+                <p className="text-[11px] font-light tracking-wide text-mute">
                   全局汇率（1 外币 = N {tempBaseCurrency}）
                 </p>
-                <p className="mt-0.5 text-[10px] font-light text-[#cbd5e1]">
+                <p className="mt-0.5 text-[10px] font-light text-mute">
                   {ratesMeta.day
                     ? `缓存日 ${ratesMeta.day}${
                         ratesMeta.base ? ` · 基准 ${ratesMeta.base}` : ''
@@ -259,7 +259,7 @@ export default function SettingsCurrencyCard() {
               <button
                 type="button"
                 disabled={ratesBusy}
-                className="shrink-0 rounded-full border border-[#d4d4cf]/80 px-2.5 py-1 text-[11px] font-light text-[#64748b] transition-opacity active:opacity-70 disabled:opacity-40"
+                className="shrink-0 rounded-full border border-hairline/40 px-2.5 py-1 text-[11px] font-light text-ink-soft transition-opacity active:opacity-70 disabled:opacity-40"
                 onClick={() => {
                   void refreshGlobalRates()
                 }}
@@ -271,12 +271,12 @@ export default function SettingsCurrencyCard() {
               {CURRENCIES.filter((code) => code !== tempBaseCurrency).map((code) => (
                 <div
                   key={code}
-                  className="flex items-baseline gap-1.5 text-sm font-light text-[#787774]"
+                  className="flex items-baseline gap-1.5 text-sm font-light text-mute-warm"
                 >
                   <span className="w-10 shrink-0 tabular-nums">{code}</span>
-                  <span className="shrink-0 text-[#cbd5e1]">=</span>
+                  <span className="shrink-0 text-mute">=</span>
                   <input
-                    className="min-w-0 flex-1 appearance-none border-b border-[#e2e8f0] bg-transparent px-0.5 py-0.5 text-sm font-light tabular-nums text-[#4a5568] outline-none placeholder:text-[#cbd5e1] focus:border-[#94a3b8] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    className="min-w-0 flex-1 appearance-none border-b border-line bg-transparent px-0.5 py-0.5 text-sm font-light tabular-nums text-ink outline-none placeholder:text-mute focus:border-mute [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     type="number"
                     inputMode="decimal"
                     step="any"
@@ -291,7 +291,7 @@ export default function SettingsCurrencyCard() {
                       }))
                     }}
                   />
-                  <span className="shrink-0 tabular-nums text-[#94a3b8]">
+                  <span className="shrink-0 tabular-nums text-mute">
                     {tempBaseCurrency}
                   </span>
                 </div>
@@ -299,8 +299,8 @@ export default function SettingsCurrencyCard() {
             </div>
           </div>
 
-          <div className="border-t border-[#f1f5f9] pt-4">
-            <p className="mb-2.5 text-[11px] font-light tracking-wide text-[#94a3b8]">
+          <div className="border-t border-line-soft pt-4">
+            <p className="mb-2.5 text-[11px] font-light tracking-wide text-mute">
               金额旁显示
             </p>
             <ul className="flex flex-col">
@@ -325,14 +325,14 @@ export default function SettingsCurrencyCard() {
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      className={`flex w-full items-center justify-between border-b border-[#f1f5f9] py-3.5 text-left last:border-b-0 active:opacity-70 ${
-                        selected ? 'bg-[#f8fafc]/80' : ''
+                      className={`flex w-full items-center justify-between border-b border-line-soft py-3.5 text-left last:border-b-0 active:opacity-70 ${
+                        selected ? 'bg-paper/80' : ''
                       }`}
                       onClick={() => setTempDisplayMode(option.value)}
                     >
                       <span
                         className={`min-w-0 text-sm font-light ${
-                          selected ? 'text-[#1e293b]' : 'text-[#787774]'
+                          selected ? 'text-ink-deep' : 'text-mute-warm'
                         }`}
                       >
                         {option.label}
@@ -341,8 +341,8 @@ export default function SettingsCurrencyCard() {
                         <span
                           className={`text-sm tabular-nums ${
                             selected
-                              ? 'font-medium text-[#4a5568]'
-                              : 'font-light text-[#94a3b8]'
+                              ? 'font-medium text-ink'
+                              : 'font-light text-mute'
                           }`}
                         >
                           {option.preview}
@@ -358,7 +358,7 @@ export default function SettingsCurrencyCard() {
 
           <button
             type="button"
-            className="w-full rounded-xl bg-[#4a5568] py-2.5 text-center text-sm font-light text-white transition-opacity active:opacity-80"
+            className="w-full rounded-xl bg-ink py-2.5 text-center text-sm font-light text-white transition-opacity active:opacity-80"
             onClick={commitMoneyModal}
           >
             完成

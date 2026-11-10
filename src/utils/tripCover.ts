@@ -142,7 +142,17 @@ function cleanCityLabel(raw: string): string {
 export function splitTripName(name: string): { city: string; period: string } {
   const match = /^(.*?)(\d{4}年\d{1,2}月)(日常)?\s*$/.exec(name.trim())
   if (!match) return { city: cleanCityLabel(name), period: '' }
-  return { city: cleanCityLabel(match[1]), period: match[2] }
+  const placeRaw = match[1].trim()
+  const period = match[2]
+  const daily = Boolean(match[3])
+  // 无城市的日常月账：主标题用「2026年11月」，副标题「日常」
+  if (!placeRaw && daily) {
+    return { city: period, period: '日常' }
+  }
+  if (!placeRaw) {
+    return { city: period, period: '' }
+  }
+  return { city: cleanCityLabel(placeRaw), period }
 }
 
 /**

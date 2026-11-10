@@ -107,10 +107,10 @@ export default function LocationField({
   return (
     <div ref={rootRef} className="relative block">
       <input
-        className={`w-full min-w-0 border-b bg-transparent py-1.5 font-light text-[#4a5568] transition-colors duration-500 ease-in-out placeholder:font-light placeholder:text-[#9ca3af] focus:outline-none ${
+        className={`w-full min-w-0 border-b bg-transparent py-1.5 font-light text-ink transition-colors duration-500 ease-in-out placeholder:font-light placeholder:text-mute-soft focus:outline-none ${
           // 有值时预留清除按钮宽度，防止文字与「清除」重叠。
           value ? 'pr-12' : 'pr-0'
-        } ${open ? 'border-[#4a5568]' : 'border-[#d4d4cf] focus:border-b-gray-400'}`}
+        } ${open ? 'border-ink' : 'border-hairline/40 focus:border-b-ink-soft'}`}
         type="text"
         role="combobox"
         aria-autocomplete="list"
@@ -128,7 +128,7 @@ export default function LocationField({
       {value ? (
         <button
           type="button"
-          className="absolute top-1/2 right-0 -translate-y-1/2 text-xs font-light text-[#9ca3af]"
+          className="absolute top-1/2 right-0 -translate-y-1/2 text-xs font-light text-mute-soft"
           onClick={() => {
             onChange('')
             setOpen(false)
@@ -149,15 +149,15 @@ export default function LocationField({
                 role="option"
                 aria-selected={selected}
                 className={`flex min-h-11 w-full items-center justify-between gap-3 border-b border-transparent px-3 text-left text-base font-light focus:outline-none ${
-                  selected ? 'text-[#37352f]' : 'text-[#787774]'
-                } ${active ? 'border-b-[#4a5568]/40' : ''}`}
+                  selected ? 'text-ink-body' : 'text-mute-warm'
+                } ${active ? 'border-b-ink/40' : ''}`}
                 onMouseEnter={() => setActiveIndex(index)}
                 // mousedown 默认会抢焦点导致 input blur、列表先关；阻止后才能点选。
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(place.name)}
               >
                 <span className="truncate">{place.name}</span>
-                <span className="shrink-0 text-xs font-light text-[#9ca3af]">{place.province}</span>
+                <span className="shrink-0 text-xs font-light text-mute-soft">{place.province}</span>
               </button>
             )
           })}

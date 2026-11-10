@@ -6,12 +6,12 @@
  */
 import { useEffect, useState } from 'react'
 
-/** 与 Tailwind `duration-300` 对齐 */
-export const OVERLAY_EXIT_MS = 300
+/** 与弹窗 CSS `duration-200` 对齐，退场平滑淡出后再卸载 */
+export const OVERLAY_EXIT_MS = 200
 
 /**
  * @param open 外层开关
- * @param exitMs 关闭后延迟卸载，默认 300ms
+ * @param exitMs 关闭后延迟卸载，默认 200ms
  */
 export function useOverlayPresence(open: boolean, exitMs = OVERLAY_EXIT_MS) {
   const [mounted, setMounted] = useState(open)

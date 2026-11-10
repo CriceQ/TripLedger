@@ -37,7 +37,7 @@ export default function LedgerActionMenuModal({
         <div className="px-2 pb-2 pt-1">
           <button
             type="button"
-            className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-[#4a5568] transition-colors active:bg-[#fafaf8]"
+            className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-ink transition-colors active:bg-paper"
             disabled={busy}
             onClick={onOpenMembers}
           >
@@ -45,7 +45,7 @@ export default function LedgerActionMenuModal({
           </button>
           <button
             type="button"
-            className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-[#4a5568] transition-colors active:bg-[#fafaf8]"
+            className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-ink transition-colors active:bg-paper"
             disabled={busy}
             onClick={onOpenInvite}
           >
@@ -54,7 +54,7 @@ export default function LedgerActionMenuModal({
           {actionSpace.isOwner ? (
             <button
               type="button"
-              className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-[#4a5568] transition-colors active:bg-[#fafaf8]"
+              className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-ink transition-colors active:bg-paper"
               disabled={busy}
               onClick={onOpenRename}
             >
@@ -64,7 +64,7 @@ export default function LedgerActionMenuModal({
           <div className="mx-3 border-t border-[#e9e9e7]" />
           <button
             type="button"
-            className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-[#d4a0a0] transition-colors active:bg-[#fafaf8]"
+            className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-[#d4a0a0] transition-colors active:bg-paper"
             disabled={busy}
             onClick={onOpenDanger}
           >

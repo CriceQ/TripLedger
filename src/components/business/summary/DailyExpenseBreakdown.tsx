@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
+import EmptyState from '@/components/ui/EmptyState'
 import { renderBreakdownSector } from '@/components/business/summary/DailyExpenseActiveShape'
 import DailyExpenseLegend from '@/components/business/summary/DailyExpenseLegend'
 import DailyExpenseProgressList from '@/components/business/summary/DailyExpenseProgressList'
@@ -116,9 +117,13 @@ export default function DailyExpenseBreakdown({
 
   if (total <= 0 || chartData.length === 0) {
     return (
-      <p className="mt-4 text-center text-sm font-light text-[#c4c0ba]">
-        {emptyLabel}
-      </p>
+      <EmptyState
+        compact
+        illustration="wallet"
+        title={emptyLabel}
+        hint="记几笔之后，构成会慢慢显现"
+        className="mt-2"
+      />
     )
   }
 
@@ -213,11 +218,11 @@ export default function DailyExpenseBreakdown({
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <p className="text-[10px] font-light tracking-wide text-[#c4c0ba]">
+          <p className="text-[10px] font-light tracking-wide text-mute-warm-soft">
             {centerLabel}
           </p>
           <p
-            className={`mt-0.5 truncate text-center font-medium tabular-nums tracking-tight text-[#1e293b] ${
+            className={`mt-0.5 truncate text-center font-medium tabular-nums tracking-tight text-ink-deep ${
               compact
                 ? 'max-w-[6.5rem] text-sm'
                 : 'max-w-[7.5rem] text-base'

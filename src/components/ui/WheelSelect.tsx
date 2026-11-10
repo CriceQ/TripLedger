@@ -63,8 +63,8 @@ export default function WheelSelect({
       <button
         type="button"
         className={`flex h-10 w-full min-w-0 items-center border-b bg-transparent px-0 py-1.5 pr-6 text-left text-base font-light transition-colors duration-500 ease-in-out focus:outline-none ${
-          open ? 'border-[#4a5568]' : 'border-[#d4d4cf] focus:border-b-gray-400'
-        } ${selected ? 'text-[#4a5568]' : 'text-[#9ca3af]'}`}
+          open ? 'border-ink' : 'border-hairline/40 focus:border-b-ink-soft'
+        } ${selected ? 'text-ink' : 'text-mute-soft'}`}
         aria-label={title}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -76,7 +76,7 @@ export default function WheelSelect({
       <svg
         aria-hidden="true"
         viewBox="0 0 24 24"
-        className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9ca3af]"
+        className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-mute-soft"
         fill="none"
         stroke="currentColor"
         strokeWidth={1.5}

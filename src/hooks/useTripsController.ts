@@ -21,7 +21,7 @@ import {
 import { showToast } from '@/components/ui/Toast'
 import { loadCurrentTrip, saveCurrentTrip } from '@/lib/storage'
 import type { Expense } from '@/types'
-import { DAILY_LEDGER_TRIP_NAME } from '@/utils/dailyLedger'
+import { DAILY_LEDGER_TRIP_NAME, isDateInRange, rangeThisMonth } from '@/utils/dailyLedger'
 import { compareTripNamesByPeriodDesc } from '@/utils/tripCover'
 import { sortExpenses } from '@/utils/tripOverview'
 import type { NavState } from '@/hooks/useAppNavigation'
@@ -350,7 +350,20 @@ export function useTripsController({
         tripResult[1].status === 'fulfilled' ? tripResult[1].value : null
 
       if (list) {
-        setExpenses(sortExpenses(mergeExpensesWithPending(list, spaceId)))
+        // 日常：只刷新当月，保留流水滚动已合并的其它月份，禁止空数组盖缓存
+        if (spaceType === 'daily') {
+          const month = rangeThisMonth()
+          setExpenses((current) => {
+            const kept = current.filter((row) => !isDateInRange(row.date, month))
+            const map = new Map(kept.map((row) => [row.id, row]))
+            for (const row of list) map.set(row.id, row)
+            return sortExpenses(
+              mergeExpensesWithPending([...map.values()], spaceId),
+            )
+          })
+        } else {
+          setExpenses(sortExpenses(mergeExpensesWithPending(list, spaceId)))
+        }
       }
       if (tripRows) {
         const fromExpenses = (list ?? [])

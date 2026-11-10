@@ -142,7 +142,6 @@ export function useLedgerSelectMode({
     }
 
     const targets = [...selectedRows]
-    const count = targets.length
     setBatchDeleting(true)
     try {
       await batchDissolvePrivateSpaces(targets, userId, {
@@ -152,7 +151,7 @@ export function useLedgerSelectMode({
       exitSelectMode()
       await refreshSpaces(currentSpaceId)
       await loadRows({ silent: true })
-      showToast(`已成功删除 ${count} 个账本`)
+      showToast('已成功删除')
     } catch (error) {
       const raw = error instanceof Error ? error.message : String(error ?? '删除失败')
       if (raw.includes('共享账本')) {
@@ -162,7 +161,7 @@ export function useLedgerSelectMode({
         setBatchConfirmOpen(false)
         openLastOwnedGuard('danger')
       } else {
-        showToast(raw)
+        showToast(`删除失败，请重试：${raw}`)
       }
     } finally {
       setBatchDeleting(false)

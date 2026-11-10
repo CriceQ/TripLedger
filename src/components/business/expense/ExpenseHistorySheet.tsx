@@ -36,7 +36,7 @@ function DiffValue({
   if (empty) {
     return (
       <span
-        className={`text-sm italic text-[#cbd5e1] ${struck ? 'line-through' : ''}`}
+        className={`text-sm italic text-mute ${struck ? 'line-through' : ''}`}
       >
         空
       </span>
@@ -44,11 +44,11 @@ function DiffValue({
   }
   if (struck) {
     return (
-      <span className="break-all text-sm text-[#cbd5e1] line-through">{text}</span>
+      <span className="break-all text-sm text-mute line-through">{text}</span>
     )
   }
   return (
-    <span className="break-all text-sm font-medium text-[#1e293b]">{text}</span>
+    <span className="break-all text-sm font-medium text-ink-deep">{text}</span>
   )
 }
 
@@ -63,12 +63,12 @@ function ChangeDiffList({ rows }: { rows: ExpenseLogChangeRow[] }) {
         {visible.map((row) => (
           <li
             key={row.key}
-            className="flex items-start gap-3 border-b border-gray-100/50 py-2 last:border-b-0"
+            className="flex items-start gap-3 border-b border-line-soft/60 py-2 last:border-b-0"
           >
-            <span className="w-12 shrink-0 text-sm text-[#64748b]">{row.label}</span>
+            <span className="w-12 shrink-0 text-sm text-ink-soft">{row.label}</span>
             <div className="min-w-0 flex-1 text-sm leading-snug">
               <DiffValue text={row.fromText} empty={row.fromEmpty} struck />
-              <span className="mx-1 text-[#cbd5e1]" aria-hidden="true">
+              <span className="mx-1 text-mute" aria-hidden="true">
                 →
               </span>
               <DiffValue text={row.toText} empty={row.toEmpty} />
@@ -95,11 +95,11 @@ function LogEntry({ log }: { log: ExpenseLog }) {
     log.action === 'update' ? listExpenseLogChanges(log.details) : []
 
   return (
-    <li className="border-b border-gray-100 py-3 last:border-b-0">
-      <p className="text-xs font-light tracking-wide text-[#94a3b8]">
+    <li className="border-b border-line-soft py-3 last:border-b-0">
+      <p className="text-xs font-light tracking-wide text-mute">
         {formatExpenseLogTime(log.created)}
       </p>
-      <p className="mt-1 text-sm font-medium text-[#1e293b]">
+      <p className="mt-1 text-sm font-medium text-ink-deep">
         {log.action === 'create' ? `${who} 创建了这笔账单` : `${who} 修改了账单`}
       </p>
       {changes.length > 0 ? (
@@ -176,7 +176,7 @@ export default function ExpenseHistorySheet({
       <button
         type="button"
         aria-label="关闭"
-        className={`absolute inset-0 bg-[#4a5568]/30 transition-opacity duration-300 ease-out ${
+        className={`absolute inset-0 bg-ink/30 transition-opacity duration-200 ease-out ${
           shown ? 'opacity-100' : 'opacity-0'
         }`}
         onClick={onClose}
@@ -185,8 +185,10 @@ export default function ExpenseHistorySheet({
         role="dialog"
         aria-modal="true"
         aria-label="账单修改记录"
-        className={`relative z-10 flex max-h-[70vh] w-full max-w-lg flex-col rounded-t-2xl border border-[#d4d4cf]/80 bg-[#fafaf8] transition-transform duration-300 ease-out will-change-transform ${
-          shown ? 'translate-y-0' : 'translate-y-full'
+        className={`relative z-10 flex max-h-[70vh] w-full max-w-lg flex-col rounded-t-2xl border border-hairline/40 bg-paper transition-[opacity,transform] duration-200 ease-out will-change-transform ${
+          shown
+            ? 'translate-y-0 opacity-100'
+            : 'translate-y-full opacity-0'
         }`}
         style={{ paddingBottom: 'max(1rem, var(--sab, 0px))' }}
         onClick={(event) => event.stopPropagation()}
@@ -194,12 +196,12 @@ export default function ExpenseHistorySheet({
         <div className="flex shrink-0 items-center justify-center px-5 pb-2 pt-3">
           <span className="h-1 w-10 rounded-full bg-[#d4d4cf]" aria-hidden="true" />
         </div>
-        <h2 className="shrink-0 px-5 pb-2 text-center text-sm font-light text-[#4a5568]">
+        <h2 className="shrink-0 px-5 pb-2 text-center text-sm font-light text-ink">
           账单修改记录
         </h2>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
           {loading ? (
-            <p key="hist-loading" className="soft-enter py-8 text-center text-xs font-light text-[#9ca3af]">
+            <p key="hist-loading" className="soft-enter py-8 text-center text-xs font-light text-mute-soft">
               加载中…
             </p>
           ) : error ? (
@@ -207,7 +209,7 @@ export default function ExpenseHistorySheet({
               加载失败：{error}
             </p>
           ) : logs.length === 0 ? (
-            <p key="hist-empty" className="soft-enter py-8 text-center text-xs font-light text-[#9ca3af]">
+            <p key="hist-empty" className="soft-enter py-8 text-center text-xs font-light text-mute-soft">
               暂无修改记录
             </p>
           ) : (
@@ -255,7 +257,7 @@ export function ExpenseHistoryHeaderButton({ expenseId }: { expenseId: string })
       <button
         type="button"
         aria-label="账单修改记录"
-        className="flex h-11 w-11 shrink-0 items-center justify-center text-[#9ca3af] active:opacity-60"
+        className="flex h-11 w-11 shrink-0 items-center justify-center text-mute-soft active:opacity-60"
         onClick={() => setOpen(true)}
       >
         <HistoryIcon className="h-[1.125rem] w-[1.125rem]" />

@@ -24,7 +24,7 @@ type UpdateModalProps = {
 }
 
 const releaseNotesBox =
-  'max-h-60 space-y-3 overflow-y-auto text-left text-sm font-light leading-relaxed text-[#4a5568] scrollbar-hide'
+  'max-h-60 space-y-3 overflow-y-auto text-left text-sm font-light leading-relaxed text-ink scrollbar-hide'
 
 /**
  * @description 兼容数组 / 多段换行 / 旧版字符串 notes；长文可滚动。
@@ -89,7 +89,7 @@ export default function UpdateModal({
         {state === 'available' && info ? (
           <>
             {Capacitor.getPlatform() === 'android' ? (
-              <p className="text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+              <p className="text-center text-xs font-light leading-relaxed text-mute-soft">
                 将使用系统下载管理器下载安装包，切到后台也不会中断；下载完成后在通知栏点击即可安装。
               </p>
             ) : null}

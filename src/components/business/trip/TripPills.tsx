@@ -17,15 +17,23 @@ type TripPillsProps = {
   value: string | null
   onChange: (name: string) => void
   onCreateTrip?: (name: string, budget?: number | null) => void
+  /** 日常账本：隐藏新建，按月份胶囊展示 */
+  dailyMode?: boolean
 }
 
 const pillBase =
   'shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition-colors duration-200'
 const iconBtn =
-  'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#64748b] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-[transform,background-color] active:scale-95 active:bg-gray-50'
+  'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-ink-soft shadow-paper-sm transition-[transform,background-color] active:scale-95 active:bg-gray-50'
 
-/** @description 行程胶囊条：搜索在右，新建在标签末尾。 */
-export default function TripPills({ trips, value, onChange, onCreateTrip }: TripPillsProps) {
+/** @description 行程胶囊条：搜索在右；旅行可新建，日常按月切换。 */
+export default function TripPills({
+  trips,
+  value,
+  onChange,
+  onCreateTrip,
+  dailyMode = false,
+}: TripPillsProps) {
   const [creating, setCreating] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -36,6 +44,21 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
     () => (pickCity ? tripsForCity(trips, pickCity) : []),
     [trips, pickCity],
   )
+
+  const monthPills = useMemo(() => {
+    if (!dailyMode) return [] as { name: string; label: string }[]
+    return [...trips]
+      .slice()
+      .sort((a, b) => {
+        const pa = tripPeriodLabel(a) ?? a
+        const pb = tripPeriodLabel(b) ?? b
+        return pb.localeCompare(pa, 'zh')
+      })
+      .map((name) => ({
+        name,
+        label: tripPeriodLabel(name) ?? tripCityLabel(name),
+      }))
+  }, [trips, dailyMode])
 
   const { cityCounts, uniqueCityPills } = useMemo(() => {
     const map = new Map<string, number>()
@@ -114,43 +137,66 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
   return (
     <>
       <div className="flex items-center gap-2">
-        {/* 仅城市标签可横滑；搜索 / 新建固定在右侧不随列表滚动 */}
+        {/* 日常：月份胶囊；旅行：城市胶囊。右侧固定搜索（旅行另有新建） */}
         <div className="scrollbar-hide min-w-0 flex-1 overflow-x-auto py-0.5">
           <div className="flex w-max items-center gap-1.5">
-            {uniqueCityPills.map((cityLabel) => {
-              const selected = value != null && tripCityLabel(value) === cityLabel
-              const multi = (cityCounts.get(cityLabel) ?? 0) > 1
-              return (
-                <button
-                  key={cityLabel}
-                  ref={selected ? selectedRef : undefined}
-                  type="button"
-                  className={`${pillBase} ${
-                    selected
-                      ? 'bg-white font-semibold text-[#1e293b] shadow-[0_2px_8px_rgba(0,0,0,0.05)]'
-                      : 'bg-[#f3f4f6] font-light text-[#7a8a9e] shadow-none'
-                  }`}
-                  onClick={() => handleCityPillClick(cityLabel)}
-                >
-                  {cityLabel}
-                  {multi ? (
-                    <span className="ml-0.5 font-light text-[#cbd5e1]" aria-hidden="true">
-                      ·
-                    </span>
-                  ) : null}
-                </button>
-              )
-            })}
+            {dailyMode
+              ? monthPills.map((pill) => {
+                  const selected = value != null && value.trim() === pill.name
+                  return (
+                    <button
+                      key={pill.name}
+                      ref={selected ? selectedRef : undefined}
+                      type="button"
+                      className={`${pillBase} ${
+                        selected
+                          ? 'bg-white font-semibold text-ink-deep shadow-paper-sm'
+                          : 'bg-[#f3f4f6] font-light text-ink-soft shadow-none'
+                      }`}
+                      onClick={() => selectTrip(pill.name)}
+                    >
+                      {pill.label}
+                    </button>
+                  )
+                })
+              : uniqueCityPills.map((cityLabel) => {
+                  const selected =
+                    value != null && tripCityLabel(value) === cityLabel
+                  const multi = (cityCounts.get(cityLabel) ?? 0) > 1
+                  return (
+                    <button
+                      key={cityLabel}
+                      ref={selected ? selectedRef : undefined}
+                      type="button"
+                      className={`${pillBase} ${
+                        selected
+                          ? 'bg-white font-semibold text-ink-deep shadow-paper-sm'
+                          : 'bg-[#f3f4f6] font-light text-ink-soft shadow-none'
+                      }`}
+                      onClick={() => handleCityPillClick(cityLabel)}
+                    >
+                      {cityLabel}
+                      {multi ? (
+                        <span
+                          className="ml-0.5 font-light text-mute"
+                          aria-hidden="true"
+                        >
+                          ·
+                        </span>
+                      ) : null}
+                    </button>
+                  )
+                })}
           </div>
         </div>
         <div className="relative flex shrink-0 items-center gap-2 self-center pl-1">
           <div
-            className="pointer-events-none absolute inset-y-0 -left-5 w-5 bg-gradient-to-l from-[#f5f5f4] to-transparent"
+            className="pointer-events-none absolute inset-y-0 -left-5 w-5 bg-gradient-to-l from-canvas to-transparent"
             aria-hidden
           />
           <button
             type="button"
-            aria-label="搜索行程"
+            aria-label={dailyMode ? '搜索月份' : '搜索行程'}
             className={iconBtn}
             onClick={() => setSearchOpen(true)}
           >
@@ -166,24 +212,26 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
               <path d="M16.5 16.5 20 20" strokeLinecap="round" />
             </svg>
           </button>
-          <button
-            type="button"
-            aria-label="新建行程"
-            className={iconBtn}
-            onClick={() => setCreating(true)}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              className="h-[1.125rem] w-[1.125rem]"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.6}
-              strokeLinecap="round"
+          {!dailyMode ? (
+            <button
+              type="button"
+              aria-label="新建行程"
+              className={iconBtn}
+              onClick={() => setCreating(true)}
             >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </button>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="h-[1.125rem] w-[1.125rem]"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.6}
+                strokeLinecap="round"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -196,15 +244,17 @@ export default function TripPills({ trips, value, onChange, onCreateTrip }: Trip
         onSelect={selectTrip}
       />
 
-      <CreateTripModal
-        open={creating}
-        onClose={() => setCreating(false)}
-        onConfirm={(name, budget) => {
-          onCreateTrip?.(name, budget)
-          selectTrip(name, { toast: false })
-          showToast(`已新建「${tripCityLabel(name)}」`)
-        }}
-      />
+      {!dailyMode ? (
+        <CreateTripModal
+          open={creating}
+          onClose={() => setCreating(false)}
+          onConfirm={(name, budget) => {
+            onCreateTrip?.(name, budget)
+            selectTrip(name, { toast: false })
+            showToast(`已新建「${tripCityLabel(name)}」`)
+          }}
+        />
+      ) : null}
     </>
   )
 }

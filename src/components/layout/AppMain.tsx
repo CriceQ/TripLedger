@@ -3,6 +3,8 @@
  */
 import { useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react'
 import CenterModal from '@/components/ui/CenterModal'
+import BusyOverlay from '@/components/ui/BusyOverlay'
+import ImportOverlay from '@/components/ui/ImportOverlay'
 import { MainShell } from '@/components/layout/MainShell'
 import { CurrentSpaceProvider } from '@/hooks/useCurrentSpace'
 import { useAppNavigation } from '@/hooks/useAppNavigation'
@@ -198,15 +200,24 @@ export default function AppMain({
         confirmDisabled={inviteJoin.busy}
         dismissible={!inviteJoin.busy}
       >
-        <p className="px-5 py-3 text-center text-sm font-light leading-relaxed text-[#787774]">
+        <p className="px-5 py-3 text-center text-sm font-light leading-relaxed text-mute-warm">
           确认加入该账本吗？
           {inviteJoin.pendingCode ? (
-            <span className="mt-2 block tracking-[0.2em] text-[#4a5568]">
+            <span className="mt-2 block tracking-[0.2em] text-ink">
               邀请码 {inviteJoin.pendingCode}
             </span>
           ) : null}
         </p>
       </CenterModal>
+      <ImportOverlay
+        open={expensesCtrl.isImporting}
+        progress={expensesCtrl.importProgress}
+        total={expensesCtrl.importTotal}
+      />
+      <BusyOverlay
+        open={expensesCtrl.isDeleting}
+        message="正在清理数据，请稍候..."
+      />
       <MainShell
         spaces={session.spaces}
         currentSpaceId={session.currentSpaceId}
@@ -263,16 +274,12 @@ export default function AppMain({
           if (tripName) tripsCtrl.chooseTrip(tripName)
           nav.openEntryWithCopy(seedFromExpense(expense))
         }}
-        onDeleteExpense={(id) => {
-          void expensesCtrl.deleteExpenseRecord(id)
-        }}
+        onDeleteExpense={(id) => expensesCtrl.deleteExpenseRecord(id)}
         onDeleteExpenses={expensesCtrl.deleteExpenseRecords}
         onExportAll={() => {
           void expensesCtrl.handleExportExcel(expensesCtrl.expenses)
         }}
-        onExportRows={(rows) => {
-          void expensesCtrl.handleExportExcel(rows)
-        }}
+        onExportRows={(rows) => expensesCtrl.handleExportExcel(rows)}
         onExportTrip={(tripName) => {
           const rows = expensesCtrl.expenses.filter(
             (row) => row.tripName.trim() === tripName.trim(),

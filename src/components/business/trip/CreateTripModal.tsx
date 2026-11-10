@@ -111,14 +111,14 @@ export default function CreateTripModal({ open, onClose, onConfirm }: CreateTrip
           <button
             type="button"
             disabled={busy}
-            className="inline-flex items-center rounded-full border border-[#d4d4cf]/70 bg-[#f8fafc] px-3 py-1.5 text-xs font-light text-[#4a5568] transition-opacity active:opacity-70 disabled:opacity-50"
+            className="inline-flex items-center rounded-full border border-hairline/40 bg-paper px-3 py-1.5 text-xs font-light text-ink transition-opacity active:opacity-70 disabled:opacity-50"
             onClick={() => {
               void handleGenerateMonthlyDaily()
             }}
           >
             {generating ? '定位中…' : '按月份自动生成'}
           </button>
-          <span className="text-[11px] font-light text-[#9ca3af]">填入名称后点确定</span>
+          <span className="text-[11px] font-light text-mute-soft">填入名称后点确定</span>
         </div>
         <CreateTripCityField
           ref={cityInputRef}
@@ -136,27 +136,26 @@ export default function CreateTripModal({ open, onClose, onConfirm }: CreateTrip
         />
         <div className="relative z-10 mt-5 grid grid-cols-2 gap-4">
           <div className="block min-w-0">
-            <span className="mb-1.5 block text-xs font-light text-[#787774]">年份</span>
+            <span className="mb-1.5 block text-xs font-light text-mute-warm">年份</span>
             <WheelSelect title="选择年份" options={YEAR_OPTIONS} value={year} onChange={setYear} />
           </div>
           <div className="block min-w-0">
-            <span className="mb-1.5 block text-xs font-light text-[#787774]">月份</span>
+            <span className="mb-1.5 block text-xs font-light text-mute-warm">月份</span>
             <WheelSelect
               title="选择月份"
               options={MONTH_OPTIONS}
               value={month}
               onChange={setMonth}
-              infinite
             />
           </div>
         </div>
         <label className="relative z-0 mt-5 block">
-          <span className="mb-1.5 block text-xs font-light text-[#787774]">
+          <span className="mb-1.5 block text-xs font-light text-mute-warm">
             行程预算（选填 · {budgetUnit}）
           </span>
           <div className="relative">
             <input
-              className={`${CREATE_TRIP_LINE_FIELD} pr-12 placeholder:text-[#cbd5e1]`}
+              className={`${CREATE_TRIP_LINE_FIELD} pr-12 placeholder:text-mute`}
               type="number"
               inputMode="decimal"
               min={0}
@@ -167,7 +166,7 @@ export default function CreateTripModal({ open, onClose, onConfirm }: CreateTrip
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-1.5 right-0 text-sm font-light tabular-nums text-[#94a3b8]"
+              className="pointer-events-none absolute bottom-1.5 right-0 text-sm font-light tabular-nums text-mute"
             >
               {budgetUnit}
             </span>

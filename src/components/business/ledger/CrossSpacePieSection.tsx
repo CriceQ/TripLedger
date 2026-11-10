@@ -40,7 +40,7 @@ export default function CrossSpacePieSection({
 
   return (
     <section className="px-1">
-      <p className="mb-3 text-center text-[11px] font-light text-[#9ca3af]">
+      <p className="mb-3 text-center text-[11px] font-light text-mute-soft">
         各账本总花销占比
       </p>
       <div className="flex items-center gap-3">
@@ -73,11 +73,11 @@ export default function CrossSpacePieSection({
             </PieChart>
           </ResponsiveContainer>
           <div className="absolute inset-0 flex flex-col items-center justify-center px-1.5">
-            <p className="text-[9px] font-light leading-none text-[#c4c0ba]">
+            <p className="text-[9px] font-light leading-none text-mute-warm-soft">
               总支出
             </p>
             <p
-              className={`mt-1 text-center font-medium leading-tight tabular-nums text-[#4a5568] ${centerAmountClass(totalText)}`}
+              className={`mt-1 text-center font-medium leading-tight tabular-nums text-ink ${centerAmountClass(totalText)}`}
             >
               {totalText}
             </p>
@@ -92,10 +92,10 @@ export default function CrossSpacePieSection({
                 style={{ backgroundColor: row.color }}
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-light text-[#4a5568]">
+                <p className="truncate text-xs font-light text-ink">
                   {row.name}
                 </p>
-                <p className="mt-0.5 text-[11px] font-light tabular-nums text-[#9ca3af]">
+                <p className="mt-0.5 text-[11px] font-light tabular-nums text-mute-soft">
                   {formatAmountWithCurrency(row.total, baseCurrency, currencyMode)}
                   <span className="ml-1.5">{row.percent.toFixed(0)}%</span>
                 </p>

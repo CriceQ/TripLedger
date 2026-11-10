@@ -61,8 +61,8 @@ export default function ExpenseAmountField({
           }}
         />
         <input
-          className={`min-w-0 flex-1 scroll-mb-28 appearance-none border-none bg-transparent text-6xl font-light leading-none tracking-tight outline-none placeholder:text-[#cbd5e1] focus:outline-none caret-transparent ${
-            amountFilled || numPadOpen ? 'text-[#1e293b]' : 'text-[#cbd5e1]'
+          className={`min-w-0 flex-1 scroll-mb-28 appearance-none border-none bg-transparent text-6xl font-light leading-none tracking-tight outline-none placeholder:text-mute focus:outline-none caret-transparent ${
+            amountFilled || numPadOpen ? 'text-ink-deep' : 'text-mute'
           }`}
           inputMode="none"
           readOnly

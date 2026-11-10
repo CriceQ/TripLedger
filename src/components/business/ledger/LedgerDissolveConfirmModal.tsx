@@ -33,7 +33,7 @@ export default function LedgerDissolveConfirmModal({
       cancelLabel="取消"
       confirmDisabled={busy || !actionSpace}
     >
-      <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+      <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-mute-soft">
         {actionSpace
           ? `该账本已分享给 ${actionSpace.memberCount} 人，解散将清空所有人的数据，是否继续？`
           : ''}

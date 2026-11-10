@@ -48,14 +48,14 @@ export type CategoryChartRow = {
 export const VIEW_ORDER: ViewMode[] = ['list', 'pie', 'line']
 
 export const DASHBOARD_CARD =
-  'rounded-2xl border border-[#e5e7eb] bg-[#fdfdfc] shadow-[0_2px_10px_rgba(0,0,0,0.04)]'
+  'rounded-2xl border border-hairline/40 bg-paper shadow-paper-sm'
 
 /**
  * @description 把马卡龙色略加深，作折线金额标签，仍与分类圆点同色系
  */
 export function deepenMacaron(hex: string): string {
   const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex.trim())
-  if (!match) return '#4a5568'
+  if (!match) return '#4a5568' // theme.ink
   const deepen = (channel: string) =>
     Math.max(0, Math.round(Number.parseInt(channel, 16) * 0.72))
       .toString(16)
@@ -206,5 +206,6 @@ export function budgetBarTone(ratio: number): {
   if (ratio > 0.8) {
     return { bar: '#f59e0b', text: '#b45309', over: false }
   }
+  // bar/text：ink / ink-soft（图表 SVG 需字面色值）
   return { bar: '#4a5568', text: '#64748b', over: false }
 }

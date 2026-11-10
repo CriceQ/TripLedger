@@ -33,7 +33,7 @@ export default function LedgerDangerConfirmModal({
       cancelLabel="取消"
       confirmDisabled={busy || !actionSpace}
     >
-      <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+      <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-mute-soft">
         {actionSpace ? dangerBody(actionSpace) : ''}
       </p>
     </CenterModal>

@@ -85,7 +85,7 @@ export default function LedgerJoinModal({
           <div className="px-5 pb-2 pt-1">
             <div className="relative">
               <input
-                className={`h-11 w-full rounded-lg border border-[#d4d4cf]/80 bg-[#fafaf8] text-center text-sm font-light tracking-[0.28em] text-[#4a5568] outline-none placeholder:tracking-normal placeholder:text-[#9ca3af] focus:border-gray-400/40 ${
+                className={`h-11 w-full rounded-lg border border-hairline/40 bg-paper text-center text-sm font-light tracking-[0.28em] text-ink outline-none placeholder:tracking-normal placeholder:text-mute-soft focus:border-ink-soft/40 ${
                   canScan ? 'pl-3 pr-11' : 'px-3'
                 }`}
                 inputMode="numeric"
@@ -108,7 +108,7 @@ export default function LedgerJoinModal({
                   type="button"
                   aria-label="扫码加入"
                   disabled={busy}
-                  className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-[#6b7280] transition-opacity active:opacity-60 disabled:opacity-40"
+                  className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-ink-soft transition-opacity active:opacity-60 disabled:opacity-40"
                   onClick={() => setScanning(true)}
                 >
                   <ScanLineIcon className="h-[18px] w-[18px]" />
@@ -116,7 +116,7 @@ export default function LedgerJoinModal({
               ) : null}
             </div>
             {canScan ? (
-              <p className="mt-2 text-center text-[11px] font-light text-[#9ca3af]">
+              <p className="mt-2 text-center text-[11px] font-light text-mute-soft">
                 可扫对方邀请二维码，或输入 6 位邀请码
               </p>
             ) : null}

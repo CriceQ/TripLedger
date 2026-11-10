@@ -31,10 +31,10 @@ export default function SharePreviewModal({
           <img
             src={previewImage}
             alt="行程汇总海报预览"
-            className="w-full rounded-2xl border border-[#e8e8e3] object-contain shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+            className="w-full rounded-2xl border border-hairline/40 object-contain shadow-paper-sm"
           />
         ) : (
-          <div className="flex h-40 items-center justify-center rounded-2xl bg-[#f3f4f6] text-sm font-light text-[#9ca3af]">
+          <div className="flex h-40 items-center justify-center rounded-2xl bg-[#f3f4f6] text-sm font-light text-mute-soft">
             海报生成中…
           </div>
         )}
@@ -42,7 +42,7 @@ export default function SharePreviewModal({
         <div className="flex w-full gap-3">
           <button
             type="button"
-            className="w-1/2 rounded-xl bg-[#f3f4f6] py-3 text-sm font-light text-[#4a5568] transition-opacity active:opacity-70 disabled:opacity-40"
+            className="w-1/2 rounded-xl bg-[#f3f4f6] py-3 text-sm font-light text-ink transition-opacity active:opacity-70 disabled:opacity-40"
             disabled={sharing}
             onClick={onClose}
           >
@@ -50,7 +50,7 @@ export default function SharePreviewModal({
           </button>
           <button
             type="button"
-            className="w-1/2 rounded-xl bg-[#4a5568] py-3 text-sm font-light text-white transition-opacity active:opacity-80 disabled:opacity-40"
+            className="w-1/2 rounded-xl bg-ink py-3 text-sm font-light text-white transition-opacity active:opacity-80 disabled:opacity-40"
             disabled={!previewImage || sharing}
             onClick={onShare}
           >

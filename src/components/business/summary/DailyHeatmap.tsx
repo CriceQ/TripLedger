@@ -16,6 +16,7 @@ import {
   type DailyHeatmapData,
   type MoneyMode,
 } from '@/components/business/summary/dailyHeatmapModel'
+import EmptyState from '@/components/ui/EmptyState'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
 import type { Expense } from '@/types'
 import { formatAmountWithCurrency } from '@/utils/currencyDisplay'
@@ -56,6 +57,11 @@ export default function DailyHeatmap({
   const data = useMemo(
     () => heatData ?? buildDailyMoneyHeatmap(expenses, moneyMode),
     [heatData, expenses, moneyMode],
+  )
+  // 整段区间没有任何金额时，用日历空态替代干瘪网格
+  const hasAnyMoney = useMemo(
+    () => Object.values(data.byDay).some((value) => value > 0),
+    [data.byDay],
   )
 
   const allowedMonths = useMemo(
@@ -114,7 +120,7 @@ export default function DailyHeatmap({
 
   const shell = embedded
     ? 'px-0 py-1'
-    : 'rounded-2xl border border-[#e5e7eb] bg-[#fdfdfc] px-2 py-3 shadow-[0_2px_10px_rgba(0,0,0,0.04)]'
+    : 'rounded-2xl border border-hairline/40 bg-paper px-2 py-3 shadow-paper-sm'
 
   return (
     <section
@@ -131,19 +137,19 @@ export default function DailyHeatmap({
             type="button"
             aria-label="上个月"
             disabled={!canPrev}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#94a3b8] transition-opacity active:opacity-60 disabled:opacity-25"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-mute transition-opacity active:opacity-60 disabled:opacity-25"
             onClick={() => shiftMonth(-1)}
           >
             ‹
           </button>
-          <p className="text-[12px] font-light tracking-wide text-[#64748b]">
+          <p className="text-[12px] font-light tracking-wide text-ink-soft">
             {viewYear}年{viewMonth}月
           </p>
           <button
             type="button"
             aria-label="下个月"
             disabled={!canNext}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#94a3b8] transition-opacity active:opacity-60 disabled:opacity-25"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-mute transition-opacity active:opacity-60 disabled:opacity-25"
             onClick={() => shiftMonth(1)}
           >
             ›
@@ -156,13 +162,13 @@ export default function DailyHeatmap({
         >
           {dayParts ? (
             <>
-              <span className="text-sm font-medium text-[#1e293b]">
+              <span className="text-sm font-medium text-ink-deep">
                 {dayParts.monthText}
                 <span className="text-base tracking-tight">
                   {dayParts.dayText}
                 </span>
               </span>
-              <span className="text-sm font-medium text-[#cbd5e1]">·</span>
+              <span className="text-sm font-medium text-mute">·</span>
               <span
                 className={`text-sm font-medium ${heatAmountTextClass(dayTotal)}`}
               >
@@ -170,55 +176,64 @@ export default function DailyHeatmap({
               </span>
             </>
           ) : (
-            <span className="text-sm font-medium text-[#1e293b]">
+            <span className="text-sm font-medium text-ink-deep">
               {formatHeatDayLabel(displayDay)} · {moneyLabel} {amountText}
             </span>
           )}
         </p>
       </div>
 
-      {/* 通栏 7 列均分：方块居中落在各自列内，右侧不留空带 */}
-      <div className="w-full">
-        <div className="mb-1.5 grid w-full grid-cols-7 justify-items-center gap-y-1.5">
-          {WEEKDAY_LABELS.map((label) => (
-            <p
-              key={label}
-              className="flex h-4 w-7 items-center justify-center text-[9px] font-light text-[#d1d5db]"
-            >
-              {label}
-            </p>
-          ))}
-        </div>
-
-        <div className="grid w-full grid-cols-7 justify-items-center gap-y-2">
-          {cells.map((day, index) => {
-            if (day == null) {
-              return <div key={`pad-${index}`} className="h-7 w-7" />
-            }
-            const iso = toIsoDay(viewYear, viewMonth, day)
-            const inRange = isDateInRange(iso, dateRange)
-            const amount = inRange ? (data.byDay[iso] ?? 0) : 0
-            const selected = selectedDay === iso
-            return (
-              <button
-                key={iso}
-                type="button"
-                disabled={!inRange}
-                aria-label={`${formatHeatDayLabel(iso)} ${moneyLabel} ${amount}`}
-                className={`flex h-7 w-7 items-center justify-center rounded-md text-[9px] font-medium tabular-nums transition-transform duration-150 active:opacity-80 disabled:opacity-30 ${heatCellClass(amount)} ${
-                  selected ? 'scale-110 ring-1 ring-[#d1d5db]' : ''
-                }`}
-                onClick={() => {
-                  if (!inRange) return
-                  onSelectDay(iso)
-                }}
+      {!hasAnyMoney ? (
+        <EmptyState
+          compact
+          illustration="calendar"
+          title={`这段时间还没有${moneyLabel}`}
+          hint="记几笔之后，日历会慢慢亮起来"
+        />
+      ) : (
+        /* 通栏 7 列均分：方块居中落在各自列内，右侧不留空带 */
+        <div className="w-full">
+          <div className="mb-1.5 grid w-full grid-cols-7 justify-items-center gap-y-1.5">
+            {WEEKDAY_LABELS.map((label) => (
+              <p
+                key={label}
+                className="flex h-4 w-7 items-center justify-center text-[9px] font-light text-mute"
               >
-                {day}
-              </button>
-            )
-          })}
+                {label}
+              </p>
+            ))}
+          </div>
+
+          <div className="grid w-full grid-cols-7 justify-items-center gap-y-2">
+            {cells.map((day, index) => {
+              if (day == null) {
+                return <div key={`pad-${index}`} className="h-7 w-7" />
+              }
+              const iso = toIsoDay(viewYear, viewMonth, day)
+              const inRange = isDateInRange(iso, dateRange)
+              const amount = inRange ? (data.byDay[iso] ?? 0) : 0
+              const selected = selectedDay === iso
+              return (
+                <button
+                  key={iso}
+                  type="button"
+                  disabled={!inRange}
+                  aria-label={`${formatHeatDayLabel(iso)} ${moneyLabel} ${amount}`}
+                  className={`flex h-7 w-7 items-center justify-center rounded-md text-[9px] font-medium tabular-nums transition-transform duration-150 active:opacity-80 disabled:opacity-30 ${heatCellClass(amount)} ${
+                    selected ? 'scale-110 ring-1 ring-[#d1d5db]' : ''
+                  }`}
+                  onClick={() => {
+                    if (!inRange) return
+                    onSelectDay(iso)
+                  }}
+                >
+                  {day}
+                </button>
+              )
+            })}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   )
 }

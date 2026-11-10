@@ -21,11 +21,11 @@ export default function DailyLedgerHeader({
 }: Props) {
   return (
     <header
-      className="z-40 w-full shrink-0 space-y-1 bg-[#fafaf8] px-6 pb-2"
+      className="z-40 w-full shrink-0 space-y-1 bg-paper px-6 pb-2"
       style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 0.5rem)' }}
     >
       <div className="flex items-center gap-2">
-        <h1 className="min-w-0 flex-1 truncate font-sans text-2xl font-extralight tracking-wide text-slate-600">
+        <h1 className="min-w-0 flex-1 truncate font-sans text-2xl font-extralight tracking-wide text-ink">
           {title}
         </h1>
         <div className="flex shrink-0 items-center gap-1.5">

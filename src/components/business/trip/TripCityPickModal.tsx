@@ -31,7 +31,7 @@ export default function TripCityPickModal({
       <div className="px-2 pb-3 pt-1">
         {city ? (
           <div className="mb-3 flex justify-center px-3">
-            <span className="rounded-full bg-[#e8eef5] px-4 py-1.5 text-xl font-semibold tracking-wide text-[#1e293b]">
+            <span className="rounded-full bg-[#e8eef5] px-4 py-1.5 text-xl font-semibold tracking-wide text-ink-deep">
               {city}
             </span>
           </div>
@@ -44,14 +44,14 @@ export default function TripCityPickModal({
               <li key={name}>
                 <button
                   type="button"
-                  className={`flex w-full items-center justify-between gap-3 px-3 py-3 text-left text-sm text-[#1e293b] active:bg-gray-50 ${
-                    selected ? 'bg-[#4a5568]/5 font-medium' : 'font-light'
+                  className={`flex w-full items-center justify-between gap-3 px-3 py-3 text-left text-sm text-ink-deep active:bg-gray-50 ${
+                    selected ? 'bg-ink/5 font-medium' : 'font-light'
                   }`}
                   onClick={() => onSelect(name)}
                 >
                   <span className="truncate">{label}</span>
                   {selected ? (
-                    <span className="shrink-0 text-xs font-light text-[#94a3b8]">当前</span>
+                    <span className="shrink-0 text-xs font-light text-mute">当前</span>
                   ) : null}
                 </button>
               </li>

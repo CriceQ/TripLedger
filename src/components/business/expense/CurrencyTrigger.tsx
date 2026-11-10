@@ -54,8 +54,8 @@ export default function CurrencyTrigger({
         type="button"
         className={`leading-none tracking-wide transition-opacity active:opacity-70 ${
           isSymbol
-            ? 'text-2xl font-medium text-[#475569]'
-            : 'text-xl font-medium text-[#94a3b8]'
+            ? 'text-2xl font-medium text-ink-soft'
+            : 'text-xl font-medium text-mute'
         }`}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -74,7 +74,7 @@ export default function CurrencyTrigger({
                 role="option"
                 aria-selected={currency === value}
                 className={`flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm font-light ${
-                  currency === value ? 'text-[#37352f]' : 'text-[#787774]'
+                  currency === value ? 'text-ink-body' : 'text-mute-warm'
                 }`}
                 onClick={() => {
                   onChange(currency)
@@ -83,7 +83,7 @@ export default function CurrencyTrigger({
               >
                 <span>{currencyLabel(currency, mode)}</span>
                 {isSymbol ? (
-                  <span className="text-[11px] text-[#b0b8c4]">{currency}</span>
+                  <span className="text-[11px] text-mute">{currency}</span>
                 ) : null}
               </button>
             </li>

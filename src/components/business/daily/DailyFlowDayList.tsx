@@ -17,7 +17,7 @@ type Props = {
   resetKey: number
   onEdit: (id: string) => void
   onCopy?: (id: string) => void
-  onDelete: (id: string) => void
+  onDelete: (id: string) => void | Promise<void>
   /** 绑定日分区 DOM，供滚动联动顶栏月份 */
   bindDayRef: (dayKey: string, monthKey: MonthKey, node: HTMLElement | null) => void
 }
@@ -46,16 +46,17 @@ export default function DailyFlowDayList({
             }
             data-month-key={section.monthKey}
             data-day-key={section.dayKey}
-            className="mb-1"
+            className="soft-enter mb-1"
           >
+
             {showMonthDivider ? (
               <p className="py-3 text-center text-[11px] font-light tracking-wide text-stone-300">
                 {formatFlowMonthDivider(section.monthKey)}
               </p>
             ) : null}
 
-            {/* 日期表头：左日期，右当日出入汇总 */}
-            <div className="mb-1.5 flex items-end justify-between gap-3 px-0.5 pt-2">
+            {/* 日期表头与首卡拉开一点，层次更清晰 */}
+            <div className="mb-3 flex items-end justify-between gap-3 px-0.5 pt-2">
               <p className="min-w-0 truncate text-[13px] font-medium tracking-tight text-slate-600">
                 {formatFlowDayLabel(section.dayKey)}
               </p>

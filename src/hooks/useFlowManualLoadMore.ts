@@ -1,6 +1,7 @@
 /**
- * @file 流水手动加载更多 + 滚动位置钉住
- * @description 实际滚动在 `.ledger-ptr .ptr__children`，钉住时必须写到该节点。
+ * @file 流水加载更多 + 滚动位置钉住
+ * @description
+ * 触底 / 点击触发加载；实际滚动在 `.ledger-ptr .ptr__children`，钉住时写到该节点。
  */
 import { useEffect, useRef } from 'react'
 

@@ -116,7 +116,7 @@ export default function LedgerInviteModal({
   return (
     <CenterModal open={open} title="邀请好友" onClose={onClose} showFooter={false}>
       <div className="flex flex-col items-center gap-3 px-6 pb-5 pt-1">
-        <p className="w-full text-center text-sm font-light leading-relaxed text-[#787774]">
+        <p className="w-full text-center text-sm font-light leading-relaxed text-mute-warm">
           把邀请码或二维码发给对方，即可加入本账本。
         </p>
 
@@ -131,7 +131,7 @@ export default function LedgerInviteModal({
                 disabled={inviteLoading || inviteExpired || !inviteCode}
                 onClick={onCopy}
                 aria-label="点击复制邀请码"
-                className={`origin-center text-center text-5xl font-light tracking-[0.2em] text-[#374151] transition-transform active:scale-95 disabled:pointer-events-none ${
+                className={`origin-center text-center text-5xl font-light tracking-[0.2em] text-ink transition-transform active:scale-95 disabled:pointer-events-none ${
                   inviteExpired || inviteLoading
                     ? 'cursor-default opacity-30'
                     : 'cursor-pointer'
@@ -141,9 +141,9 @@ export default function LedgerInviteModal({
               </button>
 
               {!inviteExpired && !inviteLoading ? (
-                <div className="mt-4 h-[2px] w-40 overflow-hidden rounded-full bg-gray-100">
+                <div className="mt-4 h-[2px] w-40 overflow-hidden rounded-full bg-line-soft">
                   <div
-                    className="h-full rounded-full bg-[#94a3b8] transition-all duration-1000 ease-linear"
+                    className="h-full rounded-full bg-mute transition-all duration-1000 ease-linear"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
@@ -151,7 +151,7 @@ export default function LedgerInviteModal({
                 <div className="mt-4 h-[2px] w-40" aria-hidden />
               )}
 
-              <p className="mt-1.5 text-center text-xs font-light text-[#94a3b8]">
+              <p className="mt-1.5 text-center text-xs font-light text-mute">
                 {statusText}
               </p>
             </div>
@@ -161,7 +161,7 @@ export default function LedgerInviteModal({
               className="flex w-full flex-col items-center gap-2.5 animate-[inviteSlide_260ms_ease-out]"
             >
               <div
-                className={`rounded-xl border border-[#e8e8e3] bg-white p-2.5 ${
+                className={`rounded-xl border border-hairline/40 bg-white p-2.5 ${
                   !qrReady || inviteExpired || inviteLoading ? 'opacity-40' : ''
                 }`}
               >
@@ -170,7 +170,7 @@ export default function LedgerInviteModal({
                     value={joinUrl}
                     size={QR_SIZE}
                     bgColor="#ffffff"
-                    fgColor="#4a5568"
+                    fgColor="#4a5568" /* theme.ink */
                     level="M"
                     marginSize={0}
                     title="邀请二维码"
@@ -180,13 +180,13 @@ export default function LedgerInviteModal({
                     className="flex items-center justify-center"
                     style={{ width: QR_SIZE, height: QR_SIZE }}
                   >
-                    <span className="px-2 text-center text-xs font-light text-[#9ca3af]">
+                    <span className="px-2 text-center text-xs font-light text-mute-soft">
                       {inviteLoading ? '生成中…' : inviteExpired ? '已过期' : '暂无二维码'}
                     </span>
                   </div>
                 )}
               </div>
-              <p className="mt-1.5 text-center text-xs font-light text-[#94a3b8]">
+              <p className="mt-1.5 text-center text-xs font-light text-mute">
                 {statusText}
               </p>
             </div>
@@ -196,7 +196,7 @@ export default function LedgerInviteModal({
         <button
           type="button"
           aria-label={view === 'code' ? '切换到二维码' : '切换回验证码'}
-          className="flex h-8 w-8 items-center justify-center text-[#94a3b8] transition-transform active:scale-95"
+          className="flex h-8 w-8 items-center justify-center text-mute transition-transform active:scale-95"
           onClick={() => setView((v) => (v === 'code' ? 'qr' : 'code'))}
         >
           {view === 'code' ? (
@@ -209,7 +209,7 @@ export default function LedgerInviteModal({
         <div className="flex w-full gap-3">
           <button
             type="button"
-            className="inline-flex w-1/2 items-center justify-center gap-1.5 rounded-xl bg-[#f3f4f6] py-3 text-sm font-light text-[#4a5568] transition-opacity active:opacity-70 disabled:opacity-40"
+            className="inline-flex w-1/2 items-center justify-center gap-1.5 rounded-xl bg-[#f3f4f6] py-3 text-sm font-light text-ink transition-opacity active:opacity-70 disabled:opacity-40"
             disabled={!canRefresh || inviteLoading}
             onClick={onRefresh}
           >
@@ -218,7 +218,7 @@ export default function LedgerInviteModal({
           </button>
           <button
             type="button"
-            className="w-1/2 rounded-xl bg-[#4a5568] py-3 text-sm font-light text-white transition-opacity active:opacity-80 disabled:opacity-40"
+            className="w-1/2 rounded-xl bg-ink py-3 text-sm font-light text-white transition-opacity active:opacity-80 disabled:opacity-40"
             disabled={inviteLoading || inviteExpired}
             onClick={onCopy}
           >

@@ -1,7 +1,10 @@
 /**
  * @file excel.ts — 账单表格导入导出总入口
  * @description
- * 按 spaceType 分发到 excelDaily / excelTravel；默认旅行，保证旧调用方行为不变。
+ * 两套逻辑彻底隔离：
+ * - travel → excelTravel（含所属行程、出发地等）
+ * - daily  → excelDaily（仅 9 列：日期/时间/收支类型/分类/项目/金额/币种/支付方式/备注）
+ * 默认 travel，保证旧调用方行为不变。日常导出区间与超 2 年拦截在页面层完成。
  */
 import type { Expense, SpaceType } from '@/types'
 import type { NativeWorkbookExportResult } from '@/utils/io/nativeWorkbook'

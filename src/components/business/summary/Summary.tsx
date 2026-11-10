@@ -17,6 +17,7 @@ import {
   formatAmountWithCurrency,
 } from '@/utils/currencyDisplay'
 import { formatBaseApprox, sumToBase } from '@/utils/fx'
+import EmptyState from '@/components/ui/EmptyState'
 import DailyInsightPanel, {
   type DailyInsightView,
 } from '@/components/business/summary/DailyInsightPanel'
@@ -357,7 +358,13 @@ export default function Summary({
         </section>
       )
     }
-    return <p className="text-sm font-light text-[#9ca3af]">当前筛选没有记录</p>
+    return (
+      <EmptyState
+        illustration="leaf"
+        title="这里空空如也"
+        hint="当前筛选没有记录，换个条件或去记一笔吧"
+      />
+    )
   }
 
   function cycleViewMode() {
@@ -431,12 +438,12 @@ export default function Summary({
                 <>
                   <p
                     className={`text-4xl font-medium tracking-tight tabular-nums ${
-                      balanceNegative ? 'text-[#ef4444]' : 'text-[#1e293b]'
+                      balanceNegative ? 'text-[#ef4444]' : 'text-ink-deep'
                     }`}
                   >
                     {balanceText}
                   </p>
-                  <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-light tabular-nums text-[#94a3b8]">
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-light tabular-nums text-mute">
                     <span>收入 {incomeText}</span>
                     <span>支出 {expenseText}</span>
                   </p>
@@ -446,7 +453,7 @@ export default function Summary({
                   className={`text-4xl font-medium tracking-tight tabular-nums ${
                     showDailyIncomeHero
                       ? 'text-emerald-700/70'
-                      : 'text-[#1e293b]'
+                      : 'text-ink-deep'
                   }`}
                 >
                   {amountText}
@@ -461,7 +468,7 @@ export default function Summary({
                     ? 'text-[#ef4444]'
                     : showDailyIncomeHero
                       ? 'text-emerald-700/70'
-                      : 'text-[#1e293b]'
+                      : 'text-ink-deep'
                 }`}
               >
                 {showDailyBalance ? balanceText : amountText}

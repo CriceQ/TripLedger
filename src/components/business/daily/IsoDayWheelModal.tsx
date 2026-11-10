@@ -108,9 +108,9 @@ export default function IsoDayWheelModal({
     >
       <div className="bg-white px-1 pt-1 pb-2">
         <div className="grid grid-cols-3 px-1 pb-1">
-          <p className="text-center text-xs font-light text-[#9ca3af]">年</p>
-          <p className="text-center text-xs font-light text-[#9ca3af]">月</p>
-          <p className="text-center text-xs font-light text-[#9ca3af]">日</p>
+          <p className="text-center text-xs font-light text-mute-soft">年</p>
+          <p className="text-center text-xs font-light text-mute-soft">月</p>
+          <p className="text-center text-xs font-light text-mute-soft">日</p>
         </div>
         <WheelPickerWrapper className="bg-white">
           <WheelPicker

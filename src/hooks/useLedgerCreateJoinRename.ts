@@ -59,7 +59,7 @@ export function useLedgerCreateJoinRename({
       setCreateName('')
       setCreateSpaceType('travel')
       await onSpaceJoined(created)
-      await loadRows()
+      await loadRows({ silent: true })
       showToast(`已创建「${labelOf(created, userId)}」`)
     } catch (error) {
       showToast(error instanceof Error ? error.message : '创建失败')
@@ -99,7 +99,7 @@ export function useLedgerCreateJoinRename({
       setRenameOpen(false)
       setActionSpace(null)
       await refreshSpaces(actionSpace.id)
-      await loadRows()
+      await loadRows({ silent: true })
       showToast('名称已修改')
     } catch (error) {
       const raw = error instanceof Error ? error.message : String(error ?? '修改失败')
@@ -141,7 +141,7 @@ export function useLedgerCreateJoinRename({
       await onSpaceJoined(joined)
       setJoinCode('')
       setJoinOpen(false)
-      await loadRows()
+      await loadRows({ silent: true })
       showToast(`已加入「${labelOf(joined, userId)}」`)
     } catch (error) {
       const status =

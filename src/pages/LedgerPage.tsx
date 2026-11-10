@@ -25,6 +25,9 @@ import {
   InlineSearchField,
   SearchToggle,
 } from '@/components/ui/InlineSearch'
+import BusyOverlay from '@/components/ui/BusyOverlay'
+import DeleteLedgerOverlay from '@/components/ui/DeleteLedgerOverlay'
+import EmptyState from '@/components/ui/EmptyState'
 import { showToast } from '@/components/ui/Toast'
 import LedgerActionMenuModal from '@/components/business/ledger/LedgerActionMenuModal'
 import LedgerAddMenuModal from '@/components/business/ledger/LedgerAddMenuModal'
@@ -55,7 +58,7 @@ function LedgerListSkeleton() {
       {[0, 1, 2].map((key) => (
         <li
           key={key}
-          className="rounded-2xl border border-[#d4d4cf]/50 bg-white px-4 py-3.5"
+          className="rounded-2xl border border-hairline/50 bg-white px-4 py-3.5"
         >
           <div className="flex items-center gap-2">
             <div className="h-4 min-w-0 flex-1 animate-pulse rounded bg-[#ecece8]" />
@@ -219,18 +222,18 @@ export default function LedgerPage() {
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       <header
-        className="z-40 w-full shrink-0 space-y-1 bg-[#f5f5f4] px-6 pb-2"
+        className="z-40 w-full shrink-0 space-y-1 bg-canvas px-6 pb-2"
         style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 0.5rem)' }}
       >
         {select.selectMode ? (
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <h1 className="font-sans text-xl font-extralight tracking-wide text-[#4a5568]">
+              <h1 className="font-sans text-xl font-extralight tracking-wide text-ink">
                 已选择 {select.selectedIds.size} 项
               </h1>
               <button
                 type="button"
-                className="shrink-0 text-sm font-light text-[#7a8a9e] transition-opacity active:opacity-60"
+                className="shrink-0 text-sm font-light text-ink-soft transition-opacity active:opacity-60"
                 onClick={select.toggleSelectAll}
               >
                 {select.selectedIds.size === rows.length && rows.length > 0
@@ -240,7 +243,7 @@ export default function LedgerPage() {
             </div>
             <button
               type="button"
-              className="shrink-0 px-1 text-sm font-light text-[#787774] transition-opacity active:opacity-60"
+              className="shrink-0 px-1 text-sm font-light text-mute-warm transition-opacity active:opacity-60"
               onClick={select.exitSelectMode}
             >
               取消
@@ -256,7 +259,7 @@ export default function LedgerPage() {
         ) : (
           <>
             <div className="flex items-center justify-between gap-3">
-              <h1 className="min-w-0 font-sans text-2xl font-extralight tracking-wide text-[#4a5568]">
+              <h1 className="min-w-0 font-sans text-2xl font-extralight tracking-wide text-ink">
                 我的账本
               </h1>
               <HeaderActionGroup>
@@ -268,7 +271,7 @@ export default function LedgerPage() {
                 />
               </HeaderActionGroup>
             </div>
-            <p className="truncate text-xs font-light text-[#9ca3af]">
+            <p className="truncate text-xs font-light text-mute-soft">
               {rows.length > 0
                 ? `共 ${
                     filterQuery.trim() ? filteredRows.length : rows.length
@@ -311,19 +314,21 @@ export default function LedgerPage() {
               <LedgerListSkeleton />
             </div>
           ) : !loading && rows.length === 0 ? (
-            <p
-              key="ledger-empty"
-              className="soft-enter py-10 text-center text-sm font-light text-[#b0b8c4]"
-            >
-              暂无账本
-            </p>
+            <div key="ledger-empty" className="soft-enter">
+              <EmptyState
+                illustration="inbox"
+                title="还没有账本"
+                hint="点右上角「+」新建一个，旅途就从这里开始"
+              />
+            </div>
           ) : filterQuery.trim() && filteredRows.length === 0 ? (
-            <p
-              key="ledger-search-empty"
-              className="soft-enter py-16 text-center text-sm font-light text-[#c4c0ba]"
-            >
-              没有找到相关账本
-            </p>
+            <div key="ledger-search-empty" className="soft-enter">
+              <EmptyState
+                illustration="leaf"
+                title="没有找到相关账本"
+                hint="换个关键词试试"
+              />
+            </div>
           ) : (
             <div key="ledger-list" className="soft-enter">
               <ul className="space-y-3">
@@ -347,7 +352,7 @@ export default function LedgerPage() {
                   </li>
                 ))}
               </ul>
-              <p className="pt-4 text-center text-[11px] font-light text-[#d1d5db]">
+              <p className="pt-4 text-center text-[11px] font-light text-mute">
                 没有更多账本了
               </p>
             </div>
@@ -360,7 +365,7 @@ export default function LedgerPage() {
           className="pointer-events-none fixed inset-x-0 z-40 px-4 pb-3"
           style={{ bottom: 'var(--bottom-nav-offset)' }}
         >
-          <div className="pointer-events-auto mx-auto max-w-lg rounded-2xl bg-[#fafaf8]/95 px-1 py-1">
+          <div className="pointer-events-auto mx-auto max-w-lg rounded-2xl bg-paper/95 px-1 py-1">
             <button
               type="button"
               className="flex min-h-11 w-full items-center justify-center rounded-xl border border-[#d4a0a0]/40 bg-[#d4a0a0]/20 text-sm font-light text-[#d4a0a0] transition-opacity active:opacity-70 disabled:opacity-50"
@@ -606,6 +611,17 @@ export default function LedgerPage() {
         onConfirm={() => {
           void members.confirmRemove()
         }}
+      />
+      {/* 删除/解散账本：模拟环形进度（已知总数 + 前端跳动） */}
+      <DeleteLedgerOverlay
+        open={danger.deleteProgressOpen}
+        progress={danger.deleteProgress}
+        total={danger.deleteTotal}
+      />
+      {/* 退出账本 / 批量删除：简易忙碌锁 */}
+      <BusyOverlay
+        open={danger.isDeleting || select.batchDeleting}
+        message="正在清理数据，请稍候..."
       />
     </div>
   )

@@ -2,6 +2,7 @@
  * @file 跨账本全局统计弹窗：上环下折线 / 空态 / 缺汇率底注
  */
 import CenterModal from '@/components/ui/CenterModal'
+import EmptyState from '@/components/ui/EmptyState'
 import CrossSpacePieSection from '@/components/business/ledger/CrossSpacePieSection'
 import CrossSpaceTrendSection from '@/components/business/ledger/CrossSpaceTrendSection'
 import type { LedgerRow } from '@/components/business/ledger/types'
@@ -19,10 +20,10 @@ function LoadingBlock() {
   return (
     <div className="flex min-h-[220px] flex-col items-center justify-center gap-3 py-8">
       <div
-        className="h-7 w-7 animate-spin rounded-full border-2 border-[#e8e8e3] border-t-[#9ca3af]"
+        className="h-7 w-7 animate-spin rounded-full border-2 border-hairline/40 border-t-mute-soft"
         aria-hidden
       />
-      <p className="text-xs font-light text-[#c4c0ba]">汇总中…</p>
+      <p className="text-xs font-light text-mute-warm-soft">汇总中…</p>
     </div>
   )
 }
@@ -53,15 +54,17 @@ export default function CrossSpaceStatsModal({
         {status === 'loading' || status === 'idle' ? <LoadingBlock /> : null}
 
         {status === 'error' ? (
-          <p className="py-10 text-center text-sm font-light text-[#c4c0ba]">
+          <p className="py-10 text-center text-sm font-light text-mute-warm-soft">
             {error || '加载失败'}
           </p>
         ) : null}
 
         {status === 'ready' && stats.isEmpty ? (
-          <p className="px-4 py-14 text-center text-sm font-light leading-relaxed text-[#c4c0ba]">
-            最近半年大家都在省钱，暂无数据哦～
-          </p>
+          <EmptyState
+            illustration="wallet"
+            title="最近半年都很安静"
+            hint="跨账本还没有可汇总的消费"
+          />
         ) : null}
 
         {status === 'ready' && !stats.isEmpty ? (
@@ -78,7 +81,7 @@ export default function CrossSpaceStatsModal({
               series={stats.series}
             />
             {stats.skippedMissingRate ? (
-              <p className="mt-4 text-center text-[10px] font-light text-[#d1d5db]">
+              <p className="mt-4 text-center text-[10px] font-light text-mute">
                 部分币种缺汇率已忽略
               </p>
             ) : null}

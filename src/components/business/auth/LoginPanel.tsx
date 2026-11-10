@@ -70,7 +70,7 @@ export function LoginPanel({
       subtitle="验证通过后登录，与另一半同步记账"
       notice={
         usingDefaultServer ? (
-          <p className="mt-2 text-center text-[11px] font-light leading-relaxed text-[#c4c4c0]">
+          <p className="mt-2 text-center text-[11px] font-light leading-relaxed text-mute-warm-soft">
             当前为开发者默认服务器，建议在底部配置您自己的服务器。
           </p>
         ) : null

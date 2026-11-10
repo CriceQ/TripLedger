@@ -1,5 +1,8 @@
 /**
- * @file 账本列表加载与下拉刷新
+ * @file 账本列表加载与下拉刷新（Stale-While-Revalidate）
+ * @description
+ * 模块级缓存跨 Tab 保活：再次进入账本页立刻渲染缓存，后台静默校验；
+ * 仅冷启动显示骨架；下拉刷新走 PTR；登出必须清缓存防串号。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -17,6 +20,71 @@ type UseLedgerListArgs = {
   userId: string
   currentSpaceId: string | null
   refreshSpaces: (preferredSpaceId?: string | null) => void | Promise<void>
+}
+
+type LoadRowsOpts = {
+  /** 静默：不亮骨架；供 SWR 后台校验 / 下拉刷新 / 变更后回刷 */
+  silent?: boolean
+}
+
+/** 模块级缓存：LedgerPage 随 Tab 卸载后仍保留 */
+type LedgerListCache = {
+  userId: string
+  rows: LedgerRow[]
+  hasFetched: boolean
+}
+
+let ledgerListCache: LedgerListCache = {
+  userId: '',
+  rows: [],
+  hasFetched: false,
+}
+
+/**
+ * @description 登出 / 切号时清空账本列表缓存，防止串号。
+ */
+export function clearLedgerListCache(): void {
+  ledgerListCache = { userId: '', rows: [], hasFetched: false }
+}
+
+/**
+ * @description 读当前用户可用缓存；用户不一致或未拉取过则返回 null。
+ */
+function readLedgerListCache(userId: string): LedgerRow[] | null {
+  const id = userId.trim()
+  if (!id || !ledgerListCache.hasFetched) return null
+  if (ledgerListCache.userId !== id) return null
+  return ledgerListCache.rows
+}
+
+/**
+ * @description 写入当前用户缓存快照。
+ */
+function writeLedgerListCache(userId: string, rows: LedgerRow[]): void {
+  const id = userId.trim()
+  if (!id) return
+  ledgerListCache = { userId: id, rows, hasFetched: true }
+}
+
+/**
+ * @description 列表指纹：无实质变化则跳过 setState，避免无感重绘。
+ */
+function ledgerRowsFingerprint(rows: LedgerRow[]): string {
+  return rows
+    .map(
+      (row) =>
+        [
+          row.id,
+          row.name ?? '',
+          row.spaceType ?? 'travel',
+          row.memberCount,
+          row.expenseCount,
+          row.isOwner ? 1 : 0,
+          row.ownerName ?? '',
+          row.ownerId ?? '',
+        ].join(':'),
+    )
+    .join('|')
 }
 
 /**
@@ -62,63 +130,93 @@ async function enrichLedgerRows(
 }
 
 /**
- * @description 拉取账本列表 + 下拉刷新；等关联数据齐了再一次性 setRows，杜绝刷新跳动
+ * @description 拉取账本列表 + 下拉刷新；SWR：有缓存先画后验，冷启动才骨架。
  */
 export function useLedgerList({
   userId,
   currentSpaceId,
   refreshSpaces,
 }: UseLedgerListArgs) {
-  const [rows, setRows] = useState<LedgerRow[]>([])
-  const [loading, setLoading] = useState(true)
+  const cachedOnMount = readLedgerListCache(userId)
+  const [rows, setRows] = useState<LedgerRow[]>(() => cachedOnMount ?? [])
+  // 有缓存则绝不亮首屏 Loading
+  const [loading, setLoading] = useState(() => !cachedOnMount)
   /** 下拉刷新开始时间：用于「刷新太快不 Toast」，避免闪一下提示 */
   const refreshStartedAt = useRef(0)
   /** 请求代数：快速连续刷新时丢弃过期响应，防列表回闪旧数据 */
   const loadGenRef = useRef(0)
+  const rowsRef = useRef(rows)
+  rowsRef.current = rows
+  const userIdRef = useRef(userId)
+  userIdRef.current = userId
 
   /**
    * @description
    * 拉取账本列表：membership + 人数/笔数/群主名全部算完后，只调用一次 setRows。
-   * silent 模式供下拉刷新——保留旧列表直到新数据就绪，失败向上抛，由调用方 Toast。
-   * @param opts.silent true 时不亮整页 loading，且错误不在此 Toast
+   * silent：保留旧列表；非 silent 且当前无行时才亮骨架。
    */
-  const loadRows = useCallback(
-    async (opts?: { silent?: boolean }) => {
-      if (!userId) {
-        setRows([])
-        setLoading(false)
-        return
-      }
-      const gen = ++loadGenRef.current
-      if (!opts?.silent) setLoading(true)
-      try {
-        // listUserSpaces 已 expand space,space.owner，名称与群主名一次拿齐
-        const spaces = await listUserSpaces(userId)
-        if (gen !== loadGenRef.current) return
+  const loadRows = useCallback(async (opts?: LoadRowsOpts) => {
+    const uid = userIdRef.current
+    if (!uid) {
+      clearLedgerListCache()
+      setRows([])
+      setLoading(false)
+      return
+    }
+    const gen = ++loadGenRef.current
+    const silent = Boolean(opts?.silent)
+    // 仅冷启动（无可见行）才骨架；已有缓存/旧列表时保持画面
+    if (!silent && rowsRef.current.length === 0) {
+      setLoading(true)
+    }
+    try {
+      // listUserSpaces 已 expand space,space.owner，名称与群主名一次拿齐
+      const spaces = await listUserSpaces(uid)
+      if (gen !== loadGenRef.current) return
 
-        const enriched = await enrichLedgerRows(spaces, userId)
-        if (gen !== loadGenRef.current) return
+      const enriched = await enrichLedgerRows(spaces, uid)
+      if (gen !== loadGenRef.current) return
 
-        // 唯一写入口：完整行一次性落盘，卡片标签不会分批弹出
+      writeLedgerListCache(uid, enriched)
+
+      const prev = rowsRef.current
+      if (ledgerRowsFingerprint(prev) !== ledgerRowsFingerprint(enriched)) {
         setRows(enriched)
-        setLoading(false)
-      } catch (error) {
-        if (gen !== loadGenRef.current) return
-        setLoading(false)
-        if (opts?.silent) throw error
-        // abort 静默：切页/快速刷新常见，勿误报失败
-        if (!isRequestAborted(error)) {
-          showToast(error instanceof Error ? error.message : '加载账本失败')
-        }
       }
-    },
-    [userId],
-  )
+      setLoading(false)
+    } catch (error) {
+      if (gen !== loadGenRef.current) return
+      setLoading(false)
+      if (silent) throw error
+      // abort 静默：切页/快速刷新常见，勿误报失败
+      if (!isRequestAborted(error)) {
+        showToast(error instanceof Error ? error.message : '加载账本失败')
+      }
+    }
+  }, [])
 
-  // 登录用户变化或回调重建时重新拉列表；catch 空：错误已在 loadRows 处理
+  // 进页 / 换用户：有缓存先画再静默校验；无缓存才冷启动
   useEffect(() => {
+    if (!userId) {
+      clearLedgerListCache()
+      setRows([])
+      setLoading(false)
+      return
+    }
+
+    const hit = readLedgerListCache(userId)
+    if (hit) {
+      setRows(hit)
+      setLoading(false)
+      void loadRows({ silent: true }).catch(() => {})
+      return
+    }
+
+    // 切到新账号或首次：清空画面并冷拉
+    setRows([])
+    setLoading(true)
     void loadRows().catch(() => {})
-  }, [loadRows])
+  }, [userId, loadRows])
 
   /**
    * @description 下拉刷新：silent 拉列表 + 同步全局 spaces；满 350ms 才 Toast，防极速刷新闪提示

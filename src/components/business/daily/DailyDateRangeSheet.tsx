@@ -175,7 +175,7 @@ export default function DailyDateRangeSheet({
       <button
         type="button"
         aria-label="关闭"
-        className={`absolute inset-0 bg-[#4a5568]/30 transition-opacity duration-300 ease-out ${
+        className={`absolute inset-0 bg-ink/30 transition-opacity duration-200 ease-out ${
           shown ? 'opacity-100' : 'opacity-0'
         }`}
         onClick={onClose}
@@ -184,17 +184,19 @@ export default function DailyDateRangeSheet({
         role="dialog"
         aria-modal="true"
         aria-label="选择时间范围"
-        className={`relative z-10 w-full max-w-lg rounded-t-2xl bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] transition-all duration-300 ease-out ${
-          shown ? 'translate-y-0' : 'translate-y-full'
+        className={`relative z-10 w-full max-w-lg rounded-t-2xl bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] transition-[opacity,transform] duration-200 ease-out ${
+          shown
+            ? 'translate-y-0 opacity-100'
+            : 'translate-y-full opacity-0'
         }`}
         style={{ transitionDuration: `${OVERLAY_EXIT_MS}ms` }}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#e2e8f0]" />
-        <p className="mb-1 text-center text-sm font-light text-[#787774]">
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
+        <p className="mb-1 text-center text-sm font-light text-mute-warm">
           筛选时间
         </p>
-        <p className="mb-3 text-center text-[11px] font-light tabular-nums text-[#94a3b8]">
+        <p className="mb-3 text-center text-[11px] font-light tabular-nums text-mute">
           当前 {formatDateRangeLabel(value)}
         </p>
 
@@ -213,10 +215,10 @@ export default function DailyDateRangeSheet({
             {mode === 'month' ? (
               <div className="py-1">
                 <div className="grid grid-cols-2 px-1">
-                  <p className="text-center text-[11px] font-light text-[#9ca3af]">
+                  <p className="text-center text-[11px] font-light text-mute-soft">
                     年
                   </p>
-                  <p className="text-center text-[11px] font-light text-[#9ca3af]">
+                  <p className="text-center text-[11px] font-light text-mute-soft">
                     月
                   </p>
                 </div>
@@ -243,7 +245,7 @@ export default function DailyDateRangeSheet({
 
             {mode === 'year' ? (
               <div className="py-1">
-                <p className="text-center text-[11px] font-light text-[#9ca3af]">
+                <p className="text-center text-[11px] font-light text-mute-soft">
                   年
                 </p>
                 <div className="mx-auto w-1/2">
@@ -265,17 +267,17 @@ export default function DailyDateRangeSheet({
               <div className="flex items-center gap-2 py-3">
                 <button
                   type="button"
-                  className="min-h-10 min-w-0 flex-1 rounded-full bg-[#f1f5f9] px-3 text-center text-xs font-light tabular-nums text-[#334155] transition-opacity active:opacity-80"
+                  className="min-h-10 min-w-0 flex-1 rounded-full bg-line-soft px-3 text-center text-xs font-light tabular-nums text-ink-deep transition-opacity active:opacity-80"
                   onClick={() => setDayEdit('start')}
                 >
                   起始：{dayStart || '选择'}
                 </button>
-                <span className="shrink-0 text-[11px] font-light text-[#cbd5e1]">
+                <span className="shrink-0 text-[11px] font-light text-mute">
                   至
                 </span>
                 <button
                   type="button"
-                  className="min-h-10 min-w-0 flex-1 rounded-full bg-[#f1f5f9] px-3 text-center text-xs font-light tabular-nums text-[#334155] transition-opacity active:opacity-80"
+                  className="min-h-10 min-w-0 flex-1 rounded-full bg-line-soft px-3 text-center text-xs font-light tabular-nums text-ink-deep transition-opacity active:opacity-80"
                   onClick={() => setDayEdit('end')}
                 >
                   结束：{dayEnd || '选择'}
@@ -287,7 +289,7 @@ export default function DailyDateRangeSheet({
 
         <button
           type="button"
-          className="mt-2 min-h-11 w-full rounded-xl bg-[#4a5568] text-sm font-light text-white transition-opacity active:opacity-80"
+          className="mt-2 min-h-11 w-full rounded-xl bg-ink text-sm font-light text-white transition-opacity active:opacity-80"
           onClick={applyRange}
         >
           应用

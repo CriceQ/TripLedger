@@ -24,3 +24,23 @@ export async function lightImpact(): Promise<void> {
     }
   }
 }
+
+/**
+ * @description 稍重触感：长按清空等「已确认」操作；开关关闭时静默跳过
+ */
+export async function mediumImpact(): Promise<void> {
+  if (!loadHapticsEnabled()) return
+  try {
+    if (Capacitor.isNativePlatform()) {
+      await Haptics.impact({ style: ImpactStyle.Medium })
+      return
+    }
+    navigator.vibrate?.(24)
+  } catch {
+    try {
+      navigator.vibrate?.(24)
+    } catch {
+      // ignore
+    }
+  }
+}

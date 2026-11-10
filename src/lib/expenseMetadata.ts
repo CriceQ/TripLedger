@@ -7,6 +7,7 @@ import {
   CATEGORIES,
   INCOME_CATEGORIES,
   type Category,
+  type SpaceType,
   type TransactionType,
 } from '@/types'
 
@@ -19,7 +20,7 @@ export const DAILY_CATEGORIES: readonly Category[] = [
   '其他',
 ]
 
-/** 餐饮 / 交通的快捷说明标签（日常与旅行共用） */
+/** 日常专属快捷说明；旅行账本一律不渲染 */
 export const CATEGORY_QUICK_TAGS: Partial<Record<Category, readonly string[]>> = {
   餐饮: ['早餐', '午餐', '晚餐', '夜宵', '小吃', '特产'],
   交通: ['公交', '打车', '高铁', '机票'],
@@ -91,64 +92,100 @@ export function isDailyLedgerTrip(tripName: string): boolean {
 }
 
 /**
+ * @description 是否按「日常账本」场景渲染分类/字段；优先 spaceType，其次行程名启发式。
+ */
+export function isDailyExpenseScene(
+  spaceType?: SpaceType | null,
+  tripName = '',
+): boolean {
+  if (spaceType === 'daily') return true
+  if (spaceType === 'travel') return false
+  return isDailyLedgerTrip(tripName)
+}
+
+/**
+ * @description 按账本类型返回支出分类；日常隐藏门票，旅行为 6 项原序。
+ */
+export function categoriesForSpace(spaceType: SpaceType): readonly Category[] {
+  return spaceType === 'daily' ? DAILY_CATEGORIES : CATEGORIES
+}
+
+/**
  * @description 按行程场景返回可用分类；日常隐藏门票，旅行为全量。
+ * @deprecated 优先用 categoriesForSpace(spaceType)
  */
 export function categoriesForTrip(tripName: string): readonly Category[] {
   return isDailyLedgerTrip(tripName) ? DAILY_CATEGORIES : CATEGORIES
 }
 
 /**
- * @description 按收支类型选分类栏；收入固定收入分类，支出按行程场景。
+ * @description 按收支类型选分类栏；收入固定收入分类，支出优先按 spaceType。
  */
 export function categoriesForTransaction(
   tripName: string,
   transactionType: TransactionType | '' = 'expense',
+  spaceType?: SpaceType | null,
 ): readonly Category[] {
   if (transactionType === 'income') return INCOME_CATEGORIES
+  if (spaceType === 'daily' || spaceType === 'travel') {
+    return categoriesForSpace(spaceType)
+  }
   return categoriesForTrip(tripName)
 }
 
 /**
- * @description 餐饮 / 交通的快捷标签；其它分类返回空。日常与旅行均可用。
+ * @description 日常专属快捷标签；旅行 / 未指定日常时一律空。
  */
-export function categoryQuickTagsFor(category: Category | ''): readonly string[] {
+export function categoryQuickTagsFor(
+  category: Category | '',
+  spaceType?: SpaceType | null,
+): readonly string[] {
   if (!category) return []
+  // 旅行账本绝对不展示早餐/特产等日常标签
+  if (spaceType !== 'daily') return []
   return CATEGORY_QUICK_TAGS[category] ?? []
 }
 
-/** @deprecated 请用 categoryQuickTagsFor */
+/** @deprecated 请用 categoryQuickTagsFor(category, 'daily') */
 export function dailyQuickTagsFor(
   category: Category | '',
   _tripName = '',
 ): readonly string[] {
-  return categoryQuickTagsFor(category)
+  return categoryQuickTagsFor(category, 'daily')
 }
 
 /**
- * @description 交通 / 住宿 / 门票走专属字段；日常行程下交通与住宿改回通用说明框。
+ * @description 交通 / 住宿 / 门票走专属字段；日常账本下交通与住宿改回通用说明框。
  */
 export function usesCategoryExtraFields(
   category: Category | '',
   tripName = '',
+  spaceType?: SpaceType | null,
 ): boolean {
-  if (isDailyLedgerTrip(tripName) && (category === '交通' || category === '住宿')) {
+  if (
+    isDailyExpenseScene(spaceType, tripName) &&
+    (category === '交通' || category === '住宿')
+  ) {
     return false
   }
   return category === '交通' || category === '住宿' || category === '门票'
 }
 
 /**
- * @description 通用说明框的 placeholder；按收支 / 行程场景切换文案。
+ * @description 通用说明框的 placeholder；按收支 / 账本场景切换文案。
  */
 export function itemPlaceholderFor(
   _category: Category | '',
   tripName = '',
   transactionType: TransactionType | '' = 'expense',
+  spaceType?: SpaceType | null,
 ): string {
   if (transactionType === 'income') {
     return '收入来源（如：10月工资、过节红包）'
   }
-  if (isDailyLedgerTrip(tripName)) return '例如：早饭、打车、超市…'
+  if (isDailyExpenseScene(spaceType, tripName)) {
+    return '例如：早饭、打车、超市…'
+  }
   return '吃了什么、买了什么…'
 }
 
@@ -193,14 +230,16 @@ export function validateCategoryTitle(
   item: string,
   tripName = '',
   transactionType: TransactionType | '' = 'expense',
+  spaceType?: SpaceType | null,
 ): string | null {
   if (transactionType === 'income') {
     if (!item.trim()) return '请填写收入说明'
     return null
   }
+  const dailyScene = isDailyExpenseScene(spaceType, tripName)
   const source = metadata ?? {}
-  if (category === '交通' && !isDailyLedgerTrip(tripName)) {
-    // 快捷标签写入的说明可直接过；否则仍要求起终点
+  if (category === '交通' && !dailyScene) {
+    // 旅行交通：有说明可过；否则仍要求起终点
     if (item.trim()) return null
     const origin = String(source.origin ?? '').trim()
     const destination = String(source.destination ?? '').trim()
@@ -218,7 +257,7 @@ export function validateCategoryTitle(
     return null
   }
   if (!item.trim()) {
-    return isDailyLedgerTrip(tripName)
+    return dailyScene
       ? '请填写具体说明（如早饭、打车、超市）'
       : '请填写具体说明（如吃了什么、买了什么）'
   }

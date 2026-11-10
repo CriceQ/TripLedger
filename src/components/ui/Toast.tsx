@@ -114,11 +114,11 @@ function ToastBubble({ message, onGone }: ToastBubbleProps) {
     >
       <div
         role="status"
-        className={`flex max-w-[min(100%,22rem)] items-start justify-center gap-2 rounded-2xl border border-[#d4d4cf]/30 bg-white px-4 py-2.5 text-[#4a5568] shadow-[0_8px_24px_rgba(55,53,47,0.08)] transition-all duration-300 ease-out ${
+        className={`flex max-w-[min(100%,22rem)] items-start justify-center gap-2 rounded-2xl border border-hairline/30 bg-white px-4 py-2.5 text-ink shadow-[0_8px_24px_rgba(55,53,47,0.08)] transition-all duration-300 ease-out ${
           shown ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0'
         }`}
       >
-        <span className={`mt-0.5 shrink-0 ${error ? 'text-[#c4a0a0]' : 'text-[#7a8a9e]'}`}>
+        <span className={`mt-0.5 shrink-0 ${error ? 'text-[#c4a0a0]' : 'text-ink-soft'}`}>
           <ToastIcon error={error} />
         </span>
         <p className="text-left text-sm font-light leading-snug">{message}</p>

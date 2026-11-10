@@ -16,7 +16,7 @@ import {
   expenseProtectVerifyFailToast,
   resolveExpenseProtectedLive,
 } from '@/lib/expenseProtection'
-import type { Category, Expense, TransactionType } from '@/types'
+import type { Category, Expense, SpaceType, TransactionType } from '@/types'
 import { CATEGORIES } from '@/types'
 import { showToast } from '@/components/ui/Toast'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
@@ -50,6 +50,7 @@ import {
 import {
   categoriesForTransaction,
   composeItemFromMetadata,
+  isDailyLedgerTrip,
   metadataForCategory,
   usesCategoryExtraFields,
   validateCategoryTitle,
@@ -58,17 +59,40 @@ import {
   applyCopySeedToDraft,
   type ExpenseCopySeed,
 } from '@/components/business/expense/expenseCopySeed'
+import { DAILY_LEDGER_TRIP_NAME } from '@/utils/dailyLedger'
+
+/**
+ * @description 按账本场景解析初始行程名；旅行绝不带回「日常」占位名。
+ */
+function resolveFormTripName(
+  spaceType: SpaceType,
+  currentTrip: string | null | undefined,
+  fallback = '',
+): string {
+  if (spaceType === 'daily') return DAILY_LEDGER_TRIP_NAME
+  const trip = (currentTrip ?? '').trim() || fallback.trim()
+  if (!trip || isDailyLedgerTrip(trip)) return ''
+  return trip
+}
 
 function clampCategoryForTrip(
   category: string,
   tripName: string,
   transactionType: TransactionType = 'expense',
+  spaceType: SpaceType = 'travel',
 ): Category {
-  const allowed = categoriesForTransaction(tripName, transactionType)
+  const allowed = categoriesForTransaction(tripName, transactionType, spaceType)
   if ((allowed as readonly string[]).includes(category)) {
     return category as Category
   }
-  return (allowed[0] ?? (transactionType === 'income' ? '其他' : '餐饮')) as Category
+  return (
+    allowed[0] ??
+    (transactionType === 'income'
+      ? '其他'
+      : spaceType === 'daily'
+        ? '餐饮'
+        : '交通')
+  ) as Category
 }
 
 type TripChoice = {
@@ -125,14 +149,18 @@ type ExpenseFormProps = {
   onSubmit: (draft: ExpenseDraft) => void | boolean | Promise<void | boolean>
 }
 
-function emptyCreateDraft(trips: TripChoice[], tripName: string): FormDraft {
+function emptyCreateDraft(
+  trips: TripChoice[],
+  tripName: string,
+  spaceType: SpaceType = 'travel',
+): FormDraft {
   return {
     date: defaultDateForTrip(datesFor(trips, tripName), todayLocal()),
     time: nowLocalTime(),
     location: '',
     tripName,
-    // 无草稿时：记忆分类 → 新用户默认「餐饮」
-    category: loadLastCategory(),
+    // 无草稿时：按账本场景记忆分类（日常/旅行隔离）
+    category: loadLastCategory(spaceType),
     item: '',
     amount: '',
     currency: loadDefaultCurrency(),
@@ -180,22 +208,30 @@ export default function ExpenseForm({
   onSubmit,
 }: ExpenseFormProps) {
   const { currentSpace } = useCurrentSpace()
-  const spaceType = currentSpace?.spaceType === 'daily' ? 'daily' : 'travel'
-  const startingTrip = initial?.tripName.trim() || currentTrip?.trim() || ''
+  const spaceType: SpaceType =
+    currentSpace?.spaceType === 'daily' ? 'daily' : 'travel'
+  const spaceId = currentSpace?.id ?? null
+  const startingTrip =
+    initial?.tripName.trim() ||
+    resolveFormTripName(spaceType, currentTrip)
   /** 同步恢复标记：首屏就要正确 category，避免下划线从默认位滑过来 */
   const pendingRestoreToastRef = useRef(false)
   const pendingCopyToastRef = useRef(false)
   const onCopySeedConsumedRef = useRef(onCopySeedConsumed)
   onCopySeedConsumedRef.current = onCopySeedConsumed
+  const spaceIdRef = useRef(spaceId)
+  spaceIdRef.current = spaceId
+  const spaceTypeRef = useRef(spaceType)
+  spaceTypeRef.current = spaceType
   const [draft, setDraft] = useState<FormDraft>(() => {
     if (initial) return formDraftFromExpense(initial, startingTrip)
     // 复制种子优先于本地草稿，避免旧草稿盖住用户刚选的账单
     if (copySeed) {
       pendingCopyToastRef.current = true
-      const base = emptyCreateDraft(trips, startingTrip)
+      const base = emptyCreateDraft(trips, startingTrip, spaceType)
       const clock = { date: todayLocal(), time: nowLocalTime() }
       return applyCopySeedToDraft(base, copySeed, clock, (cat, trip) =>
-        clampCategoryForTrip(cat, trip, 'expense'),
+        clampCategoryForTrip(cat, trip, 'expense', spaceType),
       )
     }
     const seedTx: TransactionType =
@@ -205,11 +241,16 @@ export default function ExpenseForm({
     const preferred =
       preferredCategory &&
       (
-        categoriesForTransaction(startingTrip, seedTx) as readonly string[]
+        categoriesForTransaction(
+          startingTrip,
+          seedTx,
+          spaceType,
+        ) as readonly string[]
       ).includes(preferredCategory)
         ? preferredCategory
         : null
-    const saved = loadExpenseDraft()
+    // 只读当前账本草稿，日常/旅行互不串
+    const saved = loadExpenseDraft(spaceId, spaceType)
     // 从明细「+ 收入/支出」进入时，不让旧草稿盖住预选收支
     if (
       saved &&
@@ -217,30 +258,43 @@ export default function ExpenseForm({
       preferredTransactionType == null
     ) {
       pendingRestoreToastRef.current = true
-      const trip = currentTrip?.trim() || saved.tripName.trim() || startingTrip
+      const trip = resolveFormTripName(
+        spaceType,
+        currentTrip,
+        saved.tripName || startingTrip,
+      )
       const tx: TransactionType =
         spaceType === 'daily' && saved.transactionType === 'income'
           ? 'income'
           : 'expense'
       const category = clampCategoryForTrip(
         preferred ?? inferCategoryFromPool(saved),
-        trip || saved.tripName,
+        trip || startingTrip,
         tx,
+        spaceType,
       )
       return {
         ...saved,
-        tripName: trip || saved.tripName,
+        tripName: trip || startingTrip,
         time: saved.time,
         category,
         transactionType: tx,
+        // 旅行恢复时丢掉收入态自动写入的说明（如「工资」）
+        item:
+          spaceType === 'travel' &&
+          (saved.transactionType === 'income' ||
+            ['工资', '奖金', '红包', '理财', '退款'].includes(saved.item.trim()))
+            ? ''
+            : saved.item,
         receipt: '',
       }
     }
-    const base = emptyCreateDraft(trips, startingTrip)
+    const base = emptyCreateDraft(trips, startingTrip, spaceType)
     const category = clampCategoryForTrip(
       preferred ?? (seedTx === 'income' ? '工资' : base.category),
       startingTrip,
       seedTx,
+      spaceType,
     )
     return { ...base, category, transactionType: seedTx }
   })
@@ -277,8 +331,11 @@ export default function ExpenseForm({
     if (initial || !copySeed) return
     if (pendingCopyToastRef.current) {
       pendingCopyToastRef.current = false
-      clearExpenseDraft()
-      saveLastCategory(clampCategoryForTrip(copySeed.category, startingTrip))
+      clearExpenseDraft(spaceId, spaceType)
+      saveLastCategory(
+        clampCategoryForTrip(copySeed.category, startingTrip, 'expense', spaceType),
+        spaceType,
+      )
       showToast('已填入复制内容')
       onCopySeedConsumedRef.current?.()
       return
@@ -286,24 +343,32 @@ export default function ExpenseForm({
     const clock = { date: todayLocal(), time: nowLocalTime() }
     baselineRef.current = clock
     setDraft((current) =>
-      applyCopySeedToDraft(current, copySeed, clock, clampCategoryForTrip),
+      applyCopySeedToDraft(current, copySeed, clock, (cat, trip) =>
+        clampCategoryForTrip(cat, trip, 'expense', spaceType),
+      ),
     )
-    clearExpenseDraft()
-    saveLastCategory(clampCategoryForTrip(copySeed.category, startingTrip))
+    clearExpenseDraft(spaceId, spaceType)
+    saveLastCategory(
+      clampCategoryForTrip(copySeed.category, startingTrip, 'expense', spaceType),
+      spaceType,
+    )
     showToast('已填入复制内容')
     onCopySeedConsumedRef.current?.()
-  }, [copySeed, initial, startingTrip])
+  }, [copySeed, initial, startingTrip, spaceId, spaceType])
 
-  // 旅行账本强制支出：切回旅行场景时压掉收入
+  // 旅行账本强制支出：切回旅行场景时压掉收入，并钳到旅行分类
   useEffect(() => {
     if (spaceType !== 'travel') return
     setDraft((current) => {
-      if (current.transactionType === 'expense') return current
       const category = clampCategoryForTrip(
         current.category,
         current.tripName,
         'expense',
+        'travel',
       )
+      if (current.transactionType === 'expense' && current.category === category) {
+        return current
+      }
       return { ...current, transactionType: 'expense', category }
     })
   }, [spaceType])
@@ -314,25 +379,34 @@ export default function ExpenseForm({
    */
   useEffect(() => {
     if (initial) return
-    const next = currentTrip?.trim() || ''
+    const next = resolveFormTripName(spaceType, currentTrip)
     if (!next) return
     setDraft((current) => {
       const tx =
-        current.transactionType === 'income' ? 'income' : 'expense'
-      const category = clampCategoryForTrip(current.category, next, tx)
-      if (current.tripName === next && current.category === category) return current
-      return { ...current, tripName: next, category }
+        spaceType === 'daily' && current.transactionType === 'income'
+          ? 'income'
+          : 'expense'
+      const category = clampCategoryForTrip(
+        current.category,
+        next,
+        tx,
+        spaceType,
+      )
+      if (current.tripName === next && current.category === category) {
+        return current
+      }
+      return { ...current, tripName: next, category, transactionType: tx }
     })
-  }, [currentTrip, initial])
+  }, [currentTrip, initial, spaceType])
 
-  // 防抖 500ms 静默保存完整草稿池
+  // 防抖 500ms 静默保存完整草稿池（按当前账本隔离）
   useEffect(() => {
     if (initial || !draftReady) return
     const timer = window.setTimeout(() => {
-      saveExpenseDraft(draft, baselineRef.current)
+      saveExpenseDraft(draft, baselineRef.current, spaceId, spaceType)
     }, 500)
     return () => window.clearTimeout(timer)
-  }, [draft, draftReady, initial])
+  }, [draft, draftReady, initial, spaceId, spaceType])
 
   // 卸载 / 切后台：立即冲洗，避免 500ms 内切 Tab 丢时间
   useEffect(() => {
@@ -340,7 +414,12 @@ export default function ExpenseForm({
 
     function flush() {
       if (!draftReadyRef.current) return
-      saveExpenseDraft(draftRef.current, baselineRef.current)
+      saveExpenseDraft(
+        draftRef.current,
+        baselineRef.current,
+        spaceIdRef.current,
+        spaceTypeRef.current,
+      )
     }
 
     function onVisibility() {
@@ -362,9 +441,10 @@ export default function ExpenseForm({
       if (field === 'category') {
         const next = value as Category
         if ((CATEGORIES as readonly string[]).includes(next)) {
-          saveLastCategory(next)
+          saveLastCategory(next, spaceType)
         }
-        if (current.transactionType === 'income') {
+        // 收入态：分类名写入说明（仅日常）
+        if (spaceType === 'daily' && current.transactionType === 'income') {
           if (next === '其他') {
             const prevAuto =
               current.item.trim() !== '' &&
@@ -387,16 +467,17 @@ export default function ExpenseForm({
             ...current,
             transactionType: 'expense',
             category: clampCategoryForTrip(
-              loadLastCategory(),
+              loadLastCategory('travel'),
               current.tripName,
               'expense',
+              'travel',
             ),
             paymentMethod: current.paymentMethod,
           }
         }
         const seed =
-          tx === 'income' ? '工资' : loadLastCategory() || '餐饮'
-        const category = clampCategoryForTrip(seed, current.tripName, tx)
+          tx === 'income' ? '工资' : loadLastCategory('daily') || '餐饮'
+        const category = clampCategoryForTrip(seed, current.tripName, tx, 'daily')
         return {
           ...current,
           transactionType: tx,
@@ -411,11 +492,15 @@ export default function ExpenseForm({
   }
 
   function resetCreateForm() {
-    const trip = currentTrip?.trim() || draft.tripName.trim() || ''
-    const next = emptyCreateDraft(trips, trip)
+    const trip = resolveFormTripName(
+      spaceType,
+      currentTrip,
+      draft.tripName,
+    )
+    const next = emptyCreateDraft(trips, trip, spaceType)
     baselineRef.current = { date: next.date, time: next.time }
     setDraft(next)
-    clearExpenseDraft()
+    clearExpenseDraft(spaceId, spaceType)
   }
 
   function confirmClear() {
@@ -459,7 +544,11 @@ export default function ExpenseForm({
       spaceType === 'daily' && draft.transactionType === 'income'
         ? 'income'
         : 'expense'
-    const allowedCats = categoriesForTransaction(tripName, txForValidate)
+    const allowedCats = categoriesForTransaction(
+      tripName,
+      txForValidate,
+      spaceType,
+    )
     if (
       !draft.category ||
       !(allowedCats as readonly string[]).includes(draft.category)
@@ -480,16 +569,17 @@ export default function ExpenseForm({
       draft.item,
       tripName,
       txForValidate,
+      spaceType,
     )
     if (titleError) {
       showToast(titleError)
       return
     }
 
-    // 交通/住宿/门票：列表标题由专属字段（及交通快捷标签）拼出；日常改走说明框
+    // 交通/住宿/门票：列表标题由专属字段拼出；日常改走说明框
     const composed =
       txForValidate === 'expense' &&
-      usesCategoryExtraFields(category, tripName)
+      usesCategoryExtraFields(category, tripName, spaceType)
         ? composeItemFromMetadata(category, poolMeta, draft.item)
         : ''
     const item = composed || draft.item.trim()
@@ -523,7 +613,7 @@ export default function ExpenseForm({
       // false：上层没收下（未选账本 / 登录失效）；草稿保留。
       if (result === false) return
       if (!initial) {
-        saveLastCategory(category)
+        saveLastCategory(category, spaceType)
         resetCreateForm()
       }
     } finally {
@@ -537,8 +627,11 @@ export default function ExpenseForm({
   const dailyBalance = tripOverview?.dailyBalance
 
   function handleOpenTripDetail() {
-    // 必须用完整行程名（如「珠海2026年10月」）去足迹筛选。
-    // tripOverview.name 是展示用短名（去掉年月），拿去匹配会变成 0 笔空列表。
+    // 日常：进足迹流水首页；旅行：必须用完整行程名打开详情。
+    if (spaceType === 'daily') {
+      onNavigateToTripDetail?.(DAILY_LEDGER_TRIP_NAME)
+      return
+    }
     const tripName = currentTrip?.trim() || draft.tripName.trim()
     if (!tripName) {
       showToast('暂无行程')
@@ -547,82 +640,84 @@ export default function ExpenseForm({
     onNavigateToTripDetail?.(tripName)
   }
 
+  // 与全局 expenses 同源：日常看当月收支，旅行看当前行程笔数
+  const hasOverviewData =
+    Boolean(tripOverview) &&
+    tripOverview!.count > 0 &&
+    (spaceType === 'daily' ? Boolean(dailyBalance) : Boolean(primaryTotal))
+
   const progressStrip = tripOverview ? (
     <button
       type="button"
-      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border-0 bg-white/80 px-3.5 py-2.5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] transition-transform duration-150 active:scale-[0.98] active:opacity-80"
+      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border-0 bg-white/80 px-3.5 py-2.5 shadow-paper-sm transition-transform duration-150 active:scale-[0.98] active:opacity-80"
       onClick={handleOpenTripDetail}
     >
-      <p className="shrink-0 text-[11px] font-light text-[#94a3b8]">
-        {spaceType === 'daily' ? '本月结余' : '本次行程已记'}
-      </p>
-      <div className="flex min-w-0 items-center gap-1">
-        <div className="min-w-0 text-right">
-          {tripOverview.count > 0 &&
-          (spaceType === 'daily' ? dailyBalance : primaryTotal) ? (
-            <>
-              <p
-                className={`truncate text-sm font-semibold tracking-wide ${
-                  spaceType === 'daily' && (dailyBalance?.balance ?? 0) < 0
-                    ? 'text-rose-500'
-                    : 'text-[#1e293b]'
-                }`}
-              >
-                {tripOverview.count} 笔 ·{' '}
-                {spaceType === 'daily' && dailyBalance
-                  ? formatPrimaryAmount(
-                      dailyBalance.currency,
-                      dailyBalance.balance,
+      <div className="min-w-0 flex-1 text-left">
+        {hasOverviewData && spaceType === 'daily' && dailyBalance ? (
+          <>
+            <p className="truncate text-[11px] font-light text-mute">本月收支</p>
+            <p
+              className={`mt-0.5 truncate text-sm font-semibold tracking-wide ${
+                dailyBalance.balance < 0 ? 'text-rose-500' : 'text-ink-deep'
+              }`}
+            >
+              收入{' '}
+              {formatAmountWithCurrency(
+                dailyBalance.income,
+                dailyBalance.currency,
+                currencyMode,
+              )}{' '}
+              · 支出{' '}
+              {formatAmountWithCurrency(
+                dailyBalance.expense,
+                dailyBalance.currency,
+                currencyMode,
+              )}
+            </p>
+          </>
+        ) : hasOverviewData && spaceType === 'travel' && primaryTotal ? (
+          <>
+            <p className="truncate text-[11px] font-light text-mute">
+              本次行程已记
+            </p>
+            <p className="mt-0.5 truncate text-sm font-semibold tracking-wide text-ink-deep">
+              {tripOverview.count} 笔 ·{' '}
+              {formatPrimaryAmount(
+                primaryTotal.currency,
+                primaryTotal.amount,
+                currencyMode,
+              )}
+            </p>
+            {secondaryTotals.length > 0 ? (
+              <p className="mt-0.5 truncate text-[10px] font-light leading-tight tracking-wide text-mute">
+                {secondaryTotals
+                  .map((row) =>
+                    formatAmountWithCurrency(
+                      row.amount,
+                      row.currency,
                       currencyMode,
-                    )
-                  : formatPrimaryAmount(
-                      primaryTotal!.currency,
-                      primaryTotal!.amount,
-                      currencyMode,
-                    )}
+                    ),
+                  )
+                  .join(' · ')}
               </p>
-              {spaceType === 'daily' && dailyBalance ? (
-                <p className="mt-0.5 truncate text-[10px] font-light leading-tight tracking-wide text-[#94a3b8]">
-                  收入{' '}
-                  {formatAmountWithCurrency(
-                    dailyBalance.income,
-                    dailyBalance.currency,
-                    currencyMode,
-                  )}{' '}
-                  · 支出{' '}
-                  {formatAmountWithCurrency(
-                    dailyBalance.expense,
-                    dailyBalance.currency,
-                    currencyMode,
-                  )}
-                </p>
-              ) : secondaryTotals.length > 0 ? (
-                <p className="mt-0.5 truncate text-[10px] font-light leading-tight tracking-wide text-[#94a3b8]">
-                  {secondaryTotals
-                    .map((row) =>
-                      formatAmountWithCurrency(row.amount, row.currency, currencyMode),
-                    )
-                    .join(' · ')}
-                </p>
-              ) : null}
-            </>
-          ) : (
-            <p className="text-sm font-light text-[#94a3b8]">暂无记录</p>
-          )}
-        </div>
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          className="h-4 w-4 shrink-0 text-[#94a3b8]"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.75}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="m9 18 6-6-6-6" />
-        </svg>
+            ) : null}
+          </>
+        ) : (
+          <p className="text-sm font-light text-mute">暂无记录</p>
+        )}
       </div>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        className="h-4 w-4 shrink-0 text-mute"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.75}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="m9 18 6-6-6-6" />
+      </svg>
     </button>
   ) : null
 
@@ -637,7 +732,7 @@ export default function ExpenseForm({
 
   const submitButton = (
     <button
-      className="w-full rounded-xl bg-[#4a5568] py-3.5 font-light text-white transition-opacity duration-200 active:opacity-85 disabled:opacity-60"
+      className="w-full rounded-xl bg-ink py-3.5 font-light text-white transition-opacity duration-200 active:opacity-85 disabled:opacity-60"
       type="submit"
       disabled={submitting}
     >
@@ -657,13 +752,13 @@ export default function ExpenseForm({
       <div className="flex shrink-0 justify-end">
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#f1f5f9]/80 px-2.5 py-1 text-xs font-light text-[#7a8a9e] transition-opacity active:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-full bg-line-soft/80 px-2.5 py-1 text-xs font-light text-ink-soft transition-opacity active:opacity-60"
           onClick={() => setClearConfirmOpen(true)}
         >
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
-            className="h-4 w-4 text-[#94a3b8]"
+            className="h-4 w-4 text-mute"
             fill="none"
             stroke="currentColor"
             strokeWidth={1.5}
@@ -688,7 +783,7 @@ export default function ExpenseForm({
       onConfirm={confirmClear}
       confirmLabel="确认清空"
     >
-      <p className="px-5 py-3 text-sm font-light leading-relaxed text-[#787774]">
+      <p className="px-5 py-3 text-sm font-light leading-relaxed text-mute-warm">
         确认清空当前填写的账单吗？本地草稿也会一起删除。
       </p>
     </CenterModal>
@@ -707,7 +802,7 @@ export default function ExpenseForm({
           </div>
           <div
             aria-hidden={isKeyboardOpen}
-            className={`overflow-hidden bg-gradient-to-t from-[#f5f5f4] via-[#f5f5f4]/90 to-transparent transition-[max-height,opacity,transform,padding] duration-200 ease-out ${
+            className={`overflow-hidden bg-gradient-to-t from-canvas via-canvas/90 to-transparent transition-[max-height,opacity,transform,padding] duration-200 ease-out ${
               isKeyboardOpen
                 ? 'pointer-events-none max-h-0 translate-y-full opacity-0 pb-0 pt-0'
                 : 'max-h-40 translate-y-0 opacity-100 pb-2 pt-3'

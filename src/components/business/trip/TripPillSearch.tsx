@@ -75,12 +75,12 @@ export default function TripPillSearch({
   return (
     <div ref={wrapRef} className="relative">
       <div className="relative block">
-        <span className="pointer-events-none absolute inset-y-0 left-0 flex w-10 items-center justify-center text-[#9ca3af]">
+        <span className="pointer-events-none absolute inset-y-0 left-0 flex w-10 items-center justify-center text-mute-soft">
           <SearchIcon />
         </span>
         <input
           ref={inputRef}
-          className="h-9 w-full min-w-0 rounded-full border border-[#d4d4cf]/80 bg-white/70 py-0 pl-10 pr-10 text-sm font-light leading-none text-[#4a5568] outline-none placeholder:text-[#9ca3af] focus:border-gray-400"
+          className="h-9 w-full min-w-0 rounded-full border border-hairline/40 bg-white/70 py-0 pl-10 pr-10 text-sm font-light leading-none text-ink outline-none placeholder:text-mute-soft focus:border-ink-soft"
           type="text"
           inputMode="search"
           enterKeyHint="search"
@@ -94,7 +94,7 @@ export default function TripPillSearch({
         <button
           type="button"
           aria-label="取消搜索"
-          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-[#94a3b8] transition-colors active:text-[#64748b]"
+          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-mute transition-colors active:text-ink-soft"
           onClick={onClose}
         >
           <CloseIcon />
@@ -103,7 +103,7 @@ export default function TripPillSearch({
       {dropdownOpen ? (
         <div className={DROPDOWN_PANEL}>
           {filtered.length === 0 ? (
-            <p className="px-3 py-3 text-xs font-light text-[#9ca3af]">没有匹配的行程</p>
+            <p className="px-3 py-3 text-xs font-light text-mute-soft">没有匹配的行程</p>
           ) : (
             filtered.map((name) => {
               const selected = name === value
@@ -115,7 +115,7 @@ export default function TripPillSearch({
                   key={name}
                   type="button"
                   className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 text-left text-sm font-light ${
-                    selected ? 'bg-[#4a5568]/5 text-[#4a5568]' : 'text-[#4a5568]'
+                    selected ? 'bg-ink/5 text-ink' : 'text-ink'
                   }`}
                   onMouseDown={(event) => {
                     event.preventDefault()
@@ -124,7 +124,7 @@ export default function TripPillSearch({
                 >
                   <span className="truncate">{cityLabel}</span>
                   {period !== cityLabel ? (
-                    <span className="shrink-0 text-xs font-light text-[#9ca3af]">{period}</span>
+                    <span className="shrink-0 text-xs font-light text-mute-soft">{period}</span>
                   ) : null}
                 </button>
               )

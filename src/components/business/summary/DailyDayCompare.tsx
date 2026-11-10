@@ -123,7 +123,7 @@ export default function DailyDayCompare({
         x={x}
         y={y - 6}
         textAnchor="middle"
-        className="fill-[#94a3b8] text-[9px] font-light tabular-nums"
+        className="fill-mute text-[9px] font-light tabular-nums"
       >
         {text}
       </text>
@@ -227,7 +227,7 @@ export default function DailyDayCompare({
       {selected ? (
         <p
           key={selected.key}
-          className="soft-enter text-center text-[11px] font-light tabular-nums text-[#64748b]"
+          className="soft-enter text-center text-[11px] font-light tabular-nums text-ink-soft"
         >
           {formatDayCompareLabel(selected.key)} {moneyLabel}{' '}
           {formatAmountWithCurrency(
@@ -237,7 +237,7 @@ export default function DailyDayCompare({
           )}
         </p>
       ) : (
-        <p className="text-center text-[11px] font-light text-[#c4c0ba]">
+        <p className="text-center text-[11px] font-light text-mute-warm-soft">
           点选日期查看当日{moneyLabel}
         </p>
       )}

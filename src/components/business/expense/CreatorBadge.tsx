@@ -11,7 +11,7 @@ export default function CreatorBadge({
   creator: { initial: string; name: string; isSelf: boolean }
 }) {
   const sticker =
-    'inline-flex shrink-0 items-center justify-center rounded-full bg-white/80 text-[10px] font-light leading-none text-[#9ca3af] shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-black/[0.04]'
+    'inline-flex shrink-0 items-center justify-center rounded-full bg-white/80 text-[10px] font-light leading-none text-mute-soft shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-black/[0.04]'
 
   if (creator.isSelf || creator.name === '我' || creator.name.length <= 1) {
     return (
@@ -25,7 +25,7 @@ export default function CreatorBadge({
   }
 
   return (
-    <span className="flex min-w-0 items-center gap-1.5 text-xs font-light text-[#787774]">
+    <span className="flex min-w-0 items-center gap-1.5 text-xs font-light text-mute-warm">
       <span className={`${sticker} h-4 w-4`}>{creator.initial}</span>
       <span className="truncate whitespace-nowrap">{creator.name}</span>
     </span>

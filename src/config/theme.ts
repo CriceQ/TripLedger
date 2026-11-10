@@ -6,7 +6,7 @@
  */
 import type { Category } from '@/types'
 
-/** Notion / 日系清新共用色板：正文、弱化字、纸底、分割线与主操作色。 */
+/** Notion / 日系清新共用色板：与 index.css @theme / theme/tokens 对齐。 */
 export const ink = '#37352f'
 export const inkMuted = '#787774'
 export const inkFaint = '#9b9a97'
@@ -14,6 +14,7 @@ export const paper = '#f5f5f4'
 export const paperWarm = '#f7f6f3'
 export const line = '#e9e9e7'
 export const lineFocus = '#a8a29e'
+/** 主操作 / 强调（UI token: ink） */
 export const action = '#4a5568'
 
 /** 莫兰迪马卡龙（*-200）：水彩淡彩，作类别点/氛围色。 */
@@ -82,11 +83,11 @@ export function tripAmbientStyle(tripName: string): {
 
 /** 实底账本卡片：暖白信纸底 + 极细描边，与明细卡同一套纸感。 */
 export const LEDGER_CARD =
-  'rounded-2xl border border-black/[0.03] bg-[#fafaf8] shadow-[0_2px_8px_rgba(0,0,0,0.03)]'
+  'rounded-2xl border border-black/[0.03] bg-paper shadow-[0_2px_8px_rgba(0,0,0,0.03)]'
 
 /** 浮动白卡片外壳：柔和弥散阴影，从纸底抬起。 */
 export const CARD_SURFACE =
-  'bg-white border border-[#d4d4cf]/30 shadow-[0_8px_30px_rgba(0,0,0,0.04)]'
+  'bg-white border border-hairline/30 shadow-[0_8px_30px_rgba(0,0,0,0.04)]'
 
 /**
  * @description 取某个类别的强调色。

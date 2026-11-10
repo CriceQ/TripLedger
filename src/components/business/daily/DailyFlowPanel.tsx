@@ -1,6 +1,6 @@
 /**
  * @file 日常账本 · 流水列表区
- * @description 按天分组 + 手动加载更多；筛选条由父级吸顶控制面板渲染。
+ * @description 按天分组 + 触底自动加载更多；筛选条由父级吸顶控制面板渲染。
  */
 import {
   useEffect,
@@ -11,6 +11,7 @@ import {
 } from 'react'
 import DailyFlowDayList from '@/components/business/daily/DailyFlowDayList'
 import DailyFlowLoadMoreFooter from '@/components/business/daily/DailyFlowLoadMoreFooter'
+import EmptyState from '@/components/ui/EmptyState'
 import type { Expense } from '@/types'
 import {
   useDailyFlowExpenses,
@@ -28,7 +29,7 @@ type Props = {
   category: string
   onEdit: (id: string) => void
   onCopy?: (id: string) => void
-  onDelete: (id: string) => void
+  onDelete: (id: string) => void | Promise<void>
   /** 滚动可见月变化 → 顶栏月份文案 */
   onVisibleMonthChange?: (monthKey: MonthKey) => void
   onMergeExpenses?: (rows: Expense[]) => void
@@ -144,18 +145,21 @@ export default function DailyFlowPanel({
             {error}
           </p>
         ) : showEmpty ? (
-          <p className="py-10 text-center text-sm font-light text-gray-400">
-            本月暂无流水
-          </p>
+          <EmptyState
+            illustration="leaf"
+            title="这里空空如也"
+            hint="去记一笔，让流水慢慢生长"
+          />
         ) : (
           <DailyFlowDayList
             sections={daySections}
             resetKey={resetKey}
             onEdit={onEdit}
             onCopy={onCopy}
-            onDelete={(id) => {
+            onDelete={async (id) => {
+              await onDelete(id)
+              // 服务端成功后再摘本地分页缓存，避免失败时列表空档
               removeLocal(id)
-              onDelete(id)
             }}
             bindDayRef={(dayKey, _monthKey, node) => {
               if (node) dayRefs.current.set(dayKey, node)

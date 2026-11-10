@@ -17,21 +17,21 @@ export default function LedgerLastOwnedGuardModal({ open, kind, onClose, onCreat
       showFooter={false}
     >
       <div className="space-y-4 px-5 pb-5 pt-1">
-        <p className="text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+        <p className="text-center text-xs font-light leading-relaxed text-mute-soft">
           {kind === 'transfer'
             ? '你至少需要保留一个由自己创建的账本，无法转让唯一账本。请先新建一个账本。'
             : '你至少需要保留一个由自己创建的账本。请先新建一个账本，再对本账本进行操作。'}
         </p>
         <button
           type="button"
-          className="flex min-h-11 w-full items-center justify-center rounded-xl border border-[#4a5568]/20 text-sm font-light text-[#4a5568] transition-opacity active:opacity-70"
+          className="flex min-h-11 w-full items-center justify-center rounded-xl border border-ink/20 text-sm font-light text-ink transition-opacity active:opacity-70"
           onClick={onCreate}
         >
           去新建账本
         </button>
         <button
           type="button"
-          className="min-h-10 w-full text-sm font-light text-[#9ca3af]"
+          className="min-h-10 w-full text-sm font-light text-mute-soft"
           onClick={onClose}
         >
           知道了

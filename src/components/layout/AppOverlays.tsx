@@ -55,12 +55,12 @@ export default function AppOverlays({
         dismissible
       >
         <div className="space-y-5 px-5 pb-5 pt-2 text-center">
-          <p className="text-sm font-light leading-relaxed text-[#9ca3af]">
+          <p className="text-sm font-light leading-relaxed text-mute-soft">
             登录状态已过期，请重新登录后再继续
           </p>
           <button
             type="button"
-            className="min-h-11 w-full rounded-xl border border-[#d4d4cf]/80 text-sm font-light text-[#4a5568] transition-opacity active:opacity-70"
+            className="min-h-11 w-full rounded-xl border border-hairline/40 text-sm font-light text-ink transition-opacity active:opacity-70"
             onClick={onDismissSessionExpired}
           >
             去登录

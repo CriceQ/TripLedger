@@ -16,7 +16,7 @@ type Props = {
   onOpenImport: () => void
   onCloseImport: () => void
   onExport: () => void
-  onImportFile: (file: File) => void
+  onImportFile: (file: File) => void | Promise<void>
 }
 
 /** @description 更多 ActionSheet + 导入 CenterModal */

@@ -28,7 +28,7 @@ export default function LedgerTransferConfirmModal({
       cancelLabel="取消"
       confirmDisabled={busy || !target}
     >
-      <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+      <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-mute-soft">
         转让后你将变为普通成员，对方将获得解散与邀请管理权限。
       </p>
     </CenterModal>

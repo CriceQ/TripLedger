@@ -31,7 +31,7 @@ export default function LedgerBatchConfirmModal({
       cancelLabel="取消"
       confirmDisabled={confirmDisabled}
     >
-      <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+      <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-mute-soft">
         确认彻底删除这 {count} 个账本及所有账单数据吗？
       </p>
     </CenterModal>

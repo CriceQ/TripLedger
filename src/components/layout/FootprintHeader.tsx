@@ -19,9 +19,11 @@ type FootprintHeaderProps = {
   spaceLabel: string
   memberCount: number
   onExport: () => void
-  onImportFile: (file: File) => void
+  onImportFile: (file: File) => void | Promise<void>
   onManage?: () => void
   onCreateTrip: (name: string, budget?: number | null) => void
+  /** 日常账本隐藏「新建行程」；仅旅行显示 */
+  showCreateTrip?: boolean
   searchOpen: boolean
   searchQuery: string
   onSearchQueryChange: (value: string) => void
@@ -30,7 +32,7 @@ type FootprintHeaderProps = {
 }
 
 const toolBtn =
-  'flex h-8 w-8 items-center justify-center rounded-full text-[#9ca3af] transition-opacity active:opacity-60'
+  'flex h-8 w-8 items-center justify-center rounded-full text-mute-soft transition-opacity active:opacity-60'
 
 function ManageIcon() {
   return (
@@ -62,6 +64,7 @@ export function FootprintHeader({
   onImportFile,
   onManage,
   onCreateTrip,
+  showCreateTrip = true,
   searchOpen,
   searchQuery,
   onSearchQueryChange,
@@ -75,29 +78,33 @@ export function FootprintHeader({
   return (
     <>
       <header
-        className="z-40 -mx-6 space-y-3 bg-[#f5f5f4] px-6 pb-3"
+        className="z-40 -mx-6 space-y-3 bg-canvas px-6 pb-3"
         style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 0.5rem)' }}
       >
         <div className="flex items-center justify-between gap-3">
           {searchOpen ? (
             <InlineSearchField
               query={searchQuery}
-              placeholder="搜索行程或城市"
+              placeholder={
+                showCreateTrip ? '搜索行程或城市' : '搜索月份'
+              }
               onChange={onSearchQueryChange}
               onCancel={onCancelSearch}
             />
           ) : (
             <>
-              <h1 className="min-w-0 font-sans text-2xl font-extralight tracking-wide text-[#37352f]">
+              <h1 className="min-w-0 font-sans text-2xl font-extralight tracking-wide text-ink-body">
                 足迹
               </h1>
               <HeaderActionGroup>
                 <SearchToggle onClick={onOpenSearch} />
-                <HeaderCreateButton
-                  label="新建行程"
-                  aria-label="新建行程"
-                  onClick={() => setCreating(true)}
-                />
+                {showCreateTrip ? (
+                  <HeaderCreateButton
+                    label="新建行程"
+                    aria-label="新建行程"
+                    onClick={() => setCreating(true)}
+                  />
+                ) : null}
               </HeaderActionGroup>
             </>
           )}
@@ -105,7 +112,7 @@ export function FootprintHeader({
 
         {!searchOpen ? (
           <div className="flex items-center justify-between gap-3">
-            <p className="min-w-0 truncate text-sm font-light text-[#9ca3af]">
+            <p className="min-w-0 truncate text-sm font-light text-mute-soft">
               {spaceLabel || '账本'}
               {memberCount > 0 ? ` · ${memberCount}人` : ''}
             </p>
@@ -149,14 +156,16 @@ export function FootprintHeader({
         ) : null}
       </header>
 
-      <CreateTripModal
-        open={creating}
-        onClose={() => setCreating(false)}
-        onConfirm={(name, budget) => {
-          onCreateTrip(name, budget)
-          showToast('行程已创建')
-        }}
-      />
+      {showCreateTrip ? (
+        <CreateTripModal
+          open={creating}
+          onClose={() => setCreating(false)}
+          onConfirm={(name, budget) => {
+            onCreateTrip(name, budget)
+            showToast('行程已创建')
+          }}
+        />
+      ) : null}
 
       <CenterModal
         open={importOpen}
@@ -165,16 +174,16 @@ export function FootprintHeader({
         showFooter={false}
       >
         <div className="space-y-4 px-5 pb-5 pt-1">
-          <p className="text-xs font-light leading-relaxed text-[#9ca3af]">
+          <p className="text-xs font-light leading-relaxed text-mute-soft">
             支持 .xlsx 或 .csv 格式，请确保符合模板规范。交通和住宿的专属信息请填入对应的列，其他分类留空即可。
           </p>
           <button
             type="button"
-            className="w-full rounded-xl border border-[#4a5568]/25 bg-transparent py-2.5 text-center text-sm font-light text-[#4a5568] transition-opacity active:opacity-70"
+            className="w-full rounded-xl border border-ink/25 bg-transparent py-2.5 text-center text-sm font-light text-ink transition-opacity active:opacity-70"
             onClick={() => {
               void (async () => {
                 try {
-                  const result = await downloadImportTemplate()
+                  const result = await downloadImportTemplate('travel')
                   if (result === 'cancelled') return
                   if (result === 'web') showToast('已开始下载')
                   else if (result === 'shared') showToast('已打开系统分享')
@@ -191,7 +200,7 @@ export function FootprintHeader({
           </button>
           <button
             type="button"
-            className="w-full rounded-xl bg-gradient-to-r from-[#4a5568] to-[#3b4252] py-2.5 text-center text-sm font-light text-white transition-opacity active:opacity-80"
+            className="w-full rounded-xl bg-gradient-to-r from-ink to-[#3b4252] py-2.5 text-center text-sm font-light text-white transition-opacity active:opacity-80"
             onClick={() => fileInputRef.current?.click()}
           >
             选择文件并导入

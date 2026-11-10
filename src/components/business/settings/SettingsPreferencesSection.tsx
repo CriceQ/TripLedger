@@ -4,6 +4,7 @@
  */
 import type { AppUpdateFlow } from '@/hooks/useAppUpdateFlow'
 import SettingsCurrencyCard from '@/components/business/settings/SettingsCurrencyCard'
+import SettingsDataSecurityCard from '@/components/business/settings/SettingsDataSecurityCard'
 import {
   SettingsPreferencesMainRows,
   SettingsProtectCard,
@@ -34,7 +35,10 @@ export default function SettingsPreferencesSection({
       {/* 卡片二：共享与安全 */}
       <SettingsProtectCard />
 
-      {/* 卡片三：系统环境 */}
+      {/* 卡片三：数据与安全（完整备份 / 恢复） */}
+      <SettingsDataSecurityCard />
+
+      {/* 卡片四：系统环境 */}
       <SettingsSystemCard onLogout={onLogout} updateFlow={updateFlow} />
     </div>
   )

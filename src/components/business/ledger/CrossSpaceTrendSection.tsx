@@ -38,7 +38,7 @@ export default function CrossSpaceTrendSection({ trend, series }: Props) {
 
   return (
     <section className="px-1 pt-4">
-      <p className="mb-2 text-center text-[11px] font-light text-[#9ca3af]">
+      <p className="mb-2 text-center text-[11px] font-light text-mute-soft">
         各账本月度支出趋势
       </p>
       <div className="pointer-events-none h-[220px] w-full select-none [-webkit-tap-highlight-color:transparent] [&_svg]:outline-none">
@@ -88,7 +88,7 @@ export default function CrossSpaceTrendSection({ trend, series }: Props) {
         {series.map((item) => (
           <li
             key={item.spaceId}
-            className="inline-flex items-center gap-1.5 text-xs font-light text-[#787774]"
+            className="inline-flex items-center gap-1.5 text-xs font-light text-mute-warm"
           >
             <span
               className="h-2 w-2 shrink-0 rounded-full"

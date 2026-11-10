@@ -72,8 +72,8 @@ export function SettingsPreferencesMainRows() {
           <CalculatorIcon />
         </RowIcon>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-light text-[#4a5568]">开启行程结算</p>
-          <p className="mt-0.5 text-[11px] font-light text-[#94a3b8]">
+          <p className="text-sm font-light text-ink">开启行程结算</p>
+          <p className="mt-0.5 text-[11px] font-light text-mute">
             在行程详情顶栏显示结算入口
           </p>
         </div>
@@ -94,8 +94,8 @@ export function SettingsPreferencesMainRows() {
           <VibrateIcon />
         </RowIcon>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-light text-[#4a5568]">按键震动</p>
-          <p className="mt-0.5 text-[11px] font-light text-[#94a3b8]">
+          <p className="text-sm font-light text-ink">按键震动</p>
+          <p className="mt-0.5 text-[11px] font-light text-mute">
             在自定义数字键盘敲击时提供触感反馈
           </p>
         </div>
@@ -124,7 +124,7 @@ export function SettingsPreferencesMainRows() {
                 <li key={option.value}>
                   <button
                     type="button"
-                    className="flex w-full items-center justify-between border-b border-[#f1f5f9] py-3.5 text-left last:border-b-0 active:opacity-70"
+                    className="flex w-full items-center justify-between border-b border-line-soft py-3.5 text-left last:border-b-0 active:opacity-70"
                     onClick={() => {
                       if (option.value === defaultChartType) return
                       setDefaultChartType(option.value)
@@ -134,13 +134,13 @@ export function SettingsPreferencesMainRows() {
                   >
                     <span
                       className={`text-sm font-light ${
-                        selected ? 'text-[#1e293b]' : 'text-[#787774]'
+                        selected ? 'text-ink-deep' : 'text-mute-warm'
                       }`}
                     >
                       {option.label}
                     </span>
                     {selected ? (
-                      <span className="text-xs font-light text-[#4a5568]">已选</span>
+                      <span className="text-xs font-light text-ink">已选</span>
                     ) : null}
                   </button>
                 </li>
@@ -167,8 +167,8 @@ export function SettingsProtectCard() {
           <LockIcon />
         </RowIcon>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-light text-[#4a5568]">保护我的账单</p>
-          <p className="mt-0.5 text-[11px] font-light text-[#94a3b8]">
+          <p className="text-sm font-light text-ink">保护我的账单</p>
+          <p className="mt-0.5 text-[11px] font-light text-mute">
             开启后，其他人将无法修改或删除由你创建的账单。
           </p>
         </div>

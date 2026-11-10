@@ -319,11 +319,11 @@ export default function DatePicker({
         className={
           isBlock
             ? `flex min-h-11 w-full min-w-0 items-center gap-1.5 bg-transparent px-3 py-2.5 text-left text-sm font-light focus:outline-none active:opacity-70 ${
-                parsed ? 'text-[#37352f]' : 'text-[#9b9a97]'
+                parsed ? 'text-ink-body' : 'text-mute-warm-soft'
               }`
             : `flex h-8 w-full min-w-0 items-center border-b bg-transparent px-0 py-1 pr-6 text-left text-sm font-light transition-colors duration-500 ease-in-out focus:outline-none ${
-                open ? 'border-gray-400' : 'border-gray-200 focus:border-b-gray-400'
-              } ${parsed ? 'text-[#37352f]' : 'text-[#9b9a97]'}`
+                open ? 'border-ink-soft' : 'border-hairline/40 focus:border-b-ink-soft'
+              } ${parsed ? 'text-ink-body' : 'text-mute-warm-soft'}`
         }
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -334,7 +334,7 @@ export default function DatePicker({
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
-            className="h-3.5 w-3.5 shrink-0 text-[#94a3b8]"
+            className="h-3.5 w-3.5 shrink-0 text-mute"
             fill="none"
             stroke="currentColor"
             strokeWidth={1.5}
@@ -349,7 +349,7 @@ export default function DatePicker({
         <svg
           aria-hidden="true"
           viewBox="0 0 24 24"
-          className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9ca3af]"
+          className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-mute-soft"
           fill="none"
           stroke="currentColor"
           strokeWidth={1.5}
@@ -374,7 +374,7 @@ export default function DatePicker({
                 role="dialog"
                 aria-modal="true"
                 aria-label="选择日期"
-                className={`relative z-10 w-[90%] max-w-sm max-h-[80vh] overflow-y-auto rounded-2xl border border-[#d4d4cf]/30 bg-[#fcfbf9] p-4 shadow-[0_20px_50px_rgba(0,0,0,0.1)] transition-[opacity,transform] duration-300 ease-out will-change-transform scrollbar-hide ${
+                className={`relative z-10 w-[90%] max-w-sm max-h-[80vh] overflow-y-auto rounded-2xl border border-hairline/30 bg-paper p-4 shadow-[0_20px_50px_rgba(0,0,0,0.1)] transition-[opacity,transform] duration-300 ease-out will-change-transform scrollbar-hide ${
                   shown ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
                 }`}
                 onClick={(event) => event.stopPropagation()}
@@ -382,7 +382,7 @@ export default function DatePicker({
                 <div className="flex items-center justify-between gap-1">
                   <button
                     type="button"
-                    className="flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 text-[#9ca3af] transition-colors hover:bg-black/5 active:bg-black/10 disabled:opacity-30"
+                    className="flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 text-mute-soft transition-colors hover:bg-black/5 active:bg-black/10 disabled:opacity-30"
                     aria-label="上个月"
                     disabled={monthPickerOpen}
                     onClick={() => goMonth(-1)}
@@ -400,7 +400,7 @@ export default function DatePicker({
                   </button>
                   <button
                     type="button"
-                    className="inline-flex max-w-[12rem] items-center gap-1 rounded-full bg-[#f3f4f6] px-3 py-1.5 text-sm font-light text-[#4a5568] transition-colors active:bg-[#e8eaed]"
+                    className="inline-flex max-w-[12rem] items-center gap-1 rounded-full bg-[#f3f4f6] px-3 py-1.5 text-sm font-light text-ink transition-colors active:bg-[#e8eaed]"
                     aria-label="选择年月"
                     aria-expanded={monthPickerOpen}
                     onClick={() =>
@@ -411,7 +411,7 @@ export default function DatePicker({
                     <svg
                       aria-hidden="true"
                       viewBox="0 0 24 24"
-                      className={`h-3.5 w-3.5 shrink-0 text-[#9ca3af] transition-transform duration-200 ${
+                      className={`h-3.5 w-3.5 shrink-0 text-mute-soft transition-transform duration-200 ${
                         monthPickerOpen ? 'rotate-180' : ''
                       }`}
                       fill="none"
@@ -423,7 +423,7 @@ export default function DatePicker({
                   </button>
                   <button
                     type="button"
-                    className="flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 text-[#9ca3af] transition-colors hover:bg-black/5 active:bg-black/10 disabled:opacity-30"
+                    className="flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 text-mute-soft transition-colors hover:bg-black/5 active:bg-black/10 disabled:opacity-30"
                     aria-label="下个月"
                     disabled={monthPickerOpen}
                     onClick={() => goMonth(1)}
@@ -444,8 +444,8 @@ export default function DatePicker({
                 {monthPickerOpen ? (
                   <div className="pt-1">
                     <div className="grid grid-cols-2 px-2 pb-1">
-                      <p className="text-center text-xs font-light text-[#9ca3af]">年份</p>
-                      <p className="text-center text-xs font-light text-[#9ca3af]">月份</p>
+                      <p className="text-center text-xs font-light text-mute-soft">年份</p>
+                      <p className="text-center text-xs font-light text-mute-soft">月份</p>
                     </div>
                     <WheelPickerWrapper className="bg-transparent">
                       <WheelPicker
@@ -459,24 +459,23 @@ export default function DatePicker({
                       <WheelPicker
                         value={draftMonth}
                         options={MONTH_OPTIONS}
-                        infinite
                         visibleCount={WHEEL_VISIBLE_COUNT}
                         optionItemHeight={WHEEL_ITEM_HEIGHT}
                         onValueChange={handleDraftMonthChange}
                         classNames={wheelClassNames}
                       />
                     </WheelPickerWrapper>
-                    <div className="mt-1 flex gap-4 border-t border-[#d4d4cf]/40">
+                    <div className="mt-1 flex gap-4 border-t border-hairline/40">
                       <button
                         type="button"
-                        className="min-h-11 flex-1 text-base font-light text-[#7a8a9e]"
+                        className="min-h-11 flex-1 text-base font-light text-ink-soft"
                         onClick={() => setMonthPickerOpen(false)}
                       >
                         取消
                       </button>
                       <button
                         type="button"
-                        className="min-h-11 flex-1 text-base font-medium text-[#4a5568]"
+                        className="min-h-11 flex-1 text-base font-medium text-ink"
                         onClick={confirmMonthPicker}
                       >
                         确定
@@ -501,7 +500,7 @@ export default function DatePicker({
                             className={`flex h-8 items-center justify-center text-xs font-light ${
                               WEEKEND_COL.has(index)
                                 ? 'text-[#d4a0a0]'
-                                : 'text-[#9ca3af]'
+                                : 'text-mute-soft'
                             }`}
                           >
                             {weekday}
@@ -522,7 +521,7 @@ export default function DatePicker({
                             return (
                               <span
                                 key={`pad-${index}`}
-                                className="flex min-h-11 items-center justify-center text-sm font-light text-[#cbd5e1]"
+                                className="flex min-h-11 items-center justify-center text-sm font-light text-mute"
                                 aria-hidden="true"
                               >
                                 <span className="flex h-9 w-9 items-center justify-center">
@@ -544,14 +543,14 @@ export default function DatePicker({
                                   ? 'font-medium text-white'
                                   : weekend
                                     ? 'font-light text-[#d4a0a0]'
-                                    : 'font-light text-[#4a5568]'
+                                    : 'font-light text-ink'
                               }`}
                               onClick={() => selectDay(cell.day)}
                             >
                               <span
                                 className={`flex h-9 w-9 items-center justify-center rounded-full ${
                                   selected
-                                    ? 'bg-gradient-to-b from-[#5a6578] to-[#4a5568] shadow-[0_4px_12px_rgba(74,85,104,0.28)] ring-4 ring-[#4a5568]/10'
+                                    ? 'bg-gradient-to-b from-ink to-ink shadow-[0_4px_12px_rgba(74,85,104,0.28)] ring-4 ring-ink/10'
                                     : ''
                                 }`}
                               >
@@ -563,21 +562,21 @@ export default function DatePicker({
                       </div>
                     </div>
                     {year > currentYear ? (
-                      <p className="px-1 pb-1 text-center text-[11px] font-light text-[#9ca3af]">
+                      <p className="px-1 pb-1 text-center text-[11px] font-light text-mute-soft">
                         （预订/未来行程）
                       </p>
                     ) : null}
                     <div className="mt-1 flex items-center justify-end gap-4 border-t border-[#eceae6] pt-1">
                       <button
                         type="button"
-                        className="min-h-11 px-3 text-sm font-light text-[#7a8a9e] transition-opacity active:opacity-60"
+                        className="min-h-11 px-3 text-sm font-light text-ink-soft transition-opacity active:opacity-60"
                         onClick={closeWithoutCommit}
                       >
                         取消
                       </button>
                       <button
                         type="button"
-                        className="min-h-11 px-3 text-sm font-medium text-[#4a5568] transition-opacity active:opacity-60"
+                        className="min-h-11 px-3 text-sm font-medium text-ink transition-opacity active:opacity-60"
                         onClick={handleConfirm}
                       >
                         确定

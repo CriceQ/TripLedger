@@ -48,11 +48,48 @@ export function SearchToggle({ onClick, className = '' }: SearchToggleProps) {
     <button
       type="button"
       aria-label="搜索"
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-100 bg-white text-[#64748b] shadow-sm transition-[transform,opacity] active:scale-95 active:opacity-80 ${className}`}
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line-soft bg-white text-ink-soft shadow-paper-sm transition-[transform,opacity] active:scale-95 active:opacity-80 ${className}`}
       onClick={onClick}
     >
       <SearchIcon />
     </button>
+  )
+}
+
+type HeaderMoreToggleProps = {
+  onClick: () => void
+  className?: string
+}
+
+/** 页头右侧更多：与搜索同款白底圆钮，内放三点 */
+export function HeaderMoreToggle({
+  onClick,
+  className = '',
+}: HeaderMoreToggleProps) {
+  return (
+    <button
+      type="button"
+      aria-label="更多"
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line-soft bg-white text-ink-soft shadow-paper-sm transition-[transform,opacity] active:scale-95 active:opacity-80 ${className}`}
+      onClick={onClick}
+    >
+      <MoreDotsIcon />
+    </button>
+  )
+}
+
+function MoreDotsIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-[18px] w-[18px]"
+      fill="currentColor"
+    >
+      <circle cx="5" cy="12" r="1.5" />
+      <circle cx="12" cy="12" r="1.5" />
+      <circle cx="19" cy="12" r="1.5" />
+    </svg>
   )
 }
 
@@ -72,7 +109,7 @@ export function HeaderCreateButton({
     <button
       type="button"
       aria-label={ariaLabel ?? label}
-      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#4a5568] px-4 text-sm font-medium text-white transition-[transform,opacity] active:scale-95 active:opacity-80"
+      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-ink px-4 text-sm font-medium text-white transition-[transform,opacity] active:scale-95 active:opacity-80"
       onClick={onClick}
     >
       <PlusIcon />
@@ -108,13 +145,13 @@ export function InlineSearchField({
 
   return (
     <div className="soft-enter flex min-w-0 flex-1 items-center gap-3">
-      <label className="flex min-w-0 flex-1 items-center gap-2 border-b border-[#e5e7eb] pb-1.5">
-        <span className="shrink-0 text-[#c4c0ba]">
+      <label className="flex min-w-0 flex-1 items-center gap-2 border-b border-hairline/40 pb-1.5">
+        <span className="shrink-0 text-mute-warm-soft">
           <SearchIcon />
         </span>
         <input
           ref={inputRef}
-          className="min-w-0 flex-1 border-0 bg-transparent text-base font-light text-[#37352f] outline-none placeholder:text-[#c4c0ba] focus:outline-none"
+          className="min-w-0 flex-1 border-0 bg-transparent text-base font-light text-ink-body outline-none placeholder:text-mute-warm-soft focus:outline-none"
           value={query}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
@@ -122,7 +159,7 @@ export function InlineSearchField({
       </label>
       <button
         type="button"
-        className="shrink-0 text-sm font-light text-[#9ca3af] transition-opacity active:opacity-60"
+        className="shrink-0 text-sm font-light text-mute-soft transition-opacity active:opacity-60"
         onClick={onCancel}
       >
         取消

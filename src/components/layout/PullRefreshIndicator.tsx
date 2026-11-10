@@ -29,7 +29,7 @@ export function PullRefreshHint() {
   return (
     <div className="flex flex-col items-center justify-center gap-1 py-3">
       <PullRefreshSpinner className="h-5 w-5 animate-none" />
-      <span className="text-[10px] font-light text-[#9ca3af]">下拉刷新</span>
+      <span className="text-[10px] font-light text-mute-soft">下拉刷新</span>
     </div>
   )
 }
@@ -39,7 +39,7 @@ export function PullRefreshRefreshing() {
   return (
     <div className="flex flex-col items-center justify-center gap-1 py-3">
       <PullRefreshSpinner className="h-5 w-5" />
-      <span className="text-[10px] font-light text-[#9ca3af]">刷新中</span>
+      <span className="text-[10px] font-light text-mute-soft">刷新中</span>
     </div>
   )
 }

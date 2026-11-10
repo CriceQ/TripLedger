@@ -47,14 +47,14 @@ function budgetPillToneClass(tone: BudgetTone): string {
   if (tone === 'danger') return 'bg-[#fef2f2]/90 text-[#e11d48]'
   if (tone === 'warn') return 'bg-[#fffbeb]/90 text-[#d97706]'
   if (tone === 'safe') return 'bg-[#ecfdf5]/90 text-[#059669]'
-  return 'bg-[#f8fafc]/80 text-[#4a5568]'
+  return 'bg-paper/80 text-ink'
 }
 
 function budgetPillDotClass(tone: BudgetTone): string {
   if (tone === 'danger') return 'bg-[#e11d48]'
   if (tone === 'warn') return 'bg-[#d97706]'
   if (tone === 'safe') return 'bg-[#059669]'
-  return 'bg-[#4a5568]'
+  return 'bg-ink'
 }
 
 function MoreIcon() {
@@ -176,7 +176,7 @@ export default function TripCard({
   const ringRx = Math.max(0, CARD_RADIUS - inset)
 
   const shellClass = empty
-    ? 'relative min-h-[140px] w-full overflow-hidden rounded-2xl border border-dashed border-[#d4d4cf]/60 bg-white text-left opacity-70 shadow-[0_4px_16px_rgba(0,0,0,0.03)] transition-opacity duration-300 active:opacity-60 select-none [transform:translateZ(0)]'
+    ? 'relative min-h-[140px] w-full overflow-hidden rounded-2xl border border-dashed border-hairline/40 bg-white text-left opacity-70 shadow-[0_4px_16px_rgba(0,0,0,0.03)] transition-opacity duration-300 active:opacity-60 select-none [transform:translateZ(0)]'
     : 'relative block min-h-[140px] w-full overflow-hidden rounded-2xl border border-white/40 bg-transparent p-0 text-left shadow-[0_4px_18px_rgba(0,0,0,0.08)] transition-opacity duration-300 active:opacity-80 select-none [transform:translateZ(0)]'
 
   return (
@@ -295,8 +295,8 @@ export default function TripCard({
           <p
             className={`min-w-0 truncate text-base leading-none ${
               empty
-                ? 'font-light text-[#4a5568]'
-                : 'font-medium text-white drop-shadow-sm'
+                ? 'font-light text-ink'
+                : 'font-medium text-white drop-shadow-paper-sm'
             }`}
           >
             {card.city}
@@ -311,7 +311,7 @@ export default function TripCard({
               />
             ) : null}
             {!empty ? (
-              <span className="text-xs font-light leading-none text-white drop-shadow-sm">
+              <span className="text-xs font-light leading-none text-white drop-shadow-paper-sm">
                 {card.period || '—'}
               </span>
             ) : null}
@@ -321,7 +321,7 @@ export default function TripCard({
                 tabIndex={0}
                 aria-label={`${card.city} 更多操作`}
                 className={`-mr-1 inline-flex items-center justify-center rounded-full p-1 leading-none opacity-90 transition-opacity active:bg-black/10 active:opacity-100 ${
-                  empty ? 'text-[#94a3b8]' : 'text-white drop-shadow-sm'
+                  empty ? 'text-mute' : 'text-white drop-shadow-paper-sm'
                 }`}
                 onPointerDown={(event) => {
                   event.stopPropagation()
@@ -355,12 +355,12 @@ export default function TripCard({
         </div>
 
         {empty ? (
-          <p className="text-sm font-light text-[#9ca3af]">暂无开销</p>
+          <p className="text-sm font-light text-mute-soft">暂无开销</p>
         ) : (
           <div className="min-w-0 text-left">
             {primary ? (
               <>
-                <p className="text-3xl font-medium leading-none tracking-tight tabular-nums text-[#1e293b] drop-shadow-[0_1px_2px_rgba(255,255,255,0.8)]">
+                <p className="text-3xl font-medium leading-none tracking-tight tabular-nums text-ink-deep drop-shadow-[0_1px_2px_rgba(255,255,255,0.8)]">
                   {formatAmountWithCurrency(
                     primary.amount,
                     primary.currency,
@@ -368,7 +368,7 @@ export default function TripCard({
                   )}
                 </p>
                 {secondary.length > 0 ? (
-                  <p className="mt-1 text-xs font-medium text-[#475569] drop-shadow-[0_1px_1px_rgba(255,255,255,0.7)]">
+                  <p className="mt-1 text-xs font-medium text-ink-soft drop-shadow-[0_1px_1px_rgba(255,255,255,0.7)]">
                     {secondary
                       .map((item) =>
                         formatAmountWithCurrency(item.amount, item.currency, currencyMode),
@@ -392,13 +392,13 @@ export default function TripCard({
                     <span />
                   )}
                   {!selectMode ? (
-                    <span className="shrink-0 text-xs font-medium text-white drop-shadow-sm">
+                    <span className="shrink-0 text-xs font-medium text-white drop-shadow-paper-sm">
                       查看明细 →
                     </span>
                   ) : null}
                 </div>
                 {baseTotalHint != null ? (
-                  <p className="mt-1.5 text-[10px] font-light tabular-nums text-[#64748b]">
+                  <p className="mt-1.5 text-[10px] font-light tabular-nums text-ink-soft">
                     {formatBaseApprox(baseTotalHint, baseCurrency, currencyMode)}
                   </p>
                 ) : null}

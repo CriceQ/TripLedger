@@ -52,7 +52,7 @@ export default function DailyExpenseProgressList({
                 aria-hidden
               >
                 <span
-                  className={`font-medium leading-none text-[#475569] ${
+                  className={`font-medium leading-none text-ink-soft ${
                     compact ? 'text-[10px]' : 'text-[11px]'
                   }`}
                 >
@@ -61,13 +61,13 @@ export default function DailyExpenseProgressList({
               </span>
               <div className="min-w-0 flex-1">
                 <p
-                  className={`truncate text-left font-light text-[#64748b] ${
+                  className={`truncate text-left font-light text-ink-soft ${
                     compact ? 'mb-0.5 text-[10px]' : 'mb-1 text-[11px]'
                   }`}
                 >
                   {row.category}
                 </p>
-                <div className="h-0.5 w-full overflow-hidden rounded-full bg-[#f1f5f9]">
+                <div className="h-0.5 w-full overflow-hidden rounded-full bg-line-soft">
                   <div
                     className="h-full rounded-full transition-[width] duration-300"
                     style={{
@@ -78,7 +78,7 @@ export default function DailyExpenseProgressList({
                 </div>
               </div>
               <span
-                className={`shrink-0 font-medium tabular-nums text-[#475569] ${
+                className={`shrink-0 font-medium tabular-nums text-ink-soft ${
                   compact ? 'text-[11px]' : 'text-[12px]'
                 }`}
               >

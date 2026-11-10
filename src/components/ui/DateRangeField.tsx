@@ -105,7 +105,7 @@ function ThinChevron({ orientation = 'left', className, disabled }: ChevronProps
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      className={`h-4 w-4 text-[#9ca3af] ${disabled ? 'opacity-40' : ''} ${className ?? '' /* 库未传 class 时不写入 undefined */}`}
+      className={`h-4 w-4 text-mute-soft ${disabled ? 'opacity-40' : ''} ${className ?? '' /* 库未传 class 时不写入 undefined */}`}
       fill="none"
       stroke="currentColor"
       strokeWidth={1.5}
@@ -223,8 +223,8 @@ export default function DateRangeField({ from, to, onChange }: DateRangeFieldPro
       <button
         type="button"
         className={`flex w-full min-w-0 items-center border-b bg-transparent py-2 pr-6 text-left text-sm font-light transition-colors duration-500 ease-in-out focus:outline-none ${
-          open ? 'border-[#4a5568]' : 'border-[#d4d4cf] focus:border-b-gray-400'
-        } ${hasRange ? 'text-[#4a5568]' : 'text-[#9ca3af]'}`}
+          open ? 'border-ink' : 'border-hairline/40 focus:border-b-ink-soft'
+        } ${hasRange ? 'text-ink' : 'text-mute-soft'}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={panelId}
@@ -235,7 +235,7 @@ export default function DateRangeField({ from, to, onChange }: DateRangeFieldPro
       <svg
         aria-hidden="true"
         viewBox="0 0 24 24"
-        className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9ca3af]"
+        className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-mute-soft"
         fill="none"
         stroke="currentColor"
         strokeWidth={1.5}
@@ -248,7 +248,7 @@ export default function DateRangeField({ from, to, onChange }: DateRangeFieldPro
           id={panelId}
           role="dialog"
           aria-label="选择日期范围"
-          className="absolute top-full left-0 z-50 mt-1 max-h-[70vh] w-full min-w-[min(100%,20rem)] overflow-y-auto rounded-xl border border-[#d4d4cf]/50 bg-white px-3 py-4 shadow-md scrollbar-hide"
+          className="absolute top-full left-0 z-50 mt-1 max-h-[70vh] w-full min-w-[min(100%,20rem)] overflow-y-auto rounded-xl border border-hairline/50 bg-white px-3 py-4 shadow-paper scrollbar-hide"
         >
           <DayPicker
             mode="range"
@@ -262,7 +262,7 @@ export default function DateRangeField({ from, to, onChange }: DateRangeFieldPro
             defaultMonth={draftFrom ?? confirmedFrom ?? new Date()}
             onSelect={chooseDay}
             style={calendarStyle}
-            className="w-full text-[#4a5568]"
+            className="w-full text-ink"
             classNames={{
               root: 'rdp-root w-full',
               months: 'rdp-months !w-full !max-w-none',
@@ -270,24 +270,24 @@ export default function DateRangeField({ from, to, onChange }: DateRangeFieldPro
                 'rdp-month !grid !w-full !grid-cols-[auto_1fr_auto] !items-center',
               month_grid: 'rdp-month_grid col-span-3 row-start-2 w-full table-fixed',
               month_caption:
-                'rdp-month_caption col-start-2 row-start-1 !mx-0 !w-auto !justify-center !text-xs !font-light text-[#787774]',
-              caption_label: 'rdp-caption_label !text-xs !font-light text-[#787774]',
+                'rdp-month_caption col-start-2 row-start-1 !mx-0 !w-auto !justify-center !text-xs !font-light text-mute-warm',
+              caption_label: 'rdp-caption_label !text-xs !font-light text-mute-warm',
               weekdays: 'rdp-weekdays',
-              weekday: 'rdp-weekday !w-full text-center !text-xs !font-light text-[#787774]',
+              weekday: 'rdp-weekday !w-full text-center !text-xs !font-light text-mute-warm',
               week: 'rdp-week',
               day: 'rdp-day !w-full text-center',
               selected: 'rdp-selected !text-sm !font-light',
-              day_button: 'rdp-day_button mx-auto font-light text-[#4a5568]',
+              day_button: 'rdp-day_button mx-auto font-light text-ink',
               button_previous:
-                'rdp-button_previous !static col-start-1 row-start-1 text-[#9ca3af]',
-              button_next: 'rdp-button_next !static col-start-3 row-start-1 text-[#9ca3af]',
+                'rdp-button_previous !static col-start-1 row-start-1 text-mute-soft',
+              button_next: 'rdp-button_next !static col-start-3 row-start-1 text-mute-soft',
             }}
             components={{ Chevron: ThinChevron }}
           />
-          <div className="mt-4 flex items-center justify-between border-t border-[#d4d4cf]/60 pt-3">
+          <div className="mt-4 flex items-center justify-between border-t border-hairline/40 pt-3">
             <button
               type="button"
-              className="min-h-11 text-sm font-light text-[#9ca3af]"
+              className="min-h-11 text-sm font-light text-mute-soft"
               onClick={clear}
             >
               清除
@@ -295,14 +295,14 @@ export default function DateRangeField({ from, to, onChange }: DateRangeFieldPro
             <div className="flex items-center gap-4">
               <button
                 type="button"
-                className="min-h-11 text-sm font-light text-[#787774]"
+                className="min-h-11 text-sm font-light text-mute-warm"
                 onClick={cancel}
               >
                 取消
               </button>
               <button
                 type="button"
-                className="min-h-11 text-sm font-light text-[#4a5568]"
+                className="min-h-11 text-sm font-light text-ink"
                 onClick={confirm}
               >
                 确认

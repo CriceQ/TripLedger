@@ -33,8 +33,8 @@ export default function SegmentedControl<T extends string>({
       aria-label={ariaLabel}
       className={
         compact
-          ? 'inline-flex w-auto gap-0.5 rounded-full bg-[#f1f5f9] p-0.5'
-          : 'flex w-full gap-1 rounded-xl bg-[#f1f5f9] p-1'
+          ? 'inline-flex w-auto gap-0.5 rounded-full bg-line-soft p-0.5'
+          : 'flex w-full gap-1 rounded-xl bg-line-soft p-1'
       }
     >
       {options.map((option) => {
@@ -46,14 +46,14 @@ export default function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={selected}
             disabled={disabled}
-            className={`rounded-full transition-colors active:opacity-80 disabled:opacity-50 ${
+            className={`rounded-full transition-[transform,colors,opacity] active:scale-95 active:opacity-80 disabled:opacity-50 ${
               compact
-                ? 'min-h-7 flex-none px-2.5 text-[11px] font-medium'
+                ? 'min-h-7 flex-none px-1.5 text-[10px] font-medium'
                 : 'min-h-9 flex-1 rounded-lg px-2 text-sm font-light'
             } ${
               selected
-                ? 'bg-white text-[#334155] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
-                : 'bg-transparent text-[#94a3b8]'
+                ? 'bg-white text-ink-deep shadow-paper-sm'
+                : 'bg-transparent text-mute'
             }`}
             onClick={() => {
               if (option.value === value) return

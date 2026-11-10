@@ -75,12 +75,12 @@ export function DailyExpenseTooltipContent({
         onConfirm(category)
       }}
     >
-      <p className="text-[10px] font-light leading-none text-[#cbd5e1]">
+      <p className="text-[10px] font-light leading-none text-mute">
         {category}
       </p>
       <p className="mt-1.5 flex items-center gap-1 text-[13px] font-medium tabular-nums leading-none text-white">
         <span>{amountText}</span>
-        <span className="text-[11px] font-light text-[#94a3b8]" aria-hidden>
+        <span className="text-[11px] font-light text-mute" aria-hidden>
           ›
         </span>
       </p>

@@ -36,7 +36,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex flex-col bg-[#fafaf8]"
+      className="fixed inset-0 z-[9999] flex flex-col bg-paper"
       style={{
         backgroundImage:
           'radial-gradient(rgba(74,85,104,0.04) 0.6px, transparent 0.6px)',
@@ -70,10 +70,10 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
           <div className="mb-10 flex h-40 items-center justify-center opacity-90">
             {slide.art}
           </div>
-          <h2 className="text-center text-xl font-light tracking-wide text-[#1e293b]">
+          <h2 className="text-center text-xl font-light tracking-wide text-ink-deep">
             {slide.title}
           </h2>
-          <p className="mt-4 max-w-sm text-center text-sm font-light leading-relaxed text-[#94a3b8]">
+          <p className="mt-4 max-w-sm text-center text-sm font-light leading-relaxed text-mute">
             {slide.body}
           </p>
         </div>
@@ -83,7 +83,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
             <span
               key={i}
               className={`h-1.5 rounded-full transition-all duration-300 ${
-                i === index ? 'w-5 bg-[#4a5568]' : 'w-1.5 bg-[#d4d4cf]'
+                i === index ? 'w-5 bg-ink' : 'w-1.5 bg-[#d4d4cf]'
               }`}
             />
           ))}
@@ -92,7 +92,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
         <div className="flex items-center justify-between gap-4 pb-2">
           <button
             type="button"
-            className="min-h-11 px-2 text-sm font-light text-[#94a3b8] transition-opacity active:opacity-70"
+            className="min-h-11 px-2 text-sm font-light text-mute transition-opacity active:opacity-70"
             onClick={finish}
           >
             跳过
@@ -100,7 +100,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
           {last ? (
             <button
               type="button"
-              className="min-h-11 rounded-xl bg-gradient-to-r from-[#4a5568] to-[#3b4252] px-6 text-sm font-light text-white transition-[transform,opacity] active:scale-[0.98] active:opacity-80"
+              className="min-h-11 rounded-xl bg-gradient-to-r from-ink to-[#3b4252] px-6 text-sm font-light text-white transition-[transform,opacity] active:scale-[0.98] active:opacity-80"
               onClick={finish}
             >
               开始记账
@@ -108,7 +108,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
           ) : (
             <button
               type="button"
-              className="min-h-11 px-2 text-sm font-medium text-[#4a5568] transition-opacity active:opacity-70"
+              className="min-h-11 px-2 text-sm font-medium text-ink transition-opacity active:opacity-70"
               onClick={() => go(index + 1)}
             >
               下一步

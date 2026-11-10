@@ -55,9 +55,9 @@ export default function DailyFlowToolbar({
               type="button"
               role="tab"
               aria-selected={selected}
-              className={`min-h-8 flex-1 rounded-md text-xs font-light tracking-tight transition-colors duration-200 ${
+              className={`min-h-8 flex-1 rounded-md text-xs font-light tracking-tight transition-[transform,colors] duration-200 active:scale-95 ${
                 selected
-                  ? 'bg-white font-medium text-slate-600 shadow-sm'
+                  ? 'bg-white font-medium text-slate-600 shadow-paper-sm'
                   : 'text-gray-400'
               }`}
               onClick={() => {
@@ -98,7 +98,7 @@ export default function DailyFlowToolbar({
       <div className="flex justify-center pt-0.5">
         <button
           type="button"
-          className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-light text-slate-500 transition-opacity active:opacity-80"
+          className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-light text-slate-500 transition-[transform,opacity] active:scale-95 active:opacity-80"
           onClick={onOpenMonth}
         >
           <span className="tabular-nums">{formatMonthKeyLabel(monthKey)}</span>
@@ -124,7 +124,7 @@ function CategoryChip({ label, selected, onClick }: ChipProps) {
       type="button"
       role="tab"
       aria-selected={selected}
-      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-light tracking-tight transition-colors duration-200 ${
+      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-light tracking-tight transition-[transform,colors] duration-200 active:scale-95 ${
         selected
           ? 'bg-slate-600 font-medium text-white'
           : 'bg-stone-100 text-stone-400 active:bg-stone-200'

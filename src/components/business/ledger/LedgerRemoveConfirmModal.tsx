@@ -28,7 +28,7 @@ export default function LedgerRemoveConfirmModal({
       cancelLabel="取消"
       confirmDisabled={busy || !target}
     >
-      <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+      <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-mute-soft">
         移出后对方将无法再查看该账本的账单。
       </p>
     </CenterModal>

@@ -17,6 +17,7 @@ import {
   SelectModeDeleteBar,
   SelectModeHeader,
 } from '@/components/ui/SelectModeChrome'
+import BusyOverlay from '@/components/ui/BusyOverlay'
 import { showToast } from '@/components/ui/Toast'
 import {
   captureSummaryCardElement,
@@ -70,6 +71,8 @@ type TripCoversProps = {
   onSelectModeChange?: (active: boolean) => void
   /** 把「进入多选」交给页头「管理」按钮调用 */
   onProvideEnterManage?: (enter: () => void) => void
+  /** 日常账本：空态文案按「月份账单」表述 */
+  dailyMode?: boolean
 }
 
 function parseBudgetInput(raw: string): number | null | 'invalid' {
@@ -98,6 +101,7 @@ export default function TripCovers({
   onExportTrip,
   onSelectModeChange,
   onProvideEnterManage,
+  dailyMode = false,
 }: TripCoversProps) {
   const [sheetTrip, setSheetTrip] = useState<string | null>(null)
   const [editingTrip, setEditingTrip] = useState<string | null>(null)
@@ -299,9 +303,11 @@ export default function TripCovers({
     try {
       await onDeleteTrip(confirmDelete)
       setConfirmDelete(null)
-      showToast('行程已删除')
+      showToast('已成功删除')
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '删除失败')
+      showToast(
+        error instanceof Error ? `删除失败，请重试：${error.message}` : '删除失败，请重试',
+      )
     } finally {
       setBusy(false)
     }
@@ -316,9 +322,11 @@ export default function TripCovers({
       await onDeleteTrips(names)
       select.setConfirmOpen(false)
       select.exitSelectMode()
-      showToast(`已删除 ${names.length} 个行程`)
+      showToast('已成功删除')
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '删除失败')
+      showToast(
+        error instanceof Error ? `删除失败，请重试：${error.message}` : '删除失败，请重试',
+      )
     } finally {
       select.setBatchDeleting(false)
     }
@@ -327,11 +335,15 @@ export default function TripCovers({
   if (cards.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-5 py-20">
-        <p className="text-sm font-light text-[#9ca3af]">还没有行程，快去记下第一笔吧</p>
+        <p className="text-sm font-light text-mute-soft">
+          {dailyMode
+            ? '本月还没有账单，去记一笔就会自动出现月份卡片'
+            : '还没有行程，快去记下第一笔吧'}
+        </p>
         {onGoEntry ? (
           <button
             type="button"
-            className="min-h-11 text-sm font-light text-[#4a5568]"
+            className="min-h-11 text-sm font-light text-ink"
             onClick={onGoEntry}
           >
             去记账
@@ -346,7 +358,7 @@ export default function TripCovers({
   if (searching && filteredCards.length === 0) {
     return (
       <div className="flex items-center justify-center py-20">
-        <p className="text-sm font-light text-[#c4c0ba]">没有找到相关行程</p>
+        <p className="text-sm font-light text-mute-warm-soft">没有找到相关行程</p>
       </div>
     )
   }
@@ -354,7 +366,7 @@ export default function TripCovers({
   return (
     <>
       {select.selectMode ? (
-        <div className="sticky top-0 z-30 -mx-6 mb-3 bg-[#f5f5f4]">
+        <div className="sticky top-0 z-30 -mx-6 mb-3 bg-canvas">
           <SelectModeHeader
             selectedCount={select.selectedCount}
             allSelected={select.allSelected}
@@ -365,8 +377,8 @@ export default function TripCovers({
         </div>
       ) : (
         <div className="mb-3 mt-0.5 flex items-center justify-between gap-3 px-0.5">
-          <p className="min-w-0 truncate text-[11px] font-light text-[#b0b7c0]">
-            共 {filteredCards.length} 本
+          <p className="min-w-0 truncate text-[11px] font-light text-mute">
+            共 {filteredCards.length} {dailyMode ? '个月' : '本'}
           </p>
           <button
             type="button"
@@ -375,7 +387,7 @@ export default function TripCovers({
                 ? '当前按行程时间，点击改为按创建时间'
                 : '当前按创建时间，点击改为按行程时间'
             }
-            className="flex shrink-0 items-center gap-1 px-0.5 py-0.5 text-[11px] font-light text-[#b0b7c0] transition-opacity active:opacity-60"
+            className="flex shrink-0 items-center gap-1 px-0.5 py-0.5 text-[11px] font-light text-mute transition-opacity active:opacity-60"
             onClick={toggleTripSort}
           >
             <SortArrowIcon flipped={tripSortBy === 'created'} />
@@ -433,7 +445,7 @@ export default function TripCovers({
           void confirmBatchDelete()
         }}
       >
-        <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+        <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-mute-soft">
           选中的行程下包含所有账单，删除后行程及账单将彻底清空！是否确认删除？
         </p>
       </BatchDeleteConfirmModal>
@@ -493,10 +505,18 @@ export default function TripCovers({
         open={Boolean(confirmDelete) && !select.selectMode}
         busy={busy}
         deleteCount={deleteCount}
-        onClose={() => setConfirmDelete(null)}
+        onClose={() => {
+          if (busy) return
+          setConfirmDelete(null)
+        }}
         onConfirm={() => {
           void confirmRemove()
         }}
+      />
+
+      <BusyOverlay
+        open={(busy && Boolean(confirmDelete)) || select.batchDeleting}
+        message="正在清理数据，请稍候..."
       />
     </>
   )

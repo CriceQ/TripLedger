@@ -1,4 +1,7 @@
-/** @file LedgerCard 内部小部件（头像 / 多选框 / 更多图标） */
+/**
+ * @file LedgerCard 内部小部件（头像 / 多选框 / 更多图标）
+ */
+import type { SpaceType } from '@/types'
 
 export function firstChar(name: string): string {
   return Array.from(name.trim())[0] || '?'
@@ -20,8 +23,8 @@ export function CheckBox({ checked }: { checked: boolean }) {
       aria-hidden="true"
       className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-all duration-200 ${
         checked
-          ? 'border-[#4a5568] bg-[#4a5568] text-white'
-          : 'border-[#d4d4cf] bg-white text-transparent'
+          ? 'border-ink bg-ink text-white'
+          : 'border-hairline/40 bg-white text-transparent'
       }`}
     >
       <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.5}>
@@ -31,15 +34,26 @@ export function CheckBox({ checked }: { checked: boolean }) {
   )
 }
 
-/** 统一中性印章头像：未选暖白渐变+细边，选中深灰 */
-export function LedgerAvatar({ name, active }: { name: string; active: boolean }) {
+/** 日常浅橘 / 旅行浅蓝；选中态仍用深墨印章 */
+export function LedgerAvatar({
+  name,
+  active,
+  spaceType = 'travel',
+}: {
+  name: string
+  active: boolean
+  spaceType?: SpaceType
+}) {
+  const idleTone =
+    spaceType === 'daily'
+      ? 'border-orange-100 bg-orange-50 text-amber-700'
+      : 'border-sky-100 bg-sky-50 text-sky-700'
+
   return (
     <span
       aria-hidden="true"
       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-medium ${
-        active
-          ? 'border border-[#4a5568] bg-[#4a5568] text-white'
-          : 'border border-gray-200 bg-gradient-to-br from-white to-gray-50 text-[#4a5568]'
+        active ? 'border border-ink bg-ink text-white' : `border ${idleTone}`
       }`}
     >
       {firstChar(name)}

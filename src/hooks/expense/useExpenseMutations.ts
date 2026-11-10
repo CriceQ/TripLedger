@@ -1,7 +1,8 @@
+// size-exempt: 账单 CRUD/保护/导入导出同一状态机，强相关不宜再拆
 /**
  * @file 账单变更：CRUD、保护校验、导入导出与编辑态跳转
  */
-import { useRef, type Dispatch, type SetStateAction } from 'react'
+import { useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import {
   createExpense,
   deleteExpense as removeExpense,
@@ -21,8 +22,12 @@ import { showToast } from '@/components/ui/Toast'
 import { exportExpensesToExcel, parseSpreadsheetFile } from '@/utils/io/excel'
 import type { Category, Expense, TransactionType } from '@/types'
 import { CATEGORIES } from '@/types'
+import { mapPool } from '@/utils/asyncPool'
 import { sortExpenses } from '@/utils/tripOverview'
 import { DAILY_LEDGER_TRIP_NAME } from '@/utils/dailyLedger'
+
+/** 导入并发上限：过大易触发 PB/移动网「Something went wrong」 */
+const IMPORT_CREATE_CONCURRENCY = 6
 import {
   expenseProtectedToast,
   expenseProtectVerifyFailToast,
@@ -60,6 +65,21 @@ function blurActiveAndResetScroll() {
   document.body.scrollTop = 0
 }
 
+/** @description 把 PB 泛化「Something went wrong」转成人话 */
+function formatImportError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error ?? '')
+  if (/something went wrong/i.test(message) || /failed to fetch|network/i.test(message)) {
+    return '导入失败：连接中断或请求过多，请稍后重试（大文件已改为分批写入）'
+  }
+  return message.trim() || '导入失败'
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms)
+  })
+}
+
 /**
  * @description 账单增删改、导入导出与编辑入口；依赖 sync 提供的 expenses 状态。
  */
@@ -82,6 +102,13 @@ export function useExpenseMutations({
   setExpenses,
 }: UseExpenseMutationsArgs) {
   const editGuardBusyRef = useRef(false)
+  const [isImporting, setIsImporting] = useState(false)
+  const [importTotal, setImportTotal] = useState(0)
+  const [importProgress, setImportProgress] = useState(0)
+  /** 批量删流水全屏遮罩 */
+  const [isDeleting, setIsDeleting] = useState(false)
+  /** 单条删除进行中的 id，防重复点 */
+  const [deletingExpenseId, setDeletingExpenseId] = useState<string | null>(null)
 
   /** 把某创建者的最新保护开关写回内存列表，锁标与后续拦截立刻一致 */
   function patchCreatorProtectFlag(creatorId: string, protect: boolean) {
@@ -283,8 +310,10 @@ export function useExpenseMutations({
 
   /**
    * 删除一条账单。离线暂存只删本地队列；在线记录删服务端成功后再从列表移除。
+   * 同 id 进行中直接忽略，防连点。
    */
   async function deleteExpenseRecord(id: string) {
+    if (deletingExpenseId === id || isDeleting) return
     const target = expenses.find((item) => item.id === id)
     if (target && !(await guardProtectedMutation(target))) {
       return
@@ -294,24 +323,33 @@ export function useExpenseMutations({
       removePendingExpense(id)
       setExpenses((current) => current.filter((expense) => expense.id !== id))
       if (editingId === id) setEditingId(null)
+      showToast('已成功删除')
       return
     }
+    setDeletingExpenseId(id)
     try {
       await removeExpense(id)
       setExpenses((current) => current.filter((expense) => expense.id !== id))
       if (editingId === id) setEditingId(null)
+      showToast('已成功删除')
     } catch (error) {
-      // 删除失败时列表保留该条，避免界面已经消失、服务端还在。非 Error 同样给兜底文案。
-      showToast(error instanceof Error ? error.message : '删除失败')
+      // 删除失败时列表保留该条，避免界面已经消失、服务端还在。
+      showToast(
+        error instanceof Error ? `删除失败，请重试：${error.message}` : '删除失败，请重试',
+      )
+    } finally {
+      setDeletingExpenseId(null)
     }
   }
 
   /**
    * 并发批量删除账单；成功的从列表移除，全部失败则抛错给调用方。
+   * 期间 isDeleting=true，App 层挂全屏 BusyOverlay。
    */
   async function deleteExpenseRecords(ids: string[]) {
     const unique = [...new Set(ids.map((id) => id.trim()).filter(Boolean))]
     if (unique.length === 0) return
+    if (isDeleting) return
 
     const allowed: string[] = []
     let blocked = 0
@@ -328,33 +366,40 @@ export function useExpenseMutations({
       return
     }
 
-    const results = await Promise.allSettled(
-      allowed.map(async (id) => {
-        if (id.startsWith('local_')) {
-          removePendingExpense(id)
+    setIsDeleting(true)
+    try {
+      const results = await Promise.allSettled(
+        allowed.map(async (id) => {
+          if (id.startsWith('local_')) {
+            removePendingExpense(id)
+            return id
+          }
+          await removeExpense(id)
           return id
-        }
-        await removeExpense(id)
-        return id
-      }),
-    )
+        }),
+      )
 
-    const deleted = results
-      .filter((item): item is PromiseFulfilledResult<string> => item.status === 'fulfilled')
-      .map((item) => item.value)
-    const failed = results.length - deleted.length
+      const deleted = results
+        .filter((item): item is PromiseFulfilledResult<string> => item.status === 'fulfilled')
+        .map((item) => item.value)
+      const failed = results.length - deleted.length
 
-    if (deleted.length > 0) {
-      const deletedSet = new Set(deleted)
-      setExpenses((current) => current.filter((expense) => !deletedSet.has(expense.id)))
-      if (editingId && deletedSet.has(editingId)) setEditingId(null)
-    }
+      if (deleted.length > 0) {
+        const deletedSet = new Set(deleted)
+        setExpenses((current) =>
+          current.filter((expense) => !deletedSet.has(expense.id)),
+        )
+        if (editingId && deletedSet.has(editingId)) setEditingId(null)
+      }
 
-    if (failed > 0 && deleted.length === 0) {
-      throw new Error('删除失败')
-    }
-    if (failed > 0) {
-      showToast(`${deleted.length} 笔已删，${failed} 笔失败`)
+      if (failed > 0 && deleted.length === 0) {
+        throw new Error('删除失败')
+      }
+      if (failed > 0) {
+        showToast(`${deleted.length} 笔已删，${failed} 笔失败`)
+      }
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -429,14 +474,16 @@ export function useExpenseMutations({
     blurActiveAndResetScroll()
   }
 
-  /** 导出给定账单。日常/旅行走不同表头；取消分享时静默返回。 */
+  /**
+   * @description 导出给定账单。日常/旅行走不同表头；取消分享时静默返回。
+   * 日常成功统一提示「导出成功」；原生「保存到本地」另有路径 Toast。
+   */
   async function handleExportExcel(list: Expense[]) {
     try {
       const result = await exportExpensesToExcel(list, spaceType)
       if (result === 'cancelled') return
-      if (result === 'web') showToast('已开始下载')
-      else if (result === 'shared') showToast('已打开系统分享')
-      // saved：nativeWorkbook 内已 Toast 路径
+      if (result === 'saved') return
+      showToast('导出成功')
     } catch (error) {
       const message = error instanceof Error ? error.message : '导出失败'
       if (/cancel|abort|canceled|cancelled/i.test(message)) return
@@ -446,16 +493,29 @@ export function useExpenseMutations({
 
   /**
    * 把表格导入当前账本。
-   * 旅行：先 ensureTrips 再入库；日常：只确保隐藏占位「日常」，绝不按表内行程建 Trip。
+   * 旅行：先 ensureTrips 再入库。
+   * 日常：解析器已强制 tripName=「日常」+ 收支类型；此处绝不创建/匹配 Trip 记录。
+   * 大批量有限并发 + 全屏进度；单条成功即推进 importProgress。
    */
-  function handleImportFile(file: File) {
+  function handleImportFile(file: File): Promise<void> {
     if (!currentSpaceId) {
       showToast('请先选择群组')
-      return
+      return Promise.resolve()
     }
+    if (isImporting) {
+      showToast('正在导入中，请稍候')
+      return Promise.resolve()
+    }
+
     const spaceId = currentSpaceId
     const importSpaceType = spaceType
-    void (async () => {
+    const created: Expense[] = []
+
+    return (async () => {
+      setIsImporting(true)
+      setImportProgress(0)
+      setImportTotal(0)
+
       try {
         const { drafts, skipped } = await parseSpreadsheetFile(
           file,
@@ -470,9 +530,9 @@ export function useExpenseMutations({
           return
         }
 
+        setImportTotal(drafts.length)
+
         if (importSpaceType === 'daily') {
-          // 日常：全部挂到隐藏占位行程，不读表内行程名
-          await ensureTrip(DAILY_LEDGER_TRIP_NAME, spaceId)
           setSavedTrips((current) => {
             if (current.includes(DAILY_LEDGER_TRIP_NAME)) return current
             return [...current, DAILY_LEDGER_TRIP_NAME]
@@ -490,9 +550,13 @@ export function useExpenseMutations({
           })
         }
 
-        const created = await Promise.all(
-          drafts.map((draft) => createExpense(draft, spaceId)),
-        )
+        await mapPool(drafts, IMPORT_CREATE_CONCURRENCY, async (draft) => {
+          const row = await createExpense(draft, spaceId)
+          created.push(row)
+          setImportProgress(created.length)
+          return row
+        })
+
         const createdIds = new Set(created.map((item) => item.id))
         setExpenses((prev) =>
           sortExpenses([
@@ -500,9 +564,26 @@ export function useExpenseMutations({
             ...created,
           ]),
         )
-        showToast(`成功导入 ${created.length} 笔，跳过 ${skipped} 笔无效数据`)
+        // 让用户看见 100% 完成态再收遮罩
+        await sleep(500)
+        showToast(`成功导入 ${created.length} 条账单`)
       } catch (error) {
-        showToast(error instanceof Error ? error.message : '导入失败')
+        if (created.length > 0) {
+          const createdIds = new Set(created.map((item) => item.id))
+          setExpenses((prev) =>
+            sortExpenses([
+              ...prev.filter((item) => !createdIds.has(item.id)),
+              ...created,
+            ]),
+          )
+          showToast(`导入中断，已成功保存 ${created.length} 条`)
+        } else {
+          showToast(formatImportError(error))
+        }
+      } finally {
+        setIsImporting(false)
+        setImportProgress(0)
+        setImportTotal(0)
       }
     })()
   }
@@ -517,5 +598,10 @@ export function useExpenseMutations({
     handleListAddExpense,
     handleExportExcel,
     handleImportFile,
+    isImporting,
+    importTotal,
+    importProgress,
+    isDeleting,
+    deletingExpenseId,
   }
 }

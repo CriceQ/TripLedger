@@ -4,9 +4,10 @@
  * 只清草稿 / 离线暂存 / 当前账本与本地账单镜像；保留服务器地址与「记住的邮箱」。
  * 绝不读写密码。
  */
-import { clearExpenseDraft } from '@/components/business/expense/expenseDraftStorage'
+import { clearAllExpenseDrafts } from '@/components/business/expense/expenseDraftStorage'
 import { saveCurrentSpaceId } from '@/api/spaces/labels'
 import { clearPendingAuth } from '@/hooks/usePendingAuth'
+import { clearLedgerListCache } from '@/hooks/useLedgerList'
 import { saveCurrentTrip, saveExpenses, saveProtectMyExpenses } from '@/lib/storage'
 
 const PENDING_EXPENSES_KEY = 'pending_expenses'
@@ -17,7 +18,8 @@ const VERIFY_COOLDOWN_KEY = 'shilv.verifyCooldownUntil'
  * @description 退出登录后调用：清空草稿、pending、本地账单镜像与账本会话缓存。
  */
 export function clearLogoutLocalCaches(): void {
-  clearExpenseDraft()
+  clearAllExpenseDrafts()
+  clearLedgerListCache()
   clearPendingAuth()
   saveExpenses([])
   saveCurrentTrip(null)

@@ -178,10 +178,10 @@ export default function LineSelect({
             aria-selected={selectedOption}
             className={`flex min-h-11 w-full items-center border-b border-transparent px-3 text-left text-base font-light focus:outline-none ${
               entry.clear
-                ? 'text-[#9b9a97]'
+                ? 'text-mute-warm-soft'
                 : selectedOption
-                  ? 'text-[#37352f]'
-                  : 'text-[#787774]'
+                  ? 'text-ink-body'
+                  : 'text-mute-warm'
             } ${active ? 'border-b-gray-200' : ''}`}
             onMouseEnter={() => setActiveIndex(index)}
             onClick={() => choose(entry.value)}
@@ -200,11 +200,11 @@ export default function LineSelect({
         className={
           isBlock
             ? `box-border flex min-h-11 w-full min-w-0 items-center gap-1.5 bg-transparent px-3 py-2.5 text-left text-sm font-light leading-none focus:outline-none active:opacity-70 ${
-                selected ? 'text-[#37352f]' : 'text-[#9b9a97]'
+                selected ? 'text-ink-body' : 'text-mute-warm-soft'
               }`
             : `box-border flex h-8 w-full min-w-0 items-center border-0 border-b bg-transparent px-0 py-0 pr-6 text-left text-sm font-light leading-none transition-colors duration-500 ease-in-out focus:outline-none ${
-                open ? 'border-gray-400' : 'border-gray-200 focus:border-b-gray-400'
-              } ${selected ? 'text-[#37352f]' : 'text-[#9b9a97]'}`
+                open ? 'border-ink-soft' : 'border-hairline/40 focus:border-b-ink-soft'
+              } ${selected ? 'text-ink-body' : 'text-mute-warm-soft'}`
         }
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -216,7 +216,7 @@ export default function LineSelect({
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
-            className="h-3.5 w-3.5 shrink-0 text-[#94a3b8]"
+            className="h-3.5 w-3.5 shrink-0 text-mute"
             fill="none"
             stroke="currentColor"
             strokeWidth={1.5}
@@ -232,7 +232,7 @@ export default function LineSelect({
         <svg
           aria-hidden="true"
           viewBox="0 0 24 24"
-          className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9ca3af]"
+          className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-mute-soft"
           fill="none"
           stroke="currentColor"
           strokeWidth={1.5}

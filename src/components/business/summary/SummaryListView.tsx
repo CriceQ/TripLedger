@@ -34,7 +34,7 @@ export default function SummaryListView({
           {summaries.slice(1).map((summary) => (
             <p
               key={summary.currency}
-              className="text-[10px] font-light tabular-nums text-[#b0b8c4]"
+              className="text-[10px] font-light tabular-nums text-mute"
             >
               {formatAmountWithCurrency(
                 summary.total,
@@ -58,10 +58,10 @@ export default function SummaryListView({
                 className="h-1.5 w-1.5 shrink-0 rounded-full"
                 style={{ backgroundColor: getCategoryColor(row.category) }}
               />
-              <span className="truncate text-[11px] font-light text-[#9b9a97]">
+              <span className="truncate text-[11px] font-light text-mute-warm-soft">
                 {row.category}
               </span>
-              <span className="shrink-0 text-[11px] font-medium tabular-nums text-[#64748b]">
+              <span className="shrink-0 text-[11px] font-medium tabular-nums text-ink-soft">
                 {formatAmountWithCurrency(
                   row.total,
                   primaryCurrency,
@@ -74,7 +74,7 @@ export default function SummaryListView({
       ) : null}
 
       {!isAll ? (
-        <p className="mt-2 text-[11px] font-light text-[#c4c0ba]">
+        <p className="mt-2 text-[11px] font-light text-mute-warm-soft">
           该分类共计 {totalCount} 笔账单
         </p>
       ) : null}

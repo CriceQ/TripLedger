@@ -297,7 +297,7 @@ export function SelectionCopyMenu() {
       aria-label="文本操作"
       className={[
         'pointer-events-auto fixed z-[9999] -translate-x-1/2',
-        'rounded-xl border border-[#e9e9e7] bg-white px-1 py-1 shadow-sm',
+        'rounded-xl border border-[#e9e9e7] bg-white px-1 py-1 shadow-paper-sm',
         'transition-[opacity,transform] duration-150 ease-out',
         visible
           ? 'scale-100 opacity-100'
@@ -319,7 +319,7 @@ export function SelectionCopyMenu() {
       <button
         type="button"
         role="menuitem"
-        className="min-h-9 min-w-[4.5rem] rounded-lg px-3 text-sm font-light text-[#4a5568] transition-opacity active:opacity-60"
+        className="min-h-9 min-w-[4.5rem] rounded-lg px-3 text-sm font-light text-ink transition-opacity active:opacity-60"
         onPointerDown={(event) => {
           pressingMenuRef.current = true
           event.preventDefault()

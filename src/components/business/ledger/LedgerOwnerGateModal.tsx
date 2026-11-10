@@ -29,12 +29,12 @@ export default function LedgerOwnerGateModal({
       showFooter={false}
     >
       <div className="space-y-3 px-5 pb-4 pt-1">
-        <p className="text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+        <p className="text-center text-xs font-light leading-relaxed text-mute-soft">
           你是群主，无法直接退出。请先转让群主或解散账本。
         </p>
         <button
           type="button"
-          className="flex min-h-11 w-full items-center justify-center rounded-xl border border-[#4a5568]/20 text-sm font-light text-[#4a5568] transition-opacity active:opacity-70"
+          className="flex min-h-11 w-full items-center justify-center rounded-xl border border-ink/20 text-sm font-light text-ink transition-opacity active:opacity-70"
           disabled={busy || !canAct}
           onClick={onTransfer}
         >

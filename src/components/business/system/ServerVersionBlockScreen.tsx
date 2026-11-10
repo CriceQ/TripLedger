@@ -45,7 +45,7 @@ export default function ServerVersionBlockScreen({
 
   return (
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-[#f5f5f4] px-8"
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-canvas px-8"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="version-block-title"
@@ -54,14 +54,14 @@ export default function ServerVersionBlockScreen({
         <div className="space-y-2">
           <h1
             id="version-block-title"
-            className="text-xl font-medium tracking-wide text-[#1e293b]"
+            className="text-xl font-medium tracking-wide text-ink-deep"
           >
             {copy.title}
           </h1>
-          <p className="text-sm font-light leading-relaxed text-[#64748b]">
+          <p className="text-sm font-light leading-relaxed text-ink-soft">
             {copy.body(clientVersion, serverVersion)}
           </p>
-          <p className="text-xs font-light text-[#94a3b8]">
+          <p className="text-xs font-light text-mute">
             本机 v{clientVersion || '—'}
             {serverVersion ? ` · 服务器 v${serverVersion}` : ''}
           </p>
@@ -69,7 +69,7 @@ export default function ServerVersionBlockScreen({
         <button
           type="button"
           disabled={busy}
-          className="min-h-12 w-full rounded-xl bg-[#4a5568] text-sm font-light text-white transition-opacity active:opacity-70 disabled:opacity-50"
+          className="min-h-12 w-full rounded-xl bg-ink text-sm font-light text-white transition-opacity active:opacity-70 disabled:opacity-50"
           onClick={onPrimary}
         >
           {busy ? '请稍候…' : copy.primary}

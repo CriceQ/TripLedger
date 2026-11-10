@@ -25,7 +25,7 @@ export default function TripCoverDeleteModal({
       confirmLabel="删除"
       confirmDisabled={busy}
     >
-      <p className="px-5 py-4 text-center text-sm font-light text-[#787774]">
+      <p className="px-5 py-4 text-center text-sm font-light text-mute-warm">
         {deleteCount > 0
           ? '该行程下的所有账单将被清空，确认删除？'
           : '确定删除这个空行程吗？'}

@@ -76,7 +76,7 @@ export default function ActionSheet({ open, title, actions, onClose }: ActionShe
       <button
         type="button"
         aria-label="关闭"
-        className={`absolute inset-0 bg-[#4a5568]/30 transition-opacity duration-300 ease-out ${
+        className={`absolute inset-0 bg-ink/30 transition-opacity duration-200 ease-out ${
           shown ? 'opacity-100' : 'opacity-0'
         }`}
         onClick={() => guard(onClose)}
@@ -85,8 +85,10 @@ export default function ActionSheet({ open, title, actions, onClose }: ActionShe
         role="dialog"
         aria-modal="true"
         aria-label={title || '操作'}
-        className={`relative z-10 w-full max-w-lg overflow-hidden rounded-t-2xl bg-white shadow-[0_-8px_30px_rgba(0,0,0,0.08)] transition-transform duration-300 ease-out will-change-transform ${
-          shown ? 'translate-y-0' : 'translate-y-full'
+        className={`relative z-10 w-full max-w-lg overflow-hidden rounded-t-2xl bg-white shadow-[0_-8px_30px_rgba(0,0,0,0.08)] transition-[opacity,transform] duration-200 ease-out will-change-transform ${
+          shown
+            ? 'translate-y-0 opacity-100'
+            : 'translate-y-full opacity-0'
         }`}
         style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
         onClick={(event) => event.stopPropagation()}
@@ -95,22 +97,22 @@ export default function ActionSheet({ open, title, actions, onClose }: ActionShe
           <span className="h-1 w-8 rounded-full bg-gray-200" />
         </div>
         {title ? (
-          <p className="truncate px-5 pb-2.5 pt-1 text-center text-xs font-light text-[#94a3b8]">
+          <p className="truncate px-5 pb-2.5 pt-1 text-center text-xs font-light text-mute">
             {title}
           </p>
         ) : (
           <div className="h-1" aria-hidden="true" />
         )}
-        <div className="flex flex-col border-t border-gray-100">
+        <div className="flex flex-col border-t border-line-soft">
           {actions.map((action, index) => {
             const isLast = index === actions.length - 1
             return (
               <button
                 key={action.label}
                 type="button"
-                className={`flex w-full items-center gap-3 px-5 py-3.5 text-left text-sm font-light transition-opacity active:opacity-70 ${
-                  isLast ? '' : 'border-b border-gray-100'
-                } ${action.danger ? 'text-[#e8a0a8]' : 'text-[#4a5568]'}`}
+                className={`flex w-full items-center gap-3 px-5 py-3.5 text-left text-sm font-light transition-[transform,opacity] active:scale-[0.99] active:opacity-70 ${
+                  isLast ? '' : 'border-b border-line-soft'
+                } ${action.danger ? 'text-[#e8a0a8]' : 'text-ink'}`}
                 onClick={() =>
                   guard(() => {
                     // 先执行动作再关闭：避免关闭回调抢先 resolve/清状态，导致动作拿不到上下文
@@ -122,7 +124,7 @@ export default function ActionSheet({ open, title, actions, onClose }: ActionShe
                 {action.icon ? (
                   <span
                     className={`inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center [&>svg]:h-full [&>svg]:w-full ${
-                      action.danger ? 'text-[#e8a0a8]' : 'text-[#4a5568]'
+                      action.danger ? 'text-[#e8a0a8]' : 'text-ink'
                     }`}
                   >
                     {action.icon}

@@ -20,7 +20,7 @@ const stroke = {
 /** 私有云：服务器机箱 + 锁 */
 function ArtCloud() {
   return (
-    <svg viewBox="0 0 120 100" className="h-36 w-36 text-[#4a5568]" aria-hidden="true">
+    <svg viewBox="0 0 120 100" className="h-36 w-36 text-ink" aria-hidden="true">
       <rect x="34" y="28" width="52" height="44" rx="4" {...stroke} />
       <path d="M42 40h36M42 50h36M42 60h20" {...stroke} />
       <circle cx="74" cy="60" r="3" {...stroke} />
@@ -34,7 +34,7 @@ function ArtCloud() {
 /** 旅伴：两人剪影 + 链接点 */
 function ArtInvite() {
   return (
-    <svg viewBox="0 0 120 100" className="h-36 w-36 text-[#4a5568]" aria-hidden="true">
+    <svg viewBox="0 0 120 100" className="h-36 w-36 text-ink" aria-hidden="true">
       <circle cx="40" cy="32" r="10" {...stroke} />
       <path d="M22 68c2-14 10-20 18-20s16 6 18 20" {...stroke} />
       <circle cx="80" cy="32" r="10" {...stroke} />
@@ -49,7 +49,7 @@ function ArtInvite() {
 /** 表单字段 + 预算仪表 */
 function ArtBudget() {
   return (
-    <svg viewBox="0 0 120 100" className="h-36 w-36 text-[#4a5568]" aria-hidden="true">
+    <svg viewBox="0 0 120 100" className="h-36 w-36 text-ink" aria-hidden="true">
       <rect x="22" y="18" width="76" height="64" rx="6" {...stroke} />
       <path d="M34 34h52M34 46h40M34 58h28" {...stroke} />
       <circle cx="78" cy="58" r="12" {...stroke} />

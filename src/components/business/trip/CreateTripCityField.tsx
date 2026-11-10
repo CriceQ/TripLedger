@@ -46,7 +46,7 @@ const CreateTripCityField = forwardRef<HTMLInputElement, CreateTripCityFieldProp
 
     return (
       <div ref={wrapRef} className="relative z-20">
-        <span className="mb-1.5 block text-xs font-light text-[#787774]">城市 / 行程名称</span>
+        <span className="mb-1.5 block text-xs font-light text-mute-warm">城市 / 行程名称</span>
         <div className="relative">
           <input
             ref={ref}
@@ -83,13 +83,13 @@ const CreateTripCityField = forwardRef<HTMLInputElement, CreateTripCityFieldProp
                 key={`${label}-${place.province}-${place.code}`}
                 type="button"
                 className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 text-left text-base font-light ${
-                  label === value || place.name === value ? 'text-[#37352f]' : 'text-[#787774]'
+                  label === value || place.name === value ? 'text-ink-body' : 'text-mute-warm'
                 }`}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onPick(label)}
               >
                 <span className="truncate">{label}</span>
-                <span className="shrink-0 text-xs font-light text-[#9ca3af]">{place.province}</span>
+                <span className="shrink-0 text-xs font-light text-mute-soft">{place.province}</span>
               </button>
             ))}
           </div>

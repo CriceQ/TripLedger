@@ -6,7 +6,7 @@ import { useCurrentSpace } from '@/hooks/useCurrentSpace'
 export function CurrentSpaceHint() {
   const { currentSpaceLabel } = useCurrentSpace()
   return (
-    <p className="text-[11px] font-light tracking-wide text-[#b0b8c4]">
+    <p className="text-[11px] font-light tracking-wide text-mute">
       当前账本：{currentSpaceLabel}
     </p>
   )

@@ -181,13 +181,13 @@ export default function ServerConfigModal({
           dismissible={!required}
         >
           <div className="space-y-5 px-5 pb-5 pt-1">
-            <p className="text-center text-[12px] font-light tracking-wide text-[#9ca3af]">
+            <p className="text-center text-[12px] font-light tracking-wide text-mute-soft">
               请输入您的 PocketBase 地址
             </p>
 
             <div className="relative">
               <input
-                className={`w-full min-w-0 rounded-xl border border-[#e5e5e0] bg-white py-3 text-sm font-light text-[#4a5568] outline-none placeholder:text-[#c4c4c0] transition-colors focus:border-[#c8c8c2] ${
+                className={`w-full min-w-0 rounded-xl border border-[#e5e5e0] bg-white py-3 text-sm font-light text-ink outline-none placeholder:text-mute-warm-soft transition-colors focus:border-[#c8c8c2] ${
                   canScan ? 'pl-3.5 pr-11' : 'px-3.5'
                 }`}
                 type="url"
@@ -212,7 +212,7 @@ export default function ServerConfigModal({
                   type="button"
                   aria-label="扫码"
                   disabled={busy}
-                  className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-[#6b7280] transition-opacity active:opacity-60 disabled:opacity-40"
+                  className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-ink-soft transition-opacity active:opacity-60 disabled:opacity-40"
                   onClick={() => setScanning(true)}
                 >
                   <ScanLineIcon className="h-[18px] w-[18px]" />
@@ -223,7 +223,7 @@ export default function ServerConfigModal({
             <button
               type="button"
               disabled={busy}
-              className="min-h-11 w-full rounded-xl bg-gradient-to-r from-[#4a5568] to-[#3b4252] text-sm font-light text-white transition-opacity active:opacity-80 disabled:opacity-40"
+              className="min-h-11 w-full rounded-xl bg-gradient-to-r from-ink to-[#3b4252] text-sm font-light text-white transition-opacity active:opacity-80 disabled:opacity-40"
               onClick={handleSave}
             >
               保存
@@ -244,7 +244,7 @@ export default function ServerConfigModal({
         confirmDisabled={busy}
         dismissible={!busy}
       >
-        <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-[#9ca3af]">
+        <p className="px-5 py-3 text-center text-xs font-light leading-relaxed text-mute-soft">
           更改服务器地址将退出当前账号，需要在新服务器重新登录。是否继续？
         </p>
       </CenterModal>

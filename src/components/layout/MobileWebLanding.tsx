@@ -40,7 +40,7 @@ export default function MobileWebLanding({ onContinueWeb }: Props) {
   }, [])
 
   return (
-    <div className="fixed inset-0 z-[300] flex flex-col items-center justify-center bg-[#fafaf8] px-8">
+    <div className="fixed inset-0 z-[300] flex flex-col items-center justify-center bg-paper px-8">
       <img
         src="/icon.svg"
         alt="拾旅"
@@ -48,24 +48,24 @@ export default function MobileWebLanding({ onContinueWeb }: Props) {
         width={96}
         height={96}
       />
-      <h1 className="mt-6 text-2xl font-medium tracking-wide text-[#1e293b]">
+      <h1 className="mt-6 text-2xl font-medium tracking-wide text-ink-deep">
         拾旅
       </h1>
-      <p className="mt-4 max-w-xs text-center text-sm font-light leading-relaxed text-[#64748b]">
+      <p className="mt-4 max-w-xs text-center text-sm font-light leading-relaxed text-ink-soft">
         拾旅专为手机原生打造，为了获得最佳的记账与震动体验，请下载 Android App。
       </p>
-      <p className="mt-3 max-w-xs text-center text-xs font-light leading-relaxed text-[#94a3b8]">
+      <p className="mt-3 max-w-xs text-center text-xs font-light leading-relaxed text-mute">
         微信内无法直接下载 APK，请点击右上角选择「在浏览器中打开」再下载。
       </p>
       <a
         href={apkUrl}
-        className="mt-8 flex min-h-12 w-full max-w-xs items-center justify-center rounded-xl bg-[#4a5568] text-sm font-light text-white transition-opacity active:opacity-70"
+        className="mt-8 flex min-h-12 w-full max-w-xs items-center justify-center rounded-xl bg-ink text-sm font-light text-white transition-opacity active:opacity-70"
       >
         下载 Android APK
       </a>
       <a
         href={RELEASES_PAGE}
-        className="mt-3 text-xs font-light text-[#94a3b8] underline-offset-2 transition-opacity active:opacity-70"
+        className="mt-3 text-xs font-light text-mute underline-offset-2 transition-opacity active:opacity-70"
         target="_blank"
         rel="noreferrer"
       >
@@ -73,7 +73,7 @@ export default function MobileWebLanding({ onContinueWeb }: Props) {
       </a>
       <button
         type="button"
-        className="mt-10 text-[11px] font-light text-[#cbd5e1] transition-opacity active:opacity-70"
+        className="mt-10 text-[11px] font-light text-mute transition-opacity active:opacity-70"
         onClick={onContinueWeb}
       >
         仍要体验网页版（功能受限）

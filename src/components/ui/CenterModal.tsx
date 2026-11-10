@@ -2,7 +2,7 @@
  * @file 居中确认弹窗（Portal）
  * @description
  * 全站通用居中 Dialog：遮罩 + 白底卡片 + 可选确认底栏（无「取消」按钮）。
- * 打开：opacity + 轻微 scale；关闭：先淡出再卸载（约 300ms）。
+ * 打开：opacity + 轻微 scale；关闭：先淡出再卸载（约 200ms）。
  * 关闭：点遮罩 / Escape / 系统返回键（modalDismissGate）。
  */
 import { useEffect, type ReactNode } from 'react'
@@ -81,14 +81,14 @@ export default function CenterModal({
         <button
           type="button"
           aria-label="关闭"
-          className={`absolute inset-0 bg-[#4a5568]/40 transition-opacity duration-300 ease-out ${
+          className={`absolute inset-0 bg-ink/40 transition-opacity duration-200 ease-out ${
             maskBlur ? 'backdrop-blur-sm' : ''
           } ${shown ? 'opacity-100' : 'opacity-0'}`}
           onClick={onClose}
         />
       ) : (
         <div
-          className={`absolute inset-0 bg-[#4a5568]/40 transition-opacity duration-300 ease-out ${
+          className={`absolute inset-0 bg-ink/40 transition-opacity duration-200 ease-out ${
             maskBlur ? 'backdrop-blur-sm' : ''
           } ${shown ? 'opacity-100' : 'opacity-0'}`}
         />
@@ -97,7 +97,7 @@ export default function CenterModal({
         role="dialog"
         aria-modal="true"
         aria-label={title || '对话框'}
-        className={`relative z-10 w-full rounded-2xl border border-[#e8e8e3] bg-white shadow-[0_12px_40px_rgba(55,53,47,0.08)] transition-[opacity,transform] duration-300 ease-out will-change-transform ${
+        className={`relative z-10 w-full rounded-2xl border border-hairline/40 bg-white shadow-[0_12px_40px_rgba(55,53,47,0.08)] transition-[opacity,transform] duration-200 ease-out will-change-transform ${
           size === 'lg' ? 'max-w-md' : 'max-w-sm'
         } ${overflowVisible ? 'overflow-visible' : 'overflow-hidden'} ${
           shown ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
@@ -106,15 +106,15 @@ export default function CenterModal({
       >
         {title ? (
           <div className="px-5 pt-4 pb-1">
-            <p className="text-center text-sm font-light text-[#787774]">{title}</p>
+            <p className="text-center text-sm font-light text-mute-warm">{title}</p>
           </div>
         ) : null}
         <div className={overflowVisible ? 'overflow-visible' : undefined}>{children}</div>
         {showFooter ? (
-          <div className="border-t border-[#d4d4cf]/60">
+          <div className="border-t border-hairline/40">
             <button
               type="button"
-              className="min-h-11 w-full text-base font-light text-[#4a5568] disabled:text-[#9ca3af]"
+              className="min-h-11 w-full text-base font-light text-ink disabled:text-mute-soft"
               disabled={confirmDisabled || !onConfirm}
               onClick={() => onConfirm?.()}
             >

@@ -13,6 +13,7 @@ import {
   diffExpenseChanges,
 } from '@/api/expenseLogs'
 import { parseExpenseMetadata } from '@/lib/expenseMetadata'
+import { rangeThisMonth } from '@/utils/dailyLedger'
 
 /** 新建/编辑表单提交体：不含服务端生成的 id / 创建人 / 时间戳字段 */
 export type ExpenseDraft = Omit<
@@ -158,6 +159,11 @@ export type FetchExpensesPageOpts = {
   transactionType?: TransactionType
   /** 精确分类名；不传则不限 */
   category?: string
+  /**
+   * PocketBase sort 串；默认按日期时间倒序。
+   * 排行榜用 `-amount,-date`。
+   */
+  sort?: string
   requestKey?: string | null
 }
 
@@ -225,15 +231,16 @@ export async function fetchExpensesPage(
     transactionType: opts.transactionType,
     category: opts.category,
   })
+  const sort = String(opts.sort ?? '-date,-time').trim() || '-date,-time'
   const result = await pb.collection('expenses').getList(page, perPage, {
     filter,
-    sort: '-date,-time',
+    sort,
     expand: EXPENSE_LIST_EXPAND,
     fields: EXPENSE_LIST_FIELDS,
     requestKey:
       opts && 'requestKey' in opts
         ? opts.requestKey
-        : `expenses:page:${id}:${page}:${perPage}`,
+        : `expenses:page:${id}:${page}:${perPage}:${sort}`,
   })
   return {
     items: result.items.map(toExpense),
@@ -321,15 +328,26 @@ export async function fetchExpenses(
 /**
  * @description
  * 会话/补传/下拉刷新用的「同步拉取」门面：
- * - daily → 直接 []（禁止 getFullList；明细由流水分页 / 统计区间负责）
+ * - daily → 仅拉当月（禁止整本 getFullList；供记账页底部条与全局缓存同源）
  * - travel → `fetchExpenses` 整本
+ * 流水列表仍走分页；本门面绝不可再返回空数组盖掉已合并缓存。
  */
 export async function fetchExpensesForSpaceSync(
   spaceId: string,
   spaceType: string | null | undefined,
   opts?: { requestKey?: string | null },
 ): Promise<Expense[]> {
-  if (String(spaceType ?? '').trim() === 'daily') return []
+  if (String(spaceType ?? '').trim() === 'daily') {
+    const month = rangeThisMonth()
+    return fetchExpensesInRange(spaceId, {
+      dateStart: month.start,
+      dateEnd: month.end,
+      requestKey:
+        opts && 'requestKey' in opts
+          ? opts.requestKey
+          : `expenses:daily-month:${spaceId.trim()}:${month.start}`,
+    })
+  }
   return fetchExpenses(spaceId, opts)
 }
 

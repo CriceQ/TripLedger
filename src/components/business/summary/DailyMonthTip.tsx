@@ -33,7 +33,7 @@ function SparklesIcon() {
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      className="mt-0.5 h-3 w-3 shrink-0 text-[#94a3b8]"
+      className="mt-0.5 h-3 w-3 shrink-0 text-mute"
       fill="none"
       stroke="currentColor"
       strokeWidth={1.6}
@@ -90,7 +90,7 @@ export default function DailyMonthTip({
   ])
 
   const rowClass =
-    'flex items-start gap-1.5 text-[11px] font-light leading-relaxed text-[#64748b]'
+    'flex items-start gap-1.5 text-[11px] font-light leading-relaxed text-ink-soft'
 
   // —— 本日小结 ——
   if (selectedDay && dayInsight) {

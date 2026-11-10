@@ -54,7 +54,7 @@ export default function LedgerCreateModal({
           disabled={busy}
         />
         <input
-          className="h-11 w-full rounded-lg border border-[#d4d4cf]/80 bg-[#fafaf8] px-3 text-sm font-light text-[#4a5568] outline-none placeholder:text-[#9ca3af] focus:border-gray-400/40"
+          className="h-11 w-full rounded-lg border border-hairline/40 bg-paper px-3 text-sm font-light text-ink outline-none placeholder:text-mute-soft focus:border-ink-soft/40"
           placeholder={placeholder}
           maxLength={32}
           value={name}

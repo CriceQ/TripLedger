@@ -2,7 +2,7 @@
  * @file 底部四 Tab 导航
  * @description
  * 固定底栏；`hidden` 时滑出并禁点（如全屏扫码、强制配置）。
- * 高度 h-16 + safe-area，避免被 Home Indicator 挡住。
+ * 第二个 Tab 文案随账本类型：日常「明细」/ 旅行「足迹」。
  */
 
 /** 记账 Tab 图标 */
@@ -22,7 +22,7 @@ function PenIcon() {
   )
 }
 
-/** 足迹 Tab 图标 */
+/** 明细/足迹 Tab 图标（列表样式共用） */
 function ListIcon() {
   return (
     <svg
@@ -80,10 +80,10 @@ function SettingIcon() {
   )
 }
 
-/** 主 Tab 定义；id 与 App 路由状态一一对应 */
+/** 主 Tab 定义；list 的 label 由 spaceType 动态覆盖 */
 export const TABS = [
   { id: 'entry', label: '记账', icon: PenIcon },
-  { id: 'list', label: '足迹', icon: ListIcon },
+  { id: 'list', label: '明细', icon: ListIcon },
   { id: 'ledger', label: '账本', icon: BookIcon },
   { id: 'settings', label: '设置', icon: SettingIcon },
 ] as const
@@ -95,18 +95,27 @@ type BottomNavProps = {
   onChange: (tab: TabId) => void
   /** true 时整栏滑出并 pointer-events-none */
   hidden?: boolean
+  /**
+   * 当前账本类型：日常 →「明细」；旅行 →「足迹」。
+   * 未传时回落「明细」。
+   */
+  spaceType?: 'daily' | 'travel'
 }
 
 /**
  * @description 底部导航栏
- * @param props.activeTab 当前选中 Tab
- * @param props.onChange 切换回调（由 App 统一改状态并触发页动画）
- * @param props.hidden 是否隐藏底栏
  */
-export default function BottomNav({ activeTab, onChange, hidden = false }: BottomNavProps) {
+export default function BottomNav({
+  activeTab,
+  onChange,
+  hidden = false,
+  spaceType = 'daily',
+}: BottomNavProps) {
+  const listLabel = spaceType === 'travel' ? '足迹' : '明细'
+
   return (
     <nav
-      className={`fixed bottom-0 inset-x-0 z-10 border-t border-gray-200/60 bg-[#f5f5f4] pb-[max(env(safe-area-inset-bottom),var(--sab,0px))] transition-all duration-300 ease-out ${
+      className={`fixed bottom-0 inset-x-0 z-10 border-t border-hairline/40 bg-canvas pb-[max(env(safe-area-inset-bottom),var(--sab,0px))] transition-all duration-300 ease-out ${
         hidden
           ? 'pointer-events-none translate-y-full opacity-0'
           : 'translate-y-0 opacity-100'
@@ -116,28 +125,30 @@ export default function BottomNav({ activeTab, onChange, hidden = false }: Botto
         {TABS.map((tab) => {
           const Icon = tab.icon
           const selected = tab.id === activeTab
+          const label = tab.id === 'list' ? listLabel : tab.label
           return (
             <button
               key={tab.id}
               type="button"
-              aria-label={tab.label}
+              aria-label={label}
               aria-current={selected ? 'page' : undefined}
-              className={`flex flex-1 flex-col items-center justify-center gap-1 text-xs font-light transition-colors duration-300 ease-out ${
+              className={`flex flex-1 flex-col items-center justify-center gap-1 text-xs font-light transition-[color,transform] duration-300 ease-out active:scale-95 ${
                 selected
-                  ? 'text-[#37352f]'
-                  : 'text-[#9b9a97] hover:text-[#787774]'
+                  ? 'text-ink-body'
+                  : 'text-mute-warm-soft hover:text-mute-warm'
               }`}
               onClick={() => onChange(tab.id)}
             >
               <span
-                className={`inline-flex transition-transform duration-300 ease-out ${
-                  // 选中略放大，增强当前页感知
+                className={`inline-flex transition-transform duration-300 ease-[cubic-bezier(0.34,1.2,0.64,1)] ${
                   selected ? 'scale-110' : 'scale-100'
                 }`}
               >
                 <Icon />
               </span>
-              <span className="transition-colors duration-300 ease-out">{tab.label}</span>
+              <span className="transition-colors duration-300 ease-out">
+                {label}
+              </span>
             </button>
           )
         })}

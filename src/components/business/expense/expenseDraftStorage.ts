@@ -2,14 +2,15 @@
  * @file 记账页静默草稿（localStorage）
  * @description
  * 仅新建模式使用。完整 FormDraft 草稿池落盘（含时间与全部分类专属字段）。
+ * 按 spaceId 隔离，避免日常「工资」草稿污染旅行账本。
  * 切 Tab / 杀进程后可恢复；提交成功或手动清空时删除。
- * 与基线一起存储，保证「只改了时间」也能正确恢复。
  */
 import {
   CATEGORIES,
   CURRENCIES,
   isKnownCategory,
   type Category,
+  type SpaceType,
 } from '@/types'
 import {
   poolFieldsFromMetadata,
@@ -17,33 +18,63 @@ import {
   type FormDraft,
 } from '@/components/business/expense/expenseFormHelpers'
 
-/** 用户设备已写入的 key，勿改名。 */
+/** 旧版全局 key（已废弃，读取后迁移/清除） */
 export const EXPENSE_DRAFT_KEY = 'expense_draft'
-/** 上次选中的记账分类（无草稿时作默认值）。 */
+/** 旧版记忆分类 key */
 export const LAST_CATEGORY_KEY = 'last_category'
 
 /**
- * @description 读取记忆分类；无效或缺失时回落「餐饮」。
+ * @description 当前账本专属草稿 key；无 spaceId 时按场景兜底，绝不共用。
  */
-export function loadLastCategory(): Category {
+export function expenseDraftStorageKey(
+  spaceId: string | null | undefined,
+  spaceType: SpaceType = 'travel',
+): string {
+  const id = String(spaceId ?? '').trim()
+  if (id) return `expense_draft:${id}`
+  return spaceType === 'daily' ? 'expense_draft_daily' : 'expense_draft_travel'
+}
+
+/**
+ * @description 按账本场景记忆上次分类，日常/旅行互不覆盖。
+ */
+export function lastCategoryStorageKey(spaceType: SpaceType): string {
+  return `last_category:${spaceType}`
+}
+
+/**
+ * @description 读取记忆分类；无效或缺失时日常回落「餐饮」、旅行回落「交通」。
+ */
+export function loadLastCategory(spaceType: SpaceType = 'travel'): Category {
+  const fallback: Category = spaceType === 'daily' ? '餐饮' : '交通'
   try {
-    const raw = localStorage.getItem(LAST_CATEGORY_KEY)
+    const raw = localStorage.getItem(lastCategoryStorageKey(spaceType))
     if (raw && (CATEGORIES as readonly string[]).includes(raw)) {
       return raw as Category
+    }
+    // 兼容旧全局 key：仅日常可继承，旅行不接日常记忆
+    if (spaceType === 'daily') {
+      const legacy = localStorage.getItem(LAST_CATEGORY_KEY)
+      if (legacy && (CATEGORIES as readonly string[]).includes(legacy)) {
+        return legacy as Category
+      }
     }
   } catch {
     /* ignore */
   }
-  return '餐饮'
+  return fallback
 }
 
 /**
  * @description 记忆当前分类（切换分类或记账成功时调用）。
  */
-export function saveLastCategory(category: Category): void {
+export function saveLastCategory(
+  category: Category,
+  spaceType: SpaceType = 'travel',
+): void {
   if (!(CATEGORIES as readonly string[]).includes(category)) return
   try {
-    localStorage.setItem(LAST_CATEGORY_KEY, category)
+    localStorage.setItem(lastCategoryStorageKey(spaceType), category)
   } catch {
     /* ignore */
   }
@@ -119,26 +150,24 @@ export function isExpenseDraftMeaningful(
   return false
 }
 
-/**
- * @description 从 localStorage 读草稿；损坏、空或无意义则清 key 并返回 null。
- * 兼容：旧版裸 FormDraft / `{ metadata }`；新版 `{ draft, baseline }`。
- */
-export function loadExpenseDraft(): FormDraft | null {
+function readDraftFromKey(key: string): FormDraft | null {
   try {
-    const raw = localStorage.getItem(EXPENSE_DRAFT_KEY)
+    const raw = localStorage.getItem(key)
     if (!raw) return null
     const parsed = JSON.parse(raw) as
       | (Partial<FormDraft> & { metadata?: unknown })
       | StoredExpenseDraft
 
     if (typeof parsed !== 'object' || parsed === null) {
-      clearExpenseDraft()
+      localStorage.removeItem(key)
       return null
     }
 
     const wrapped = parsed as StoredExpenseDraft
     const isWrapped =
-      wrapped.draft != null && typeof wrapped.draft === 'object' && !Array.isArray(wrapped.draft)
+      wrapped.draft != null &&
+      typeof wrapped.draft === 'object' &&
+      !Array.isArray(wrapped.draft)
 
     const draft = normalizeDraft(
       isWrapped
@@ -148,37 +177,94 @@ export function loadExpenseDraft(): FormDraft | null {
     const baseline = isWrapped ? wrapped.baseline : undefined
 
     if (!isExpenseDraftMeaningful(draft, baseline ?? null)) {
-      clearExpenseDraft()
+      localStorage.removeItem(key)
       return null
     }
     return draft
   } catch {
-    clearExpenseDraft()
+    try {
+      localStorage.removeItem(key)
+    } catch {
+      /* ignore */
+    }
     return null
   }
 }
 
 /**
- * @description 写入完整草稿池 + 基线；无意义内容则删 key。
+ * @description 从当前账本专属 key 读草稿；绝不回落到其它账本。
+ * 旧版全局 key 直接清除，防止日常草稿串进旅行。
+ */
+export function loadExpenseDraft(
+  spaceId?: string | null,
+  spaceType: SpaceType = 'travel',
+): FormDraft | null {
+  try {
+    // 废弃全局草稿：宁可丢一次，也不允许跨场景污染
+    if (localStorage.getItem(EXPENSE_DRAFT_KEY)) {
+      localStorage.removeItem(EXPENSE_DRAFT_KEY)
+    }
+  } catch {
+    /* ignore */
+  }
+  return readDraftFromKey(expenseDraftStorageKey(spaceId, spaceType))
+}
+
+/**
+ * @description 写入当前账本草稿池 + 基线；无意义内容则删 key。
  */
 export function saveExpenseDraft(
   draft: FormDraft,
   baseline?: DraftTimeBaseline | null,
+  spaceId?: string | null,
+  spaceType: SpaceType = 'travel',
 ): void {
+  const key = expenseDraftStorageKey(spaceId, spaceType)
   if (!isExpenseDraftMeaningful(draft, baseline)) {
-    clearExpenseDraft()
+    try {
+      localStorage.removeItem(key)
+    } catch {
+      /* ignore */
+    }
     return
   }
   const payload: StoredExpenseDraft = {
     draft,
     ...(baseline ? { baseline } : {}),
   }
-  localStorage.setItem(EXPENSE_DRAFT_KEY, JSON.stringify(payload))
+  localStorage.setItem(key, JSON.stringify(payload))
 }
 
 /**
- * @description 删除本地草稿。
+ * @description 删除当前账本本地草稿（并顺带清掉旧全局 key）。
  */
-export function clearExpenseDraft(): void {
-  localStorage.removeItem(EXPENSE_DRAFT_KEY)
+export function clearExpenseDraft(
+  spaceId?: string | null,
+  spaceType: SpaceType = 'travel',
+): void {
+  try {
+    localStorage.removeItem(expenseDraftStorageKey(spaceId, spaceType))
+    localStorage.removeItem(EXPENSE_DRAFT_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * @description 登出时清掉全部记账草稿（含按账本拆分的 key 与旧全局 key）。
+ */
+export function clearAllExpenseDrafts(): void {
+  try {
+    localStorage.removeItem(EXPENSE_DRAFT_KEY)
+    localStorage.removeItem('expense_draft_daily')
+    localStorage.removeItem('expense_draft_travel')
+    const doomed: string[] = []
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i)
+      if (key && key.startsWith('expense_draft:')) doomed.push(key)
+    }
+    for (const key of doomed) localStorage.removeItem(key)
+  } catch {
+    /* ignore */
+  }
 }

@@ -76,32 +76,32 @@ export default function ConnectPage() {
   }, [normalized])
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col items-center justify-center bg-[#f5f5f4] px-6 py-10 text-[#4a5568]">
+    <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col items-center justify-center bg-canvas px-6 py-10 text-ink">
       <h1 className="text-2xl font-extralight tracking-widest">拾旅</h1>
-      <p className="mt-2 text-center text-sm font-light text-[#787774]">
+      <p className="mt-2 text-center text-sm font-light text-mute-warm">
         用手机 App 扫描下方二维码，即可绑定本服务器
       </p>
 
-      <div className="mt-8 flex h-60 w-60 items-center justify-center rounded-2xl border border-[#d4d4cf]/70 bg-white shadow-sm">
+      <div className="mt-8 flex h-60 w-60 items-center justify-center rounded-2xl border border-hairline/40 bg-white shadow-paper-sm">
         {qrDataUrl ? (
           <img src={qrDataUrl} alt="服务器地址二维码" className="h-52 w-52" />
         ) : (
-          <span className="px-4 text-center text-xs font-light text-[#9ca3af]">
+          <span className="px-4 text-center text-xs font-light text-mute-soft">
             {error || '生成中…'}
           </span>
         )}
       </div>
 
-      <p className="mt-4 break-all text-center text-sm font-light text-[#4a5568]">
+      <p className="mt-4 break-all text-center text-sm font-light text-ink">
         {normalized || '—'}
       </p>
 
       <label className="mt-8 w-full space-y-1.5">
-        <span className="text-xs font-light text-[#787774]">
+        <span className="text-xs font-light text-mute-warm">
           对外地址（反代 / 域名时可改）
         </span>
         <input
-          className="w-full rounded-lg border border-[#d4d4cf]/80 bg-white px-3 py-2.5 text-sm font-light text-[#4a5568] outline-none placeholder:text-[#9ca3af] focus:border-gray-400/40"
+          className="w-full rounded-lg border border-hairline/40 bg-white px-3 py-2.5 text-sm font-light text-ink outline-none placeholder:text-mute-soft focus:border-ink-soft/40"
           type="url"
           inputMode="url"
           autoCapitalize="off"
@@ -113,11 +113,11 @@ export default function ConnectPage() {
         />
       </label>
 
-      <p className="mt-6 text-center text-[11px] font-light leading-relaxed text-[#9ca3af]">
+      <p className="mt-6 text-center text-[11px] font-light leading-relaxed text-mute-soft">
         打开 App → 配置服务器 → 扫码配置。网页版本页可不配地址（同源）。
       </p>
       <a
-        className="mt-3 text-[11px] font-light text-[#9ca3af] underline-offset-2 hover:underline"
+        className="mt-3 text-[11px] font-light text-mute-soft underline-offset-2 hover:underline"
         href="./"
       >
         进入网页版

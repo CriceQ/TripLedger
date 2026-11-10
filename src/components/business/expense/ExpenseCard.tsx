@@ -54,7 +54,7 @@ function CalendarTinyIcon() {
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      className="h-3 w-3 shrink-0 text-[#94a3b8]"
+      className="h-3 w-3 shrink-0 text-mute"
       fill="none"
       stroke="currentColor"
       strokeWidth={1.8}
@@ -147,8 +147,8 @@ const ExpenseCard = memo(function ExpenseCard({
     expense.currency.trim().toUpperCase() !== baseCurrency.trim().toUpperCase()
   const amountSign = isIncome ? '+' : ''
   const amountTextClass = isIncome
-    ? 'text-[2rem] font-semibold tabular-nums tracking-tight text-emerald-700/70'
-    : 'text-[2rem] font-semibold tabular-nums tracking-tight text-[#111827]'
+    ? 'text-[2rem] font-medium tabular-nums tracking-tight text-emerald-700/70'
+    : 'text-[2rem] font-medium tabular-nums tracking-tight text-ink-deep'
 
   function clearHoldTimer() {
     if (holdTimerRef.current != null) {
@@ -287,22 +287,22 @@ const ExpenseCard = memo(function ExpenseCard({
       {selectMode && checked ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[#4a5568]/[0.06]"
+          className="pointer-events-none absolute inset-0 bg-ink/[0.06]"
         />
       ) : null}
       <div className="relative flex items-center justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-            <p className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-medium tabular-nums text-[#64748b]">
+            <p className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-medium tabular-nums text-ink-soft">
               <CalendarTinyIcon />
               <span>{consumeLabel || expense.date}</span>
             </p>
             {creator ? <CreatorBadge creator={creator} /> : null}
           </div>
-          <p className="truncate text-[17px] font-medium leading-snug text-[#1f2937]">
+          <p className="truncate text-[17px] font-medium leading-snug text-ink-deep">
             {expense.item}
           </p>
-          <p className="flex items-center gap-1.5 text-xs font-light text-[#787774]">
+          <p className="flex items-center gap-1.5 text-xs font-light text-mute-warm">
             <span
               className="h-1.5 w-1.5 shrink-0 rounded-full opacity-70"
               style={{ backgroundColor: categoryDot }}
@@ -310,7 +310,7 @@ const ExpenseCard = memo(function ExpenseCard({
             {expense.category}
           </p>
           {showFooterMeta ? (
-            <p className="flex min-w-0 items-center gap-1 truncate text-[10px] font-light text-[#cbd5e1]">
+            <p className="flex min-w-0 items-center gap-1 truncate text-[10px] font-light text-mute">
               {showRecordedAt ? (
                 <span className="truncate">记录于 {recordedAt}</span>
               ) : null}
@@ -321,14 +321,14 @@ const ExpenseCard = memo(function ExpenseCard({
                 />
               ) : null}
               {isEdited ? (
-                <span className="shrink-0 tracking-wide text-[#d4d4cf]">已编辑</span>
+                <span className="shrink-0 tracking-wide text-hairline">已编辑</span>
               ) : null}
             </p>
           ) : null}
         </div>
         <div className="flex shrink-0 flex-col items-end justify-center gap-1">
           <p className="flex items-baseline gap-0.5 leading-none">
-            <span className="text-[10px] font-medium tracking-wide text-[#9b9a97]">
+            <span className="text-[10px] font-medium tracking-wide text-mute-warm-soft">
               {currencyText}
             </span>
             <span className={amountTextClass}>
@@ -345,7 +345,7 @@ const ExpenseCard = memo(function ExpenseCard({
           {expense.isPending ? (
             <span className="text-[11px] font-light text-[#c4a484]">待同步</span>
           ) : expense.paymentMethod || showLock ? (
-            <p className="flex items-center gap-1 text-[11px] font-light text-[#b0b8c4]">
+            <p className="flex items-center gap-1 text-[11px] font-light text-mute">
               {expense.paymentMethod ? <span>{expense.paymentMethod}</span> : null}
               {showLock ? <TinyLockIcon /> : null}
             </p>
@@ -383,9 +383,11 @@ const ExpenseCard = memo(function ExpenseCard({
       ) : null}
 
       <div
-        className={`touch-callout-none relative z-[1] overflow-hidden rounded-xl border border-black/[0.03] bg-[#fafaf8] py-4 pr-4 pl-5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] ${
-          dragging || selectMode ? '' : 'transition-transform duration-200 ease-out'
-        } ${selectMode ? 'active:opacity-90' : ''}`}
+        className={`touch-callout-none relative z-[1] overflow-hidden rounded-xl border border-black/[0.03] bg-paper py-4 pr-4 pl-5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] ${
+          dragging || selectMode
+            ? ''
+            : 'transition-[transform,filter] duration-200 ease-out'
+        } ${selectMode ? 'active:opacity-90' : 'active:brightness-[0.98]'}`}
         style={
           selectMode
             ? { touchAction: 'pan-y' }

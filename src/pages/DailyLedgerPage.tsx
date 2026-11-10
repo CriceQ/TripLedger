@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PullToRefresh from 'react-simple-pull-to-refresh'
+import DailyExportRangeSheet from '@/components/business/daily/DailyExportRangeSheet'
 import DailyFlowPanel from '@/components/business/daily/DailyFlowPanel'
 import DailyFlowToolbar from '@/components/business/daily/DailyFlowToolbar'
 import DailyLedgerHeader from '@/components/business/daily/DailyLedgerHeader'
@@ -22,6 +23,8 @@ import type { Expense, TransactionType } from '@/types'
 import { useDailyStatsExpenses } from '@/hooks/useDailyStatsExpenses'
 import type { DailyFlowTxFilter } from '@/hooks/useDailyFlowExpenses'
 import {
+  allowsExportSpan,
+  formatDateRangeLabel,
   rangeForYearMonth,
   rangeThisYear,
   type DateRange,
@@ -45,14 +48,14 @@ type Props = {
   dormant?: boolean
   /** 合并分页/区间结果进全局 store，供编辑删除按 id 查找 */
   onMergeExpenses: (rows: Expense[]) => void
-  /** 导出当前子 Tab 相关账单 */
-  onExport: (rows: Expense[]) => void
-  /** 导入账单文件 */
-  onImportFile: (file: File) => void
+  /** 按选定区间拉数后导出（与页面列表状态解耦） */
+  onExport: (rows: Expense[]) => void | Promise<void>
+  /** 导入账单文件（可返回 Promise，结束后刷新流水） */
+  onImportFile: (file: File) => void | Promise<void>
   onAdd: (category?: string, transactionType?: TransactionType) => void
   onEdit: (id: string) => void
   onCopy?: (id: string) => void
-  onDelete: (id: string) => void
+  onDelete: (id: string) => void | Promise<void>
   onDeleteMany: (ids: string[]) => Promise<void>
   onRefresh: () => Promise<void>
 }
@@ -77,7 +80,18 @@ export function DailyLedgerPage({
   onRefresh,
 }: Props) {
   const [homeTab, setHomeTab] = useState<HomeTab>('flow')
+  const flowPanelRef = useRef<HTMLDivElement | null>(null)
   const [statsRange, setStatsRange] = useState<DateRange>(() => rangeThisYear())
+
+  // 切回「流水」时重播淡入上浮，内容区不生硬闪现
+  useEffect(() => {
+    if (homeTab !== 'flow') return
+    const el = flowPanelRef.current
+    if (!el) return
+    el.classList.remove('soft-enter')
+    void el.offsetWidth
+    el.classList.add('soft-enter')
+  }, [homeTab])
   /** 瀑布锚点月：换月重置列表 */
   const [anchorMonthKey, setAnchorMonthKey] = useState<MonthKey>(() =>
     currentMonthKey(),
@@ -92,6 +106,8 @@ export function DailyLedgerPage({
   const [flowTotal, setFlowTotal] = useState(0)
   const [moreOpen, setMoreOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [exportBusy, setExportBusy] = useState(false)
   const flowRefreshRef = useRef<(() => Promise<void>) | null>(null)
   const wasDormantRef = useRef(dormant)
 
@@ -133,38 +149,41 @@ export function DailyLedgerPage({
           ? '区间汇总已就绪'
           : '该区间暂无账单'
 
-  async function handleExport() {
+  /**
+   * @description
+   * 按导出面板选定的区间独立拉数（不复用页面列表状态），再交给父级写表。
+   * 超 2 年在面板层已拦；此处再兜底一次。
+   */
+  async function handleExportWithRange(exportRange: DateRange) {
     const id = String(spaceId ?? '').trim()
     if (!id) {
       showToast('请先选择账本')
       return
     }
+    if (!allowsExportSpan(exportRange)) {
+      showToast('最多只能导出两年内的数据')
+      return
+    }
+
+    setExportBusy(true)
     try {
-      if (homeTab === 'stats') {
-        const rows =
-          stats.items.length > 0
-            ? stats.items
-            : await fetchExpensesInRange(id, {
-                dateStart: statsRange.start,
-                dateEnd: statsRange.end,
-                requestKey: null,
-              })
-        onExport(rows)
-        return
-      }
-      const parsed = parseMonthKey(anchorMonthKey)
-      const range = parsed
-        ? rangeForYearMonth(parsed.year, parsed.month)
-        : rangeForYearMonth(new Date().getFullYear(), new Date().getMonth() + 1)
+      showToast(`正在导出 ${formatDateRangeLabel(exportRange)}…`)
       const rows = await fetchExpensesInRange(id, {
-        dateStart: range.start,
-        dateEnd: range.end,
+        dateStart: exportRange.start,
+        dateEnd: exportRange.end,
         requestKey: null,
       })
-      onExport(rows)
+      if (rows.length === 0) {
+        showToast('该区间没有可导出的账单')
+        return
+      }
+      await onExport(rows)
+      setExportOpen(false)
     } catch (error) {
       const message = error instanceof Error ? error.message : '导出失败'
       showToast(message)
+    } finally {
+      setExportBusy(false)
     }
   }
 
@@ -199,7 +218,7 @@ export function DailyLedgerPage({
       />
 
       {/* 吸顶控制面板：流水|统计 + 筛选 + 月份 */}
-      <div className="z-30 w-full shrink-0 border-b border-stone-200/60 bg-[#fafaf8]">
+      <div className="z-30 w-full shrink-0 border-b border-stone-200/60 bg-paper">
         <div
           role="tablist"
           aria-label="日常视图"
@@ -213,9 +232,9 @@ export function DailyLedgerPage({
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                className={`min-h-9 flex-1 rounded-md text-[13px] font-light tracking-tight transition-colors duration-200 ${
+                className={`min-h-9 flex-1 rounded-md text-[13px] font-light tracking-tight transition-[transform,colors] duration-200 active:scale-95 ${
                   selected
-                    ? 'bg-white font-medium text-slate-600 shadow-sm'
+                    ? 'bg-white font-medium text-slate-600 shadow-paper-sm'
                     : 'text-gray-400'
                 }`}
                 onClick={() => setHomeTab(tab.id)}
@@ -251,10 +270,12 @@ export function DailyLedgerPage({
           backgroundColor="transparent"
           className="ledger-ptr min-h-0 flex-1"
         >
+          {/* 流水保活：切回时重播 soft-enter，避免生硬闪现 */}
           <div
+            ref={flowPanelRef}
             className={
               homeTab === 'flow'
-                ? 'flex min-h-0 flex-1 flex-col pt-1'
+                ? 'soft-enter flex min-h-0 flex-1 flex-col pt-1'
                 : 'hidden'
             }
           >
@@ -273,14 +294,18 @@ export function DailyLedgerPage({
             />
           </div>
           {homeTab === 'stats' ? (
-            <div className="flex min-h-0 flex-1 flex-col pt-1">
+            <div
+              key="stats-panel"
+              className="soft-enter flex min-h-0 flex-1 flex-col pt-1"
+            >
               <DailyStatsPanel
+                spaceId={spaceId}
                 expenses={stats.items}
                 summary={stats.summary}
                 dateRange={statsRange}
-                onDateRangeChange={setStatsRange}
                 onEdit={onEdit}
                 loading={stats.isLoading}
+                onDateRangeChange={setStatsRange}
               />
             </div>
           ) : null}
@@ -301,9 +326,28 @@ export function DailyLedgerPage({
         onOpenImport={() => setImportOpen(true)}
         onCloseImport={() => setImportOpen(false)}
         onExport={() => {
-          void handleExport()
+          setMoreOpen(false)
+          setExportOpen(true)
         }}
-        onImportFile={onImportFile}
+        onImportFile={(file) => {
+          void (async () => {
+            await onImportFile(file)
+            // 导入写入的是服务端；刷新分页流水，避免只见遮罩不见列表
+            await flowRefreshRef.current?.()
+          })()
+        }}
+      />
+
+      <DailyExportRangeSheet
+        open={exportOpen}
+        busy={exportBusy}
+        onClose={() => {
+          if (exportBusy) return
+          setExportOpen(false)
+        }}
+        onConfirm={(range) => {
+          void handleExportWithRange(range)
+        }}
       />
     </div>
   )

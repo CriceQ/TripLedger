@@ -11,6 +11,7 @@ import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { pb } from '@/api/pocketbase'
 import type { Expense } from '@/types'
 import CenterModal from '@/components/ui/CenterModal'
+import EmptyState from '@/components/ui/EmptyState'
 import ExpenseCard from '@/components/business/expense/ExpenseCard'
 import ExpenseCardMenuSheet from '@/components/business/expense/ExpenseCardMenuSheet'
 import { shouldShowExpenseProtectLock } from '@/lib/expenseProtection'
@@ -20,7 +21,8 @@ type ExpenseListProps = {
   /** 外部切换行程/筛选时递增，用于强制收起已滑开的卡片。 */
   resetKey?: number
   onEdit: (id: string) => void
-  onDelete: (id: string) => void
+  /** 可为 Promise；确认删除期间按钮会显示「删除中…」并锁死 */
+  onDelete: (id: string) => void | Promise<void>
   /** 复制为新账单 → 跳转记账页并回填 */
   onCopy?: (id: string) => void
   selectMode?: boolean
@@ -110,6 +112,7 @@ export default function ExpenseList({
   const [openId, setOpenId] = useState<string | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [menuId, setMenuId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const selfId = String(pb.authStore.record?.id ?? '')
 
   const menuExpense = useMemo(
@@ -151,22 +154,38 @@ export default function ExpenseList({
   )
 
   const handleCloseConfirm = useCallback(() => {
+    if (deleting) return
     setConfirmId(null)
-  }, [])
+  }, [deleting])
 
   const handleConfirmDelete = useCallback(() => {
-    if (!confirmId) return
-    onDelete(confirmId)
-    setConfirmId(null)
-    setOpenId(null)
-  }, [confirmId, onDelete])
+    if (!confirmId || deleting) return
+    const id = confirmId
+    setDeleting(true)
+    void (async () => {
+      try {
+        await onDelete(id)
+        setConfirmId(null)
+        setOpenId(null)
+        setMenuId(null)
+      } finally {
+        setDeleting(false)
+      }
+    })()
+  }, [confirmId, deleting, onDelete])
 
   const handleCloseMenu = useCallback(() => {
     setMenuId(null)
   }, [])
 
   if (expenses.length === 0) {
-    return <p className="text-sm font-light text-[#9ca3af]">还没有记录</p>
+    return (
+      <EmptyState
+        illustration="leaf"
+        title="这里空空如也"
+        hint="去记一笔吧"
+      />
+    )
   }
 
   return (
@@ -217,10 +236,12 @@ export default function ExpenseList({
         title="删除这笔账单？"
         onClose={handleCloseConfirm}
         onConfirm={handleConfirmDelete}
-        confirmLabel="确认删除"
+        confirmLabel={deleting ? '删除中…' : '确认删除'}
+        confirmDisabled={deleting}
+        dismissible={!deleting}
         cancelLabel="取消"
       >
-        <p className="px-5 py-3 text-center text-xs font-light text-[#9ca3af]">
+        <p className="px-5 py-3 text-center text-xs font-light text-mute-soft">
           删除后无法恢复
         </p>
       </CenterModal>

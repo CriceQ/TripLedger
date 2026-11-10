@@ -28,7 +28,7 @@ export function SelectModeHeader({
 }: SelectModeHeaderProps) {
   return (
     <header
-      className={`z-40 flex w-full shrink-0 items-center justify-between gap-3 bg-[#f5f5f4] px-6 pb-2 ${className}`}
+      className={`z-40 flex w-full shrink-0 items-center justify-between gap-3 bg-canvas px-6 pb-2 ${className}`}
       style={
         withSafeArea
           ? { paddingTop: 'calc(var(--sat, 1.75rem) + 0.5rem)' }
@@ -37,17 +37,17 @@ export function SelectModeHeader({
     >
       <button
         type="button"
-        className="shrink-0 px-1 text-sm font-light text-[#787774] transition-opacity active:opacity-60"
+        className="shrink-0 px-1 text-sm font-light text-mute-warm transition-opacity active:opacity-60"
         onClick={onCancel}
       >
         取消
       </button>
-      <h1 className="min-w-0 flex-1 text-center font-sans text-lg font-extralight tracking-wide text-[#4a5568]">
+      <h1 className="min-w-0 flex-1 text-center font-sans text-lg font-extralight tracking-wide text-ink">
         已选择 {selectedCount} 项
       </h1>
       <button
         type="button"
-        className="shrink-0 px-1 text-sm font-light text-[#7a8a9e] transition-opacity active:opacity-60"
+        className="shrink-0 px-1 text-sm font-light text-ink-soft transition-opacity active:opacity-60"
         onClick={onToggleSelectAll}
       >
         {allSelected ? '取消全选' : '全选'}
@@ -88,7 +88,7 @@ export function SelectModeDeleteBar({
           : 'max(env(safe-area-inset-bottom), var(--sab, 0px))',
       }}
     >
-      <div className="bg-gradient-to-t from-[#fafaf8] via-[#fafaf8]/90 to-transparent px-5 pb-4 pt-2">
+      <div className="bg-gradient-to-t from-paper via-paper/90 to-transparent px-5 pb-4 pt-2">
         <button
           type="button"
           className="pointer-events-auto mx-auto flex w-full max-w-lg items-center justify-center rounded-xl bg-[#e57373] py-3.5 text-sm font-medium text-white shadow-[0_8px_24px_rgba(229,115,115,0.35)] transition-opacity active:opacity-80 disabled:opacity-45"
@@ -150,7 +150,7 @@ export function SelectCheckCircle({ checked }: { checked: boolean }) {
       aria-hidden="true"
       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border shadow-[0_1px_4px_rgba(0,0,0,0.12)] transition-all duration-200 ${
         checked
-          ? 'border-[#4a5568] bg-[#4a5568] text-white'
+          ? 'border-ink bg-ink text-white'
           : 'border-[#c8cdd3] bg-white text-transparent'
       }`}
     >

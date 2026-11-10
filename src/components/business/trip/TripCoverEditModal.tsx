@@ -79,7 +79,7 @@ export default function TripCoverEditModal({
     >
       <div className="space-y-5 px-5 pb-2 pt-2">
         <div className="block space-y-1">
-          <span className="text-xs font-light text-[#787774]">城市 / 行程名称</span>
+          <span className="text-xs font-light text-mute-warm">城市 / 行程名称</span>
           <div className="relative">
             <input
               ref={cityInputRef}
@@ -100,27 +100,26 @@ export default function TripCoverEditModal({
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div className="min-w-0">
-            <span className="mb-1.5 block text-xs font-light text-[#787774]">年份</span>
+            <span className="mb-1.5 block text-xs font-light text-mute-warm">年份</span>
             <WheelSelect title="选择年份" options={yearOptions} value={year} onChange={onYearChange} />
           </div>
           <div className="min-w-0">
-            <span className="mb-1.5 block text-xs font-light text-[#787774]">月份</span>
+            <span className="mb-1.5 block text-xs font-light text-mute-warm">月份</span>
             <WheelSelect
               title="选择月份"
               options={monthOptions}
               value={month}
               onChange={onMonthChange}
-              infinite
             />
           </div>
         </div>
         <label className="block space-y-1">
-          <span className="text-xs font-light text-[#787774]">
+          <span className="text-xs font-light text-mute-warm">
             行程预算（选填 · {budgetUnit}）
           </span>
           <div className="relative">
             <input
-              className={`${CREATE_TRIP_LINE_FIELD} pr-12 placeholder:text-[#cbd5e1]`}
+              className={`${CREATE_TRIP_LINE_FIELD} pr-12 placeholder:text-mute`}
               type="number"
               inputMode="decimal"
               min={0}
@@ -131,7 +130,7 @@ export default function TripCoverEditModal({
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-1.5 right-0 text-sm font-light tabular-nums text-[#94a3b8]"
+              className="pointer-events-none absolute bottom-1.5 right-0 text-sm font-light tabular-nums text-mute"
             >
               {budgetUnit}
             </span>

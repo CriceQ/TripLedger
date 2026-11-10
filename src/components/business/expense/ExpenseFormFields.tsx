@@ -27,10 +27,10 @@ import { type FormDraft } from '@/components/business/expense/expenseFormHelpers
 
 /** 卡内属性格：浅灰胶囊；子控件拉满，避免右侧空白点不中 */
 const metaCell =
-  'flex min-h-11 w-full min-w-0 items-stretch rounded-xl bg-[#f8fafc] text-[#475569] [&>*]:min-w-0 [&>*]:flex-1'
+  'flex min-h-11 w-full min-w-0 items-stretch rounded-xl bg-paper text-ink-soft [&>*]:min-w-0 [&>*]:flex-1'
 /** 备注格：图标 + 输入，整格可点进输入 */
 const noteCell =
-  'flex min-h-11 w-full min-w-0 items-center gap-1.5 rounded-xl bg-[#f8fafc] px-3 py-2.5 text-[#475569]'
+  'flex min-h-11 w-full min-w-0 items-center gap-1.5 rounded-xl bg-paper px-3 py-2.5 text-ink-soft'
 
 /** 水流感弹簧：水平流畅；跨行时 y 位移自然带下坠感 */
 const INDICATOR_SPRING = {
@@ -60,12 +60,20 @@ export default function ExpenseFormFields({
   /** 日常账本才显示收支切换 */
   spaceType?: SpaceType
 }) {
+  // 分类栏以 spaceType 为准，避免旅行账本被行程名启发式套成日常 5 项
   const visibleCategories = categoriesForTransaction(
     draft.tripName,
     draft.transactionType,
+    spaceType,
   )
-  const showItem = !usesCategoryExtraFields(draft.category, draft.tripName)
-  const quickTags = categoryQuickTagsFor(draft.category)
+  const showItem = !usesCategoryExtraFields(
+    draft.category,
+    draft.tripName,
+    spaceType,
+  )
+  // 快捷标签仅日常；旅行账本强制空
+  const quickTags =
+    spaceType === 'daily' ? categoryQuickTagsFor(draft.category, 'daily') : []
   const indicatorId = useId()
   const reduceMotion = useReducedMotion()
   /** 首屏先关掉弹簧，下划线直接落在默认分类上，避免从左侧滑入 */
@@ -95,7 +103,7 @@ export default function ExpenseFormFields({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {spaceType === 'daily' ? (
         <SegmentedControl
           ariaLabel="收支类型"
@@ -116,9 +124,9 @@ export default function ExpenseFormFields({
         onNumPadOpenChange={setNumPadOpen}
       />
 
-      {/* 两行三列：layoutId 共享元素；收入态用浅灰胶囊标示选中 */}
+      {/* 两行三列：略加大行列距，避免与快捷标签挤在一起 */}
       <LayoutGroup id={indicatorId}>
-        <div className="grid w-full shrink-0 grid-cols-3 gap-x-4 gap-y-3">
+        <div className="grid w-full shrink-0 grid-cols-3 gap-x-5 gap-y-4">
           {visibleCategories.map((category) => {
             const selected = draft.category === category
             const incomeMode = draft.transactionType === 'income'
@@ -141,8 +149,8 @@ export default function ExpenseFormFields({
                 <span
                   className={`relative inline-block pb-1.5 text-sm leading-none transition-colors duration-300 ease-in-out ${
                     selected
-                      ? 'font-medium text-[#1e293b]'
-                      : 'font-normal text-[#94a3b8]'
+                      ? 'font-medium text-ink-deep'
+                      : 'font-normal text-mute'
                   }`}
                 >
                   {category}
@@ -150,7 +158,7 @@ export default function ExpenseFormFields({
                     <motion.div
                       layoutId={`tab-indicator-${indicatorId}`}
                       aria-hidden
-                      className="pointer-events-none absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-[#4a5568]"
+                      className="pointer-events-none absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-ink"
                       transition={
                         reduceMotion || !indicatorMotionOn
                           ? { duration: 0 }
@@ -166,29 +174,31 @@ export default function ExpenseFormFields({
       </LayoutGroup>
 
       {quickTags.length > 0 ? (
-        <DailyQuickTags
-          tags={quickTags}
-          activeValue={draft.item}
-          onPick={(tag) => {
-            dismissAmountPad()
-            update('item', tag)
-          }}
-        />
+        <div className="pt-0.5">
+          <DailyQuickTags
+            tags={quickTags}
+            activeValue={draft.item}
+            onPick={(tag) => {
+              dismissAmountPad()
+              update('item', tag)
+            }}
+          />
+        </div>
       ) : null}
 
       {/* 白卡：说明大框 ⇄ 专属字段；收入态更清透（无支付方式） */}
       <div
-        className={`flex flex-col gap-3 rounded-3xl border p-4 shadow-[0_4px_24px_rgba(15,23,42,0.05)] ${
+        className={`flex flex-col gap-3 rounded-3xl border p-4 shadow-paper ${
           draft.transactionType === 'income'
             ? 'border-emerald-100/80 bg-white'
-            : 'border-[#e2e8f0] bg-white'
+            : 'border-line bg-white'
         }`}
       >
         <div key={draft.category || 'none'} className="soft-enter">
           {/* 交通/住宿等专属分类：只渲染专属字段，快捷标签仅后台写入 item，不露出大框 */}
           {showItem ? (
             <textarea
-              className="h-20 min-h-[80px] max-h-[80px] w-full scroll-mb-28 resize-none rounded-xl border-0 bg-[#f8fafc] px-3.5 py-3 text-lg font-normal leading-relaxed text-[#1e293b] outline-none placeholder:font-light placeholder:text-[#cbd5e1] focus:outline-none"
+              className="h-20 min-h-[80px] max-h-[80px] w-full scroll-mb-28 resize-none rounded-xl border-0 bg-paper px-3.5 py-3 text-lg font-normal leading-relaxed text-ink-deep outline-none placeholder:font-light placeholder:text-mute focus:outline-none"
               value={draft.item}
               onChange={(event) => update('item', event.target.value)}
               onFocus={(event) => {
@@ -202,6 +212,7 @@ export default function ExpenseFormFields({
                 draft.category,
                 draft.tripName,
                 draft.transactionType,
+                spaceType,
               )}
               rows={2}
             />
@@ -261,7 +272,7 @@ export default function ExpenseFormFields({
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
-              className="h-3.5 w-3.5 shrink-0 text-[#94a3b8]"
+              className="h-3.5 w-3.5 shrink-0 text-mute"
               fill="none"
               stroke="currentColor"
               strokeWidth={1.5}
@@ -270,7 +281,7 @@ export default function ExpenseFormFields({
               <path d="M8 10h8M8 13.5h5" strokeLinecap="round" />
             </svg>
             <input
-              className="min-w-0 flex-1 scroll-mb-28 border-0 bg-transparent text-sm font-light text-[#37352f] outline-none placeholder:text-[#9b9a97] focus:outline-none"
+              className="min-w-0 flex-1 scroll-mb-28 border-0 bg-transparent text-sm font-light text-ink-body outline-none placeholder:text-mute-warm-soft focus:outline-none"
               type="text"
               value={draft.note}
               onChange={(event) => update('note', event.target.value)}

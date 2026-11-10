@@ -89,17 +89,17 @@ export function buildDailyExpenseHeatmap(expenses: Expense[]): DailyHeatmapData 
  * @description 单日支出 → 半透明薄荷绿（透气、数字仍清晰）
  */
 export function heatCellClass(amount: number): string {
-  if (amount <= 0) return 'bg-gray-50/80 text-[#c4c0ba]'
-  if (amount <= 200) return 'bg-[#dcfce7]/55 text-[#64748b]'
-  if (amount <= 800) return 'bg-[#bbf7d0]/50 text-[#475569]'
-  return 'bg-[#86efac]/45 text-[#334155]'
+  if (amount <= 0) return 'bg-gray-50/80 text-mute-warm-soft'
+  if (amount <= 200) return 'bg-[#dcfce7]/55 text-ink-soft'
+  if (amount <= 800) return 'bg-[#bbf7d0]/50 text-ink-soft'
+  return 'bg-[#86efac]/45 text-ink-deep'
 }
 
 /**
  * @description 选中日支出金额文字色，与格子薄荷绿呼应
  */
 export function heatAmountTextClass(amount: number): string {
-  if (amount <= 0) return 'text-[#94a3b8]'
+  if (amount <= 0) return 'text-mute'
   if (amount <= 200) return 'text-emerald-500/80'
   if (amount <= 800) return 'text-emerald-600/85'
   return 'text-emerald-700/80'

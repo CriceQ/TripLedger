@@ -56,7 +56,7 @@ export default function SettingsSystemCard({
           <RowIcon>
             <ServerIcon />
           </RowIcon>
-          <span className="shrink-0 text-sm font-light text-[#4a5568]">服务器环境</span>
+          <span className="shrink-0 text-sm font-light text-ink">服务器环境</span>
           <span className={`${trailingClass} flex-1 justify-end`}>
             <span className="truncate">{serverUrl}</span>
             <ChevronIcon />
@@ -71,7 +71,7 @@ export default function SettingsSystemCard({
           <RowIcon>
             <InfoIcon />
           </RowIcon>
-          <span className="min-w-0 flex-1 text-sm font-light text-[#4a5568]">关于拾旅</span>
+          <span className="min-w-0 flex-1 text-sm font-light text-ink">关于拾旅</span>
           <ChevronIcon />
         </button>
       </section>
