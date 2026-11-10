@@ -19,7 +19,7 @@ import { pb, withTimeout } from '@/api/pocketbase'
 import { ensureTrip, ensureTrips } from '@/api/trips'
 import { showToast } from '@/components/ui/Toast'
 import { exportExpensesToExcel, parseSpreadsheetFile } from '@/utils/io/excel'
-import type { Category, Expense } from '@/types'
+import type { Category, Expense, TransactionType } from '@/types'
 import { CATEGORIES } from '@/types'
 import { sortExpenses } from '@/utils/tripOverview'
 import {
@@ -38,6 +38,7 @@ type UseExpenseMutationsArgs = Pick<
   | 'setEditingId'
   | 'setListComposer'
   | 'setComposeCategory'
+  | 'setComposeTransactionType'
   | 'setSelectedTrip'
   | 'setActiveTab'
   | 'formRef'
@@ -59,6 +60,7 @@ export function useExpenseMutations({
   setEditingId,
   setListComposer,
   setComposeCategory,
+  setComposeTransactionType,
   setSelectedTrip,
   setActiveTab,
   formRef,
@@ -363,14 +365,20 @@ export function useExpenseMutations({
   /**
    * 在当前打开的行程里记一笔。
    * @param category 明细页当前筛选分类；「全部」或非法值时不预填，沿用草稿/上次分类。
+   * @param transactionType 日常账本「+ 支出 / + 收入」预选。
    */
-  function handleAddToTrip(category?: string) {
+  function handleAddToTrip(category?: string, transactionType?: TransactionType) {
     if (!selectedTrip) return
     const preferred =
       category && (CATEGORIES as readonly string[]).includes(category)
         ? (category as Category)
         : null
     setComposeCategory(preferred)
+    setComposeTransactionType(
+      transactionType === 'income' || transactionType === 'expense'
+        ? transactionType
+        : null,
+    )
     setEditingId(null)
     chooseTrip(selectedTrip)
     setListComposer(true)

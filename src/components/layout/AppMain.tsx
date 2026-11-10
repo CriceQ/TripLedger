@@ -62,6 +62,7 @@ export default function AppMain({
     setEditingId: nav.setEditingId,
     setListComposer: nav.setListComposer,
     setComposeCategory: nav.setComposeCategory,
+    setComposeTransactionType: nav.setComposeTransactionType,
     setSelectedTrip: nav.setSelectedTrip,
     setActiveTab: nav.setActiveTab,
     formRef: nav.formRef,
@@ -111,9 +112,20 @@ export default function AppMain({
     ? expensesCtrl.expenses.find((expense) => expense.id === nav.editingId)
     : undefined
 
+  const currentSpaceType =
+    session.spaces.find((item) => item.id === session.currentSpaceId)
+      ?.spaceType === 'daily'
+      ? 'daily'
+      : 'travel'
+
   const entryTripOverview = useMemo(
-    () => buildTripOverview(expensesCtrl.expenses, tripsCtrl.currentTrip),
-    [expensesCtrl.expenses, tripsCtrl.currentTrip],
+    () =>
+      buildTripOverview(
+        expensesCtrl.expenses,
+        tripsCtrl.currentTrip,
+        currentSpaceType,
+      ),
+    [expensesCtrl.expenses, tripsCtrl.currentTrip, currentSpaceType],
   )
 
   // 正在编辑或记一笔时不算详情页，边距和底栏留白按表单走，而不是全宽详情。
@@ -174,6 +186,7 @@ export default function AppMain({
         editingId={nav.editingId}
         listComposer={nav.listComposer}
         composeCategory={nav.composeCategory}
+        composeTransactionType={nav.composeTransactionType}
         entryCopySeed={nav.entryCopySeed}
         entryCopyNonce={nav.entryCopyNonce}
         onCopySeedConsumed={() => nav.setEntryCopySeed(null)}

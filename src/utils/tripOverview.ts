@@ -1,4 +1,4 @@
-import type { Expense } from '@/types'
+import type { Expense, SpaceType } from '@/types'
 import type { ExpenseSortBy } from '@/lib/storage'
 
 /** 同日比较用：空时间视为 00:00 */
@@ -42,11 +42,19 @@ export function sortExpensesBy(
 
 /**
  * 记一笔页当前行程的概览：展示名、笔数、按币种合计。
+ * 日常账本另附收入/支出/结余（主币种口径）。
  */
 export type TripOverview = {
   name: string
   count: number
   totals: { currency: string; amount: number }[]
+  /** 日常：主币种结余 = 收入 − 支出 */
+  dailyBalance?: {
+    currency: string
+    income: number
+    expense: number
+    balance: number
+  }
 }
 
 /**
@@ -66,24 +74,30 @@ export function tripDisplayName(name: string) {
 /**
  * 从当前账本的账单里抽出指定行程的笔数和分币种合计。
  * 没有行程名时返回 null，记一笔页就不渲染概览条。
+ * 日常账本 totals 只含支出；另附 dailyBalance。
  */
 export function buildTripOverview(
   expenses: Expense[],
   tripName: string | null,
+  spaceType: SpaceType = 'travel',
 ): TripOverview | null {
   const trip = tripName?.trim()
   // 空白行程名视为未选择，调用方得到 null 而不是一张 0 笔的空卡片。
   if (!trip) return null
   const list = expenses.filter((expense) => expense.tripName.trim() === trip)
-  const byCurrency = new Map<string, number>()
+  const isDaily = spaceType === 'daily'
+
+  const expenseByCurrency = new Map<string, number>()
+  const incomeByCurrency = new Map<string, number>()
   for (const expense of list) {
-    byCurrency.set(
-      expense.currency,
-      // 该币种第一次出现时 Map 里没有键，从 0 开始累加。
-      (byCurrency.get(expense.currency) ?? 0) + expense.amount,
-    )
+    const map =
+      isDaily && expense.transactionType === 'income'
+        ? incomeByCurrency
+        : expenseByCurrency
+    map.set(expense.currency, (map.get(expense.currency) ?? 0) + expense.amount)
   }
-  const totals = [...byCurrency.entries()]
+
+  const totals = [...expenseByCurrency.entries()]
     .map(([currency, amount]) => ({ currency, amount }))
     .sort((a, b) => {
       // 人民币固定排在其它币种前面，其余按金额从高到低，国内出行先看本位币。
@@ -91,9 +105,31 @@ export function buildTripOverview(
       if (b.currency === 'CNY') return 1
       return b.amount - a.amount
     })
+
+  let dailyBalance: TripOverview['dailyBalance']
+  if (isDaily) {
+    const currency =
+      totals[0]?.currency ||
+      [...incomeByCurrency.keys()].sort((a, b) => {
+        if (a === 'CNY') return -1
+        if (b === 'CNY') return 1
+        return a.localeCompare(b)
+      })[0] ||
+      'CNY'
+    const income = incomeByCurrency.get(currency) ?? 0
+    const expense = expenseByCurrency.get(currency) ?? 0
+    dailyBalance = {
+      currency,
+      income,
+      expense,
+      balance: income - expense,
+    }
+  }
+
   return {
     name: tripDisplayName(trip),
     count: list.length,
     totals,
+    dailyBalance,
   }
 }

@@ -24,6 +24,11 @@ export const CATEGORY_COLORS: Record<Category, string> = {
   门票: '#e9d5ff', // Purple 200
   购物: '#fef08a', // Yellow 200
   其他: '#e2e8f0', // Slate 200
+  工资: '#bbf7d0', // Green 200
+  奖金: '#fde68a', // Amber 200
+  红包: '#fecdd3', // Rose 200
+  理财: '#bae6fd', // Sky 200
+  退款: '#c7d2fe', // Indigo 200
 }
 
 /** 图表切片/节点：与 CATEGORY_COLORS 同系，降饱和避免糖果感。 */
@@ -34,6 +39,11 @@ export const CATEGORY_BAR_COLORS: Record<Category, string> = {
   门票: '#e9d5ff',
   购物: '#fef08a',
   其他: '#e2e8f0',
+  工资: '#86efac',
+  奖金: '#fcd34d',
+  红包: '#fda4af',
+  理财: '#7dd3fc',
+  退款: '#a5b4fc',
 }
 
 /**

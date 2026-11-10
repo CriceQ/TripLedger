@@ -1,3 +1,4 @@
+// size-exempt: 左滑删除+长按菜单+多选手势状态机一体，强相关不可拆
 /**
  * @file 单条账单卡片（左滑删除 / 短按编辑 / 长按打开菜单）
  */
@@ -125,8 +126,12 @@ const ExpenseCard = memo(function ExpenseCard({
   /** 消费≈创建时隐藏「记录于」；仅编辑过时保留极淡「已编辑」 */
   const showRecordedAt = Boolean(recordedAt) && !consumeCloseToCreated
   const showFooterMeta = showRecordedAt || isEdited
-  const amountColor = getAmountColor(expense.amount)
-  const categoryDot = amountColor ?? categoryDotColor(expense.category)
+  const isIncome = expense.transactionType === 'income'
+  /** 收入固定极淡薄荷绿；支出仍按金额水彩档 */
+  const amountColor = isIncome ? '#bbf7d0' : getAmountColor(expense.amount)
+  const categoryDot = isIncome
+    ? '#86efac'
+    : (amountColor ?? categoryDotColor(expense.category))
   const currencyMode = useCurrencyDisplayMode()
   const baseCurrency = useBaseCurrency()
   const rates = useExchangeRates()
@@ -140,6 +145,10 @@ const ExpenseCard = memo(function ExpenseCard({
   const showConverted =
     converted != null &&
     expense.currency.trim().toUpperCase() !== baseCurrency.trim().toUpperCase()
+  const amountSign = isIncome ? '+' : ''
+  const amountTextClass = isIncome
+    ? 'text-[2rem] font-semibold tabular-nums tracking-tight text-emerald-700/70'
+    : 'text-[2rem] font-semibold tabular-nums tracking-tight text-[#111827]'
 
   function clearHoldTimer() {
     if (holdTimerRef.current != null) {
@@ -322,7 +331,9 @@ const ExpenseCard = memo(function ExpenseCard({
             <span className="text-[10px] font-medium tracking-wide text-[#9b9a97]">
               {currencyText}
             </span>
-            <span className="text-[2rem] font-semibold tabular-nums tracking-tight text-[#111827]">
+            <span className={amountTextClass}>
+              {amountSign}
+              {amountSign ? ' ' : ''}
               {expense.amount}
             </span>
           </p>

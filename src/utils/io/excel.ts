@@ -421,6 +421,7 @@ function rowsFromSheetMatrix(matrix: unknown[][]): SpreadsheetImportResult {
       paymentMethod: cellAt(row, columnIndex, 'paymentMethod'),
       receipt: cellAt(row, columnIndex, 'receipt'),
       note: cellAt(row, columnIndex, 'note'),
+      transactionType: 'expense',
       ...(metadata ? { metadata } : {}),
     })
   }

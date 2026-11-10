@@ -5,8 +5,8 @@
  * expand createdBy 用于列表展示记账人；expand 失败时用 authStore 姓名兜底。
  */
 import type { RecordModel } from 'pocketbase'
-import type { Category, Expense } from '@/types'
-import { CATEGORIES } from '@/types'
+import type { Expense, TransactionType } from '@/types'
+import { coerceIncomeCategory, TRANSACTION_TYPES } from '@/types'
 import { pb } from '@/api/pocketbase'
 import {
   appendExpenseLog,
@@ -62,8 +62,18 @@ function createdByMeta(record: RecordModel): {
  * @param record PocketBase expenses 记录
  * @returns 应用层账单对象
  */
+/** @description 解析 transactionType；非法 / 空 → expense */
+export function normalizeTransactionType(raw: unknown): TransactionType {
+  const value = String(raw ?? '').trim()
+  return (TRANSACTION_TYPES as readonly string[]).includes(value)
+    ? (value as TransactionType)
+    : 'expense'
+}
+
 export function toExpense(record: RecordModel): Expense {
-  const category = String(record.category ?? '')
+  const rawCategory = String(record.category ?? '')
+  const item = String(record.item ?? '')
+  const transactionType = normalizeTransactionType(record.transactionType)
   const createdBy = createdByMeta(record)
   return {
     id: record.id,
@@ -71,16 +81,15 @@ export function toExpense(record: RecordModel): Expense {
     time: String(record.time ?? ''),
     location: String(record.location ?? ''),
     tripName: String(record.tripName ?? ''),
-    // 历史数据或脏写入可能不在 CATEGORIES 内，统一归「其他」避免 UI 崩溃
-    category: ((CATEGORIES as readonly string[]).includes(category)
-      ? category
-      : '其他') as Category,
-    item: String(record.item ?? ''),
+    // 历史数据或脏写入可能不在白名单内，统一归「其他」避免 UI 崩溃
+    category: coerceIncomeCategory(rawCategory, item, transactionType),
+    item,
     amount: Number(record.amount) || 0,
     currency: String(record.currency ?? 'CNY'),
     paymentMethod: String(record.paymentMethod ?? ''),
     receipt: String(record.receipt ?? ''),
     note: String(record.note ?? ''),
+    transactionType,
     metadata: (() => {
       const parsed = parseExpenseMetadata(record.metadata)
       return Object.keys(parsed).length > 0 ? parsed : undefined
@@ -113,6 +122,7 @@ function toPayload(draft: ExpenseDraft, spaceId: string, createdById?: string) {
     paymentMethod: draft.paymentMethod,
     receipt: draft.receipt,
     note: draft.note,
+    transactionType: normalizeTransactionType(draft.transactionType),
     space: spaceId,
   }
   // 有专属字段才写入；无则显式 null，更新时清掉旧分类残留

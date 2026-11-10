@@ -399,6 +399,7 @@ export default function LedgerPage() {
         onCreate={() => {
           setAddMenuOpen(false)
           form.setCreateName('')
+          form.setCreateSpaceType('travel')
           form.setCreateOpen(true)
         }}
         onJoin={() => {
@@ -463,8 +464,13 @@ export default function LedgerPage() {
         open={form.createOpen}
         busy={busy}
         name={form.createName}
+        spaceType={form.createSpaceType}
         onNameChange={form.setCreateName}
-        onClose={() => form.setCreateOpen(false)}
+        onSpaceTypeChange={form.setCreateSpaceType}
+        onClose={() => {
+          form.setCreateOpen(false)
+          form.setCreateSpaceType('travel')
+        }}
         onConfirm={() => {
           void form.handleCreate()
         }}
@@ -581,6 +587,7 @@ export default function LedgerPage() {
           danger.setLastOwnedGuardOpen(false)
           setActionSpace(null)
           form.setCreateName('')
+          form.setCreateSpaceType('travel')
           form.setCreateOpen(true)
         }}
       />

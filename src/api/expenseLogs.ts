@@ -41,6 +41,7 @@ export const EXPENSE_LOG_FIELD_LABELS: Record<string, string> = {
   currency: '币种',
   paymentMethod: '支付方式',
   receipt: '票据',
+  transactionType: '收支',
   metadata: '扩展信息',
 }
 

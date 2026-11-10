@@ -3,7 +3,12 @@
  * @description
  * 交通 / 住宿 / 门票的动态字段 key 与提交时的裁剪。其它分类不写 metadata（或存空对象）。
  */
-import { CATEGORIES, type Category } from '@/types'
+import {
+  CATEGORIES,
+  INCOME_CATEGORIES,
+  type Category,
+  type TransactionType,
+} from '@/types'
 
 /** 日常行程可见分类（隐藏门票；保留住宿，走通用说明框） */
 export const DAILY_CATEGORIES: readonly Category[] = [
@@ -93,6 +98,17 @@ export function categoriesForTrip(tripName: string): readonly Category[] {
 }
 
 /**
+ * @description 按收支类型选分类栏；收入固定收入分类，支出按行程场景。
+ */
+export function categoriesForTransaction(
+  tripName: string,
+  transactionType: TransactionType | '' = 'expense',
+): readonly Category[] {
+  if (transactionType === 'income') return INCOME_CATEGORIES
+  return categoriesForTrip(tripName)
+}
+
+/**
  * @description 餐饮 / 交通的快捷标签；其它分类返回空。日常与旅行均可用。
  */
 export function categoryQuickTagsFor(category: Category | ''): readonly string[] {
@@ -122,12 +138,16 @@ export function usesCategoryExtraFields(
 }
 
 /**
- * @description 通用说明框的 placeholder；日常行程用更贴合开销的文案。
+ * @description 通用说明框的 placeholder；按收支 / 行程场景切换文案。
  */
 export function itemPlaceholderFor(
   _category: Category | '',
   tripName = '',
+  transactionType: TransactionType | '' = 'expense',
 ): string {
+  if (transactionType === 'income') {
+    return '收入来源（如：10月工资、过节红包）'
+  }
   if (isDailyLedgerTrip(tripName)) return '例如：早饭、打车、超市…'
   return '吃了什么、买了什么…'
 }
@@ -165,14 +185,19 @@ export function composeItemFromMetadata(
 
 /**
  * @description 按分类校验标题/专属字段；通过返回 null，否则返回 Toast 文案。
- * 日常行程的交通不要求起止点，走通用说明框。
+ * 日常行程的交通不要求起止点，走通用说明框；收入场景禁用支出口吻文案。
  */
 export function validateCategoryTitle(
   category: Category | '',
   metadata: ExpenseMetadata | undefined,
   item: string,
   tripName = '',
+  transactionType: TransactionType | '' = 'expense',
 ): string | null {
+  if (transactionType === 'income') {
+    if (!item.trim()) return '请填写收入说明'
+    return null
+  }
   const source = metadata ?? {}
   if (category === '交通' && !isDailyLedgerTrip(tripName)) {
     // 快捷标签写入的说明可直接过；否则仍要求起终点

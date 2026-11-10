@@ -14,6 +14,8 @@ type SummaryHeaderProps = {
   onCycleViewMode: () => void
   sortBy: ExpenseSortBy
   onToggleSort: () => void
+  /** 日常账本「全部」时标题改为结余 */
+  titleOverride?: string
 }
 
 export default function SummaryHeader({
@@ -24,11 +26,14 @@ export default function SummaryHeader({
   onCycleViewMode,
   sortBy,
   onToggleSort,
+  titleOverride,
 }: SummaryHeaderProps) {
   return (
     <div className="flex items-center justify-between gap-2">
       <p className="min-w-0 truncate text-[10px] font-light tracking-wide text-[#c4c0ba]">
-        {selectedCategory ? selectedCategory : '总支出'}
+        {selectedCategory
+          ? selectedCategory
+          : titleOverride || '总支出'}
       </p>
       <div className="flex shrink-0 items-center gap-1.5">
         <span className="rounded-full bg-[#f3f4f6] px-2 py-0.5 text-[10px] font-light text-[#9ca3af]">

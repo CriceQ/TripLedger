@@ -5,6 +5,16 @@ import type { RecordModel } from 'pocketbase'
 import { pb } from '@/api/pocketbase'
 import { isNoiseSpaceName } from '@/api/spaces/labels'
 import type { SpaceInfo, SpaceMemberInfo } from '@/api/spaces/types'
+import type { SpaceType } from '@/types'
+import { SPACE_TYPES } from '@/types'
+
+/** @description 解析 spaces.spaceType；非法 / 空 → travel */
+export function normalizeSpaceType(raw: unknown): SpaceType {
+  const value = String(raw ?? '').trim()
+  return (SPACE_TYPES as readonly string[]).includes(value)
+    ? (value as SpaceType)
+    : 'travel'
+}
 
 /**
  * 邀请码有效期（秒）。与邀请弹窗倒计时保持一致；过短易体验差，过长有被转发滥用风险。
@@ -81,6 +91,7 @@ function toSpaceInfo(member: RecordModel): SpaceInfo | null {
     memberId: member.id,
     ownerId: ownerIdFromSpace(expanded),
     ownerName: ownerNameFromSpace(expanded),
+    spaceType: normalizeSpaceType(expanded?.spaceType),
   }
 }
 

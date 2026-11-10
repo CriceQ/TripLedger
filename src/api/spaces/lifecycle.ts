@@ -9,6 +9,7 @@ import { pb } from '@/api/pocketbase'
 import { isPersonalSpaceName, spaceNameFromUser } from '@/api/spaces/labels'
 import { listUserSpaces, resolveSpaceOwnerId } from '@/api/spaces/members'
 import type { SpaceInfo } from '@/api/spaces/types'
+import type { SpaceType } from '@/types'
 
 /**
  * @description
@@ -168,15 +169,21 @@ export async function leaveSpace(space: SpaceInfo, userId: string): Promise<void
  * @returns 新建后的 SpaceInfo
  * @throws 空名、登录失效、或创建后列表找不到记录
  */
-export async function createSpace(userId: string, rawName: string): Promise<SpaceInfo> {
+export async function createSpace(
+  userId: string,
+  rawName: string,
+  spaceType: SpaceType = 'travel',
+): Promise<SpaceInfo> {
   const name = rawName.trim()
   if (!name) throw new Error('请输入账本名称')
   if (!pb.authStore.isValid || pb.authStore.record?.id !== userId) {
     throw new Error('登录已失效，请重新登录')
   }
+  const type = spaceType === 'daily' ? 'daily' : 'travel'
   const space = await pb.collection('spaces').create({
     name,
     owner: userId,
+    spaceType: type,
   })
   // 部分旧库尚无 owner 字段：PB 会静默丢弃，不影响 name；有字段则应写上
   const savedName = String(space.name ?? '').trim()
@@ -192,9 +199,9 @@ export async function createSpace(userId: string, rawName: string): Promise<Spac
   if (!created) throw new Error('创建失败，请重试')
   // expand 异常时 list 可能丢掉 name：以 create 回包为准
   if (!String(created.name ?? '').trim() || created.name === '未命名账本') {
-    return { ...created, name }
+    return { ...created, name, spaceType: type }
   }
-  return created
+  return { ...created, spaceType: created.spaceType || type }
 }
 
 /**

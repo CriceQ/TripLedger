@@ -13,7 +13,7 @@ import Settings from '@/pages/Settings'
 import TripCovers from '@/components/business/trip/TripCovers'
 import type { TripOverview } from '@/utils/tripOverview'
 import type { ExpenseCopySeed } from '@/components/business/expense/expenseCopySeed'
-import type { Category, Expense } from '@/types'
+import type { Category, Expense, TransactionType } from '@/types'
 import { EntryHeader } from '@/components/layout/EntryHeader'
 import { FootprintHeader } from '@/components/layout/FootprintHeader'
 import {
@@ -77,6 +77,8 @@ type MainShellProps = {
   listComposer: boolean
   /** 从行程明细带入的默认分类；仅足迹内新建表单使用 */
   composeCategory: Category | null
+  /** 日常账本「+ 支出 / + 收入」预选收支 */
+  composeTransactionType?: TransactionType | null
   /** 明细「复制为新账单」带到记账页的种子 */
   entryCopySeed?: ExpenseCopySeed | null
   /** 复制次数，用于 remount 记账表单 */
@@ -100,7 +102,7 @@ type MainShellProps = {
   onListAddExpense: (draft: ExpenseDraft) => void
   onCloseTrip: () => void
   onExportListed: () => void
-  onAddToTrip: (category?: string) => void
+  onAddToTrip: (category?: string, transactionType?: TransactionType) => void
   onEdit: (id: string) => void
   onDeleteExpense: (id: string) => void
   onDeleteExpenses: (ids: string[]) => Promise<void>
@@ -144,6 +146,7 @@ export function MainShell({
   editingId,
   listComposer,
   composeCategory,
+  composeTransactionType = null,
   entryCopySeed = null,
   entryCopyNonce = 0,
   onCopySeedConsumed,
@@ -332,7 +335,7 @@ export function MainShell({
                   key={
                     editingId ??
                     (listComposer
-                      ? `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}`
+                      ? `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}-${composeTransactionType ?? 'expense'}`
                       : selectedTrip ?? 'overview')
                   }
                   className={
@@ -345,7 +348,7 @@ export function MainShell({
                     <FormPageInteractionGate
                       lockKey={
                         editingId ??
-                        `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}`
+                        `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}-${composeTransactionType ?? 'expense'}`
                       }
                     >
                       <div
@@ -356,7 +359,13 @@ export function MainShell({
                         <div className="flex items-center justify-between gap-3">
                           <BackButton onClick={onCancelListForm} />
                           <h2 className="text-base font-light text-[#4a5568]">
-                            {editingExpense ? '编辑账单' : '记一笔'}
+                            {editingExpense
+                              ? '编辑账单'
+                              : composeTransactionType === 'income'
+                                ? '记一笔收入'
+                                : composeTransactionType === 'expense'
+                                  ? '记一笔支出'
+                                  : '记一笔'}
                           </h2>
                           {editingExpense && !editingExpense.isPending ? (
                             <ExpenseHistoryHeaderButton expenseId={editingExpense.id} />
@@ -368,11 +377,16 @@ export function MainShell({
                           <ExpenseForm
                             key={
                               editingId ??
-                              `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}`
+                              `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}-${composeTransactionType ?? 'expense'}`
                             }
                             initial={editingExpense}
                             preferredCategory={
                               editingExpense ? undefined : composeCategory ?? undefined
+                            }
+                            preferredTransactionType={
+                              editingExpense
+                                ? undefined
+                                : composeTransactionType ?? undefined
                             }
                             trips={tripChoices}
                             currentTrip={selectedTrip ?? currentTrip}

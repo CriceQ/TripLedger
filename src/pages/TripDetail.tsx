@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type TouchEvent,
-} from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import PullToRefresh from 'react-simple-pull-to-refresh'
 import ExpenseList from '@/components/business/expense/ExpenseList'
 import SettlementModal from '@/components/business/shared/SettlementModal'
@@ -27,17 +21,46 @@ import {
   saveExpenseSortPref,
   type ExpenseSortBy,
 } from '@/lib/storage'
-import { CATEGORIES, type Expense } from '@/types'
+import {
+  CATEGORIES,
+  INCOME_CATEGORIES,
+  type Expense,
+  type TransactionType,
+} from '@/types'
 import { ExportNavIcon, SettleIcon } from '@/components/layout/icons'
+import { useCurrentSpace } from '@/hooks/useCurrentSpace'
 import { sortExpensesBy } from '@/utils/tripOverview'
 
-/**
- * 行程详情左右滑的分类顺序。空串表示「全部」，其余与 CATEGORIES 一致。
- */
-const DETAIL_CATEGORY_VALUES = ['', ...CATEGORIES] as const
+/** 日常一级：全部 / 支出 / 收入 */
+const DAILY_TX_TABS = [
+  { value: '' as const, label: '全部' },
+  { value: 'expense' as const, label: '支出' },
+  { value: 'income' as const, label: '收入' },
+]
+
+/** 支出细分类（含「全部」） */
+const EXPENSE_SUB_TABS = [
+  { value: '', label: '全部' },
+  ...CATEGORIES.map((name) => ({ value: name, label: name })),
+]
+
+/** 收入细分类（含「全部」） */
+const INCOME_SUB_TABS = [
+  { value: '', label: '全部' },
+  ...INCOME_CATEGORIES.map((name) => ({ value: name, label: name })),
+]
+
+/** 旅行：单层分类 Tab */
+const TRAVEL_FILTER_TABS = [
+  { value: '', label: '全部' },
+  ...CATEGORIES.map((name) => ({ value: name, label: name })),
+]
+
+const EMPTY_SUB_TABS: { value: string; label: string }[] = []
 
 /**
- * 足迹里打开的单条行程：分类筛选、左右滑切分类、结算、导出、长按菜单和记一笔入口。
+ * 足迹里打开的单条行程：分类筛选、结算、导出、长按菜单和记一笔入口。
+ * 不在整页绑左右滑切手势，避免与列表左滑删除冲突。
  */
 export function TripDetail({
   tripName,
@@ -61,8 +84,8 @@ export function TripDetail({
   budget: number | null
   onBack: () => void
   onExport: () => void
-  /** 打开记一笔；传入当前筛选分类时表单预选该分类（「全部」不传） */
-  onAdd: (category?: string) => void
+  /** 打开记一笔；日常账本可带预选收支 */
+  onAdd: (category?: string, transactionType?: TransactionType) => void
   onEdit: (id: string) => void
   /** 长按菜单「复制为新账单」→ 跳转记账页并回填 */
   onCopy?: (id: string) => void
@@ -71,25 +94,58 @@ export function TripDetail({
   /** 下拉刷新：重拉当前账本账单（含本行程） */
   onRefresh: () => Promise<void>
 }) {
-  const [detailCategory, setDetailCategory] = useState<string>('')
+  const { currentSpace } = useCurrentSpace()
+  const isDailySpace = currentSpace?.spaceType === 'daily'
+  /** 日常一级筛选；旅行不用 */
+  const [detailTx, setDetailTx] = useState<'' | 'expense' | 'income'>('')
+  /** 细分类 / 旅行单层分类 */
+  const [detailSub, setDetailSub] = useState<string>('')
   const [sortBy, setSortBy] = useState<ExpenseSortBy>(loadExpenseSortPref)
   const [swipeResetKey, setSwipeResetKey] = useState(0)
   const [settlementOpen, setSettlementOpen] = useState(false)
   const [settlementEnabled, setSettlementEnabled] = useState(loadSettlementEnabled)
-  const touchStartRef = useRef<{
-    x: number
-    y: number
-    onCard: boolean
-    cardOpen: boolean
-  } | null>(null)
 
-  /** 仅明细列表：先分类筛选，再按偏好倒序；汇总仍用原始 expenses */
+  /** 仅支出/收入一级才展示二级栏；「全部」彻底隐藏 */
+  const showDailySubTabs = isDailySpace && detailTx !== ''
+  const dailySubTabs =
+    detailTx === 'income'
+      ? INCOME_SUB_TABS
+      : detailTx === 'expense'
+        ? EXPENSE_SUB_TABS
+        : EMPTY_SUB_TABS
+
+  // 切一级后：二级默认「全部」；非法细分类回落
+  useEffect(() => {
+    if (!isDailySpace) return
+    if (!showDailySubTabs) {
+      if (detailSub) setDetailSub('')
+      return
+    }
+    const allowed = new Set(dailySubTabs.map((tab) => tab.value))
+    if (!allowed.has(detailSub)) setDetailSub('')
+  }, [isDailySpace, showDailySubTabs, dailySubTabs, detailSub])
+
+  /** 双重过滤：先 transactionType，再 category；旅行仅 category */
   const filteredList = useMemo(() => {
-    const filtered = expenses.filter(
-      (expense) => !detailCategory || expense.category === detailCategory,
-    )
+    const filtered = expenses.filter((expense) => {
+      if (isDailySpace) {
+        if (detailTx === 'expense' && expense.transactionType === 'income') {
+          return false
+        }
+        if (detailTx === 'income' && expense.transactionType !== 'income') {
+          return false
+        }
+        // 「全部」一级不套细分类；支出/收入下才按二级筛
+        if (detailTx && detailSub && expense.category !== detailSub) {
+          return false
+        }
+        return true
+      }
+      if (detailSub && expense.category !== detailSub) return false
+      return true
+    })
     return sortExpensesBy(filtered, sortBy)
-  }, [detailCategory, expenses, sortBy])
+  }, [detailTx, detailSub, expenses, isDailySpace, sortBy])
 
   function toggleSortBy() {
     const next: ExpenseSortBy = sortBy === 'expense' ? 'created' : 'expense'
@@ -116,55 +172,17 @@ export function TripDetail({
     setSettlementEnabled(loadSettlementEnabled())
   }, [tripName])
 
-  function switchCategory(next: string) {
-    if (next === detailCategory) return
-    setDetailCategory(next)
+  function switchTx(next: '' | 'expense' | 'income') {
+    if (next === detailTx) return
+    setDetailTx(next)
+    setDetailSub('')
     setSwipeResetKey((key) => key + 1)
   }
 
-  function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
-    if (select.selectMode) return
-    const touch = event.changedTouches[0] ?? event.touches[0]
-    if (!touch) return
-    const target = event.target as Element | null
-    const card = target?.closest?.('[data-expense-card]') as HTMLElement | null
-    touchStartRef.current = {
-      x: touch.clientX,
-      y: touch.clientY,
-      onCard: Boolean(card),
-      cardOpen: card?.dataset.open === 'true',
-    }
-  }
-
-  function handleTouchEnd(event: TouchEvent<HTMLDivElement>) {
-    if (select.selectMode) return
-    const start = touchStartRef.current
-    touchStartRef.current = null
-    if (!start) return
-
-    const touch = event.changedTouches[0]
-    if (!touch) return
-
-    const deltaX = touch.clientX - start.x
-    const deltaY = touch.clientY - start.y
-    if (Math.abs(deltaX) <= Math.abs(deltaY) * 1.5) return
-    if (Math.abs(deltaX) <= 60) return
-    if (start.onCard && !start.cardOpen) return
-    if (start.onCard && start.cardOpen && deltaX < 0) return
-
-    const index = DETAIL_CATEGORY_VALUES.indexOf(
-      detailCategory as (typeof DETAIL_CATEGORY_VALUES)[number],
-    )
-    const currentIndex = index >= 0 ? index : 0
-
-    if (deltaX > 0) {
-      if (currentIndex <= 0) return
-      switchCategory(DETAIL_CATEGORY_VALUES[currentIndex - 1])
-      return
-    }
-
-    if (currentIndex >= DETAIL_CATEGORY_VALUES.length - 1) return
-    switchCategory(DETAIL_CATEGORY_VALUES[currentIndex + 1])
+  function switchSub(next: string) {
+    if (next === detailSub) return
+    setDetailSub(next)
+    setSwipeResetKey((key) => key + 1)
   }
 
   async function confirmBatchDelete() {
@@ -191,12 +209,8 @@ export function TripDetail({
     settlementOpen
 
   return (
-    <div
-      className="flex min-h-0 flex-1 flex-col"
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-    >
-      {/* 顶栏固定在 PTR 外，下拉只带动下方汇总与列表 */}
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* 顶栏固定在 PTR 外，下拉只带动下方汇总与列表；分类仅点击切换 */}
       <header
         className="z-40 shrink-0 space-y-2 bg-[#f5f5f4] pb-2"
         style={{ paddingTop: 'calc(var(--sat, 1.75rem) + 0.25rem)' }}
@@ -235,45 +249,135 @@ export function TripDetail({
                     <span className="text-[10px] font-light leading-none">导出</span>
                   </button>
                 </div>
+                {isDailySpace ? (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      className="rounded-full bg-[#4a5568] px-2.5 py-1.5 text-xs font-light text-white transition-opacity active:opacity-80"
+                      onClick={() => onAdd(undefined, 'expense')}
+                    >
+                      + 支出
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-full border border-[#4a5568]/25 bg-white px-2.5 py-1.5 text-xs font-light text-[#4a5568] transition-opacity active:opacity-80"
+                      onClick={() => onAdd(undefined, 'income')}
+                    >
+                      + 收入
+                    </button>
+                  </div>
+                ) : (
                   <button
-                  type="button"
-                  className="rounded-full bg-[#4a5568] px-3.5 py-1.5 text-sm font-light text-white transition-opacity active:opacity-80"
-                  onClick={() => onAdd(detailCategory || undefined)}
-                >
-                  + 记一笔
-                </button>
+                    type="button"
+                    className="rounded-full bg-[#4a5568] px-3.5 py-1.5 text-sm font-light text-white transition-opacity active:opacity-80"
+                    onClick={() => onAdd(detailSub || undefined)}
+                  >
+                    + 记一笔
+                  </button>
+                )}
               </div>
             </div>
-            <div className="space-y-2 px-6">
+            <div className={`px-6 ${showDailySubTabs ? 'space-y-2' : 'space-y-1.5'}`}>
               <h2 className="text-xl font-extralight tracking-wide text-[#4a5568]">
                 {tripName}
               </h2>
-              <div className="flex w-full items-center justify-between">
-                {['全部', ...CATEGORIES].map((category) => {
-                  const value = category === '全部' ? '' : category
-                  const selected = detailCategory === value
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      className={`relative flex min-h-9 flex-1 flex-col items-center justify-end pb-1.5 text-[13px] font-light tracking-tight transition-colors duration-[450ms] ease-in-out ${
-                        selected
-                          ? 'font-medium text-[#4a5568]'
-                          : 'text-[#9ca3af]'
-                      }`}
-                      onClick={() => switchCategory(value)}
-                    >
-                      <span className="whitespace-nowrap">{category}</span>
-                      <span
+              {isDailySpace ? (
+                <>
+                  <div className="flex w-full items-center justify-between">
+                    {DAILY_TX_TABS.map((tab) => {
+                      const selected = detailTx === tab.value
+                      return (
+                        <button
+                          key={tab.value || 'all'}
+                          type="button"
+                          className={`relative flex min-h-9 flex-1 flex-col items-center justify-end pb-1.5 text-[13px] font-light tracking-tight transition-colors duration-[450ms] ease-in-out ${
+                            selected
+                              ? 'font-medium text-[#4a5568]'
+                              : 'text-[#9ca3af]'
+                          }`}
+                          onClick={() => switchTx(tab.value)}
+                        >
+                          <span className="whitespace-nowrap">{tab.label}</span>
+                          <span
+                            aria-hidden="true"
+                            className={`mt-1 h-0.5 w-4 rounded-full transition-opacity duration-[450ms] ease-in-out ${
+                              selected
+                                ? 'bg-[#4a5568] opacity-100'
+                                : 'opacity-0'
+                            }`}
+                          />
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {showDailySubTabs ? (
+                    <div className="relative">
+                      <div className="flex gap-1 overflow-x-auto pb-0.5 pr-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        {dailySubTabs.map((tab) => {
+                          const selected = detailSub === tab.value
+                          return (
+                            <button
+                              key={`sub-${tab.value || 'all'}`}
+                              type="button"
+                              className={`relative shrink-0 px-2.5 pb-1.5 text-[12px] font-light tracking-tight transition-colors duration-[450ms] ease-in-out ${
+                                selected
+                                  ? 'font-medium text-[#4a5568]'
+                                  : 'text-[#9ca3af]'
+                              }`}
+                              onClick={() => switchSub(tab.value)}
+                            >
+                              <span className="whitespace-nowrap">
+                                {tab.label}
+                              </span>
+                              <span
+                                aria-hidden="true"
+                                className={`absolute bottom-0 left-1/2 h-0.5 w-3.5 -translate-x-1/2 rounded-full transition-opacity duration-[450ms] ease-in-out ${
+                                  selected
+                                    ? 'bg-[#4a5568] opacity-100'
+                                    : 'opacity-0'
+                                }`}
+                              />
+                            </button>
+                          )
+                        })}
+                      </div>
+                      {/* 右侧淡出：暗示可横滑看更多，避免生硬截断 */}
+                      <div
                         aria-hidden="true"
-                        className={`mt-1 h-0.5 w-4 rounded-full transition-opacity duration-[450ms] ease-in-out ${
-                          selected ? 'bg-[#4a5568] opacity-100' : 'opacity-0'
-                        }`}
+                        className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[#f5f5f4] to-transparent"
                       />
-                    </button>
-                  )
-                })}
-              </div>
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <div className="flex w-full items-center justify-between">
+                  {TRAVEL_FILTER_TABS.map((tab) => {
+                    const selected = detailSub === tab.value
+                    return (
+                      <button
+                        key={tab.value || 'all'}
+                        type="button"
+                        className={`relative flex min-h-9 flex-1 flex-col items-center justify-end pb-1.5 text-[13px] font-light tracking-tight transition-colors duration-[450ms] ease-in-out ${
+                          selected
+                            ? 'font-medium text-[#4a5568]'
+                            : 'text-[#9ca3af]'
+                        }`}
+                        onClick={() => switchSub(tab.value)}
+                      >
+                        <span className="whitespace-nowrap">{tab.label}</span>
+                        <span
+                          aria-hidden="true"
+                          className={`mt-1 h-0.5 w-4 rounded-full transition-opacity duration-[450ms] ease-in-out ${
+                            selected
+                              ? 'bg-[#4a5568] opacity-100'
+                              : 'opacity-0'
+                          }`}
+                        />
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           </>
         )}
@@ -291,7 +395,7 @@ export function TripDetail({
         className="ledger-ptr min-h-0 flex-1"
       >
         <div
-          key={detailCategory || 'all'}
+          key={`${detailTx || 'all'}-${detailSub || 'all'}`}
           className={`detail-fade-in-up flex flex-col gap-4 px-6 pb-4 ${
             select.selectMode ? 'pb-28' : ''
           }`}
@@ -302,23 +406,24 @@ export function TripDetail({
               expenses={expenses}
               ledgerExpenses={ledgerExpenses}
               budget={budget}
-              selectedCategory={detailCategory}
-              onSelectCategory={switchCategory}
+              selectedCategory={detailSub}
+              transactionFilter={isDailySpace ? detailTx : ''}
+              onSelectCategory={switchSub}
               sortBy={sortBy}
               onToggleSort={toggleSortBy}
             />
           ) : null}
           <div className="flex flex-col">
-            {detailCategory && filteredList.length === 0 ? (
+            {(detailTx || detailSub) && filteredList.length === 0 ? (
               <p
-                key={`empty-${detailCategory}`}
+                key={`empty-${detailTx}-${detailSub}`}
                 className="soft-enter text-sm font-light text-[#9ca3af]"
               >
                 该分类下暂无记录
               </p>
             ) : (
               <div
-                key={`list-${detailCategory || 'all'}-${sortBy}`}
+                key={`list-${detailTx || 'all'}-${detailSub || 'all'}-${sortBy}`}
                 className="soft-enter"
               >
                 <ExpenseList

@@ -4,7 +4,7 @@
  * FormDraft 是「全局草稿池」：交通/住宿/门票专属字段与通用字段并列平铺，
  * 切换分类只改 category，绝不清空其它字段；提交时再裁成 metadata。
  */
-import type { Category, Expense } from '@/types'
+import type { Category, Expense, TransactionType } from '@/types'
 import { CATEGORIES } from '@/types'
 import type { ExpenseMetadata } from '@/lib/expenseMetadata'
 import { parseExpenseMetadata } from '@/lib/expenseMetadata'
@@ -42,6 +42,8 @@ export type FormDraft = {
   paymentMethod: string
   receipt: string
   note: string
+  /** 支出 / 收入；旅行账本固定 expense */
+  transactionType: TransactionType
   /** 交通：出发地 */
   origin: string
   /** 交通：目的地 */

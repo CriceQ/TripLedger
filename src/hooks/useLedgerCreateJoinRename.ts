@@ -11,6 +11,7 @@ import {
 import type { LedgerRow } from '@/components/business/ledger/types'
 import { labelOf } from '@/components/business/ledger/types'
 import { showToast } from '@/components/ui/Toast'
+import type { SpaceType } from '@/types'
 
 type Args = {
   userId: string
@@ -37,6 +38,7 @@ export function useLedgerCreateJoinRename({
 }: Args) {
   const [createOpen, setCreateOpen] = useState(false)
   const [createName, setCreateName] = useState('')
+  const [createSpaceType, setCreateSpaceType] = useState<SpaceType>('travel')
   const [joinOpen, setJoinOpen] = useState(false)
   const [joinCode, setJoinCode] = useState('')
   const [renameOpen, setRenameOpen] = useState(false)
@@ -52,9 +54,10 @@ export function useLedgerCreateJoinRename({
     if (!userId || busy) return
     setBusy(true)
     try {
-      const created = await createSpace(userId, name)
+      const created = await createSpace(userId, name, createSpaceType)
       setCreateOpen(false)
       setCreateName('')
+      setCreateSpaceType('travel')
       await onSpaceJoined(created)
       await loadRows()
       showToast(`已创建「${labelOf(created, userId)}」`)
@@ -162,6 +165,8 @@ export function useLedgerCreateJoinRename({
     setCreateOpen,
     createName,
     setCreateName,
+    createSpaceType,
+    setCreateSpaceType,
     joinOpen,
     setJoinOpen,
     joinCode,

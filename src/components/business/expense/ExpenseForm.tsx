@@ -1,3 +1,4 @@
+// size-exempt: 草稿池生命周期+复制种子+提交校验一体，强相关不可拆
 /**
  * @file 记账 / 编辑账单表单
  * @description
@@ -15,10 +16,11 @@ import {
   expenseProtectVerifyFailToast,
   resolveExpenseProtectedLive,
 } from '@/lib/expenseProtection'
-import type { Category, Expense } from '@/types'
+import type { Category, Expense, TransactionType } from '@/types'
 import { CATEGORIES } from '@/types'
 import { showToast } from '@/components/ui/Toast'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
+import { useCurrentSpace } from '@/hooks/useCurrentSpace'
 import { formatAmountWithCurrency } from '@/utils/currencyDisplay'
 import CenterModal from '@/components/ui/CenterModal'
 import ExpenseFormFields from '@/components/business/expense/ExpenseFormFields'
@@ -46,7 +48,7 @@ import {
   type FormDraft,
 } from './expenseFormHelpers'
 import {
-  categoriesForTrip,
+  categoriesForTransaction,
   composeItemFromMetadata,
   metadataForCategory,
   usesCategoryExtraFields,
@@ -57,12 +59,16 @@ import {
   type ExpenseCopySeed,
 } from '@/components/business/expense/expenseCopySeed'
 
-function clampCategoryForTrip(category: string, tripName: string): Category {
-  const allowed = categoriesForTrip(tripName)
+function clampCategoryForTrip(
+  category: string,
+  tripName: string,
+  transactionType: TransactionType = 'expense',
+): Category {
+  const allowed = categoriesForTransaction(tripName, transactionType)
   if ((allowed as readonly string[]).includes(category)) {
     return category as Category
   }
-  return '餐饮'
+  return (allowed[0] ?? (transactionType === 'income' ? '其他' : '餐饮')) as Category
 }
 
 type TripChoice = {
@@ -74,6 +80,12 @@ type TripOverview = {
   name: string
   count: number
   totals: { currency: string; amount: number }[]
+  dailyBalance?: {
+    currency: string
+    income: number
+    expense: number
+    balance: number
+  }
 }
 
 type ExpenseFormProps = {
@@ -84,6 +96,8 @@ type ExpenseFormProps = {
    * 有草稿时只覆盖 category，金额/备注等其它字段保留；无草稿时作为初始分类。
    */
   preferredCategory?: Category
+  /** 明细「+ 支出 / + 收入」预选收支；旅行账本忽略 */
+  preferredTransactionType?: TransactionType
   trips: TripChoice[]
   /** 全局当前行程；新建时用于锁定 tripName。 */
   currentTrip: string | null
@@ -125,6 +139,7 @@ function emptyCreateDraft(trips: TripChoice[], tripName: string): FormDraft {
     paymentMethod: '',
     receipt: '',
     note: '',
+    transactionType: 'expense',
     ...EMPTY_POOL_FIELDS,
   }
 }
@@ -142,6 +157,7 @@ function formDraftFromExpense(expense: Expense, tripName: string): FormDraft {
     paymentMethod: expense.paymentMethod ?? '',
     receipt: preservedReceipt(expense),
     note: expense.note ?? '',
+    transactionType: expense.transactionType === 'income' ? 'income' : 'expense',
     ...poolFieldsFromMetadata(expense.metadata),
   }
 }
@@ -152,6 +168,7 @@ function formDraftFromExpense(expense: Expense, tripName: string): FormDraft {
 export default function ExpenseForm({
   initial,
   preferredCategory,
+  preferredTransactionType,
   trips,
   currentTrip,
   copySeed = null,
@@ -162,6 +179,8 @@ export default function ExpenseForm({
   onNavigateToTripDetail,
   onSubmit,
 }: ExpenseFormProps) {
+  const { currentSpace } = useCurrentSpace()
+  const spaceType = currentSpace?.spaceType === 'daily' ? 'daily' : 'travel'
   const startingTrip = initial?.tripName.trim() || currentTrip?.trim() || ''
   /** 同步恢复标记：首屏就要正确 category，避免下划线从默认位滑过来 */
   const pendingRestoreToastRef = useRef(false)
@@ -175,33 +194,55 @@ export default function ExpenseForm({
       pendingCopyToastRef.current = true
       const base = emptyCreateDraft(trips, startingTrip)
       const clock = { date: todayLocal(), time: nowLocalTime() }
-      return applyCopySeedToDraft(base, copySeed, clock, clampCategoryForTrip)
+      return applyCopySeedToDraft(base, copySeed, clock, (cat, trip) =>
+        clampCategoryForTrip(cat, trip, 'expense'),
+      )
     }
+    const seedTx: TransactionType =
+      spaceType === 'daily' && preferredTransactionType === 'income'
+        ? 'income'
+        : 'expense'
     const preferred =
       preferredCategory &&
-      (CATEGORIES as readonly string[]).includes(preferredCategory)
+      (
+        categoriesForTransaction(startingTrip, seedTx) as readonly string[]
+      ).includes(preferredCategory)
         ? preferredCategory
         : null
     const saved = loadExpenseDraft()
-    if (saved && isExpenseDraftMeaningful(saved)) {
+    // 从明细「+ 收入/支出」进入时，不让旧草稿盖住预选收支
+    if (
+      saved &&
+      isExpenseDraftMeaningful(saved) &&
+      preferredTransactionType == null
+    ) {
       pendingRestoreToastRef.current = true
       const trip = currentTrip?.trim() || saved.tripName.trim() || startingTrip
+      const tx: TransactionType =
+        spaceType === 'daily' && saved.transactionType === 'income'
+          ? 'income'
+          : 'expense'
       const category = clampCategoryForTrip(
         preferred ?? inferCategoryFromPool(saved),
         trip || saved.tripName,
+        tx,
       )
       return {
         ...saved,
         tripName: trip || saved.tripName,
         time: saved.time,
-        // 明细页带入分类时覆盖草稿 category；金额/备注等其它字段保留
         category,
+        transactionType: tx,
         receipt: '',
       }
     }
     const base = emptyCreateDraft(trips, startingTrip)
-    const category = clampCategoryForTrip(preferred ?? base.category, startingTrip)
-    return { ...base, category }
+    const category = clampCategoryForTrip(
+      preferred ?? (seedTx === 'income' ? '工资' : base.category),
+      startingTrip,
+      seedTx,
+    )
+    return { ...base, category, transactionType: seedTx }
   })
   /** 首屏已同步读完草稿/默认分类，可直接落盘 */
   const [draftReady] = useState(true)
@@ -253,6 +294,20 @@ export default function ExpenseForm({
     onCopySeedConsumedRef.current?.()
   }, [copySeed, initial, startingTrip])
 
+  // 旅行账本强制支出：切回旅行场景时压掉收入
+  useEffect(() => {
+    if (spaceType !== 'travel') return
+    setDraft((current) => {
+      if (current.transactionType === 'expense') return current
+      const category = clampCategoryForTrip(
+        current.category,
+        current.tripName,
+        'expense',
+      )
+      return { ...current, transactionType: 'expense', category }
+    })
+  }, [spaceType])
+
   /**
    * 仅同步行程名：用户可能已填金额/类别，切换全局行程时不能整表重置。
    * 编辑模式（有 initial）完全跳过；草稿随 tripName 一起防抖落盘。
@@ -262,7 +317,9 @@ export default function ExpenseForm({
     const next = currentTrip?.trim() || ''
     if (!next) return
     setDraft((current) => {
-      const category = clampCategoryForTrip(current.category, next)
+      const tx =
+        current.transactionType === 'income' ? 'income' : 'expense'
+      const category = clampCategoryForTrip(current.category, next, tx)
       if (current.tripName === next && current.category === category) return current
       return { ...current, tripName: next, category }
     })
@@ -301,13 +358,53 @@ export default function ExpenseForm({
 
   function update(field: keyof FormDraft, value: string) {
     setDraft((current) => {
-      // 切换分类：只改 category，草稿池其它字段原封不动
+      // 切换分类：收入标签每次点击都写入说明（奖金→红包要覆盖，不能卡在旧值）
       if (field === 'category') {
         const next = value as Category
         if ((CATEGORIES as readonly string[]).includes(next)) {
           saveLastCategory(next)
         }
+        if (current.transactionType === 'income') {
+          if (next === '其他') {
+            const prevAuto =
+              current.item.trim() !== '' &&
+              current.item.trim() === current.category
+            return {
+              ...current,
+              category: next,
+              item: prevAuto ? '' : current.item,
+            }
+          }
+          return { ...current, category: next, item: next }
+        }
         return { ...current, category: next }
+      }
+      // 切收支：落到对应栏默认分类（避免「其他」两边共用导致看起来没切）
+      if (field === 'transactionType') {
+        const tx: TransactionType = value === 'income' ? 'income' : 'expense'
+        if (spaceType !== 'daily') {
+          return {
+            ...current,
+            transactionType: 'expense',
+            category: clampCategoryForTrip(
+              loadLastCategory(),
+              current.tripName,
+              'expense',
+            ),
+            paymentMethod: current.paymentMethod,
+          }
+        }
+        const seed =
+          tx === 'income' ? '工资' : loadLastCategory() || '餐饮'
+        const category = clampCategoryForTrip(seed, current.tripName, tx)
+        return {
+          ...current,
+          transactionType: tx,
+          category,
+          // 收入：分类名写入说明，并清空支付方式
+          item: tx === 'income' ? category : current.item,
+          paymentMethod: tx === 'income' ? '' : current.paymentMethod,
+        }
       }
       return { ...current, [field]: value }
     })
@@ -358,7 +455,15 @@ export default function ExpenseForm({
       return
     }
 
-    if (!(CATEGORIES as readonly string[]).includes(draft.category)) {
+    const txForValidate: TransactionType =
+      spaceType === 'daily' && draft.transactionType === 'income'
+        ? 'income'
+        : 'expense'
+    const allowedCats = categoriesForTransaction(tripName, txForValidate)
+    if (
+      !draft.category ||
+      !(allowedCats as readonly string[]).includes(draft.category)
+    ) {
       showToast('请选择类别')
       return
     }
@@ -374,6 +479,7 @@ export default function ExpenseForm({
       poolMeta,
       draft.item,
       tripName,
+      txForValidate,
     )
     if (titleError) {
       showToast(titleError)
@@ -381,12 +487,16 @@ export default function ExpenseForm({
     }
 
     // 交通/住宿/门票：列表标题由专属字段（及交通快捷标签）拼出；日常改走说明框
-    const composed = usesCategoryExtraFields(category, tripName)
-      ? composeItemFromMetadata(category, poolMeta, draft.item)
-      : ''
+    const composed =
+      txForValidate === 'expense' &&
+      usesCategoryExtraFields(category, tripName)
+        ? composeItemFromMetadata(category, poolMeta, draft.item)
+        : ''
     const item = composed || draft.item.trim()
 
     // 提交清洗：只按最终分类提取所需 metadata，其它池字段丢弃不入库
+    // 旅行账本一律支出；日常才允许收入
+    const transactionType = txForValidate
     const payload: ExpenseDraft = {
       date: draft.date,
       time: draft.time.trim(),
@@ -396,10 +506,15 @@ export default function ExpenseForm({
       item,
       amount,
       currency: draft.currency,
-      paymentMethod: draft.paymentMethod,
+      paymentMethod:
+        transactionType === 'income' ? '' : draft.paymentMethod,
       receipt: preservedReceipt(initial),
       note: draft.note.trim(),
-      metadata: metadataForCategory(category, poolMeta),
+      transactionType,
+      metadata:
+        transactionType === 'income'
+          ? undefined
+          : metadataForCategory(category, poolMeta),
     }
 
     setSubmitting(true)
@@ -419,6 +534,7 @@ export default function ExpenseForm({
   const currencyMode = useCurrencyDisplayMode()
   const primaryTotal = tripOverview?.totals[0]
   const secondaryTotals = tripOverview?.totals.slice(1) ?? []
+  const dailyBalance = tripOverview?.dailyBalance
 
   function handleOpenTripDetail() {
     // 必须用完整行程名（如「珠海2026年10月」）去足迹筛选。
@@ -437,20 +553,50 @@ export default function ExpenseForm({
       className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border-0 bg-white/80 px-3.5 py-2.5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] transition-transform duration-150 active:scale-[0.98] active:opacity-80"
       onClick={handleOpenTripDetail}
     >
-      <p className="shrink-0 text-[11px] font-light text-[#94a3b8]">本次行程已记</p>
+      <p className="shrink-0 text-[11px] font-light text-[#94a3b8]">
+        {spaceType === 'daily' ? '本月结余' : '本次行程已记'}
+      </p>
       <div className="flex min-w-0 items-center gap-1">
         <div className="min-w-0 text-right">
-          {tripOverview.count > 0 && primaryTotal ? (
+          {tripOverview.count > 0 &&
+          (spaceType === 'daily' ? dailyBalance : primaryTotal) ? (
             <>
-              <p className="truncate text-sm font-semibold tracking-wide text-[#1e293b]">
+              <p
+                className={`truncate text-sm font-semibold tracking-wide ${
+                  spaceType === 'daily' && (dailyBalance?.balance ?? 0) < 0
+                    ? 'text-rose-500'
+                    : 'text-[#1e293b]'
+                }`}
+              >
                 {tripOverview.count} 笔 ·{' '}
-                {formatPrimaryAmount(
-                  primaryTotal.currency,
-                  primaryTotal.amount,
-                  currencyMode,
-                )}
+                {spaceType === 'daily' && dailyBalance
+                  ? formatPrimaryAmount(
+                      dailyBalance.currency,
+                      dailyBalance.balance,
+                      currencyMode,
+                    )
+                  : formatPrimaryAmount(
+                      primaryTotal!.currency,
+                      primaryTotal!.amount,
+                      currencyMode,
+                    )}
               </p>
-              {secondaryTotals.length > 0 ? (
+              {spaceType === 'daily' && dailyBalance ? (
+                <p className="mt-0.5 truncate text-[10px] font-light leading-tight tracking-wide text-[#94a3b8]">
+                  收入{' '}
+                  {formatAmountWithCurrency(
+                    dailyBalance.income,
+                    dailyBalance.currency,
+                    currencyMode,
+                  )}{' '}
+                  · 支出{' '}
+                  {formatAmountWithCurrency(
+                    dailyBalance.expense,
+                    dailyBalance.currency,
+                    currencyMode,
+                  )}
+                </p>
+              ) : secondaryTotals.length > 0 ? (
                 <p className="mt-0.5 truncate text-[10px] font-light leading-tight tracking-wide text-[#94a3b8]">
                   {secondaryTotals
                     .map((row) =>
@@ -485,6 +631,7 @@ export default function ExpenseForm({
       draft={draft}
       update={update}
       fillHeight={fillHeight}
+      spaceType={spaceType}
     />
   )
 

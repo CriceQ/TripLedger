@@ -7,7 +7,7 @@ import { tryDismissTopModal } from '@/hooks/modalDismissGate'
 import { tryCancelScanOverlay } from '@/hooks/scanOverlayGate'
 import { showToast } from '@/components/ui/Toast'
 import type { ExpenseCopySeed } from '@/components/business/expense/expenseCopySeed'
-import type { Category } from '@/types'
+import type { Category, TransactionType } from '@/types'
 
 /**
  * history.state 的形状。root 是记一笔首页，tab 是从首页推进去的页，detail 是行程详情，guard 用来接住系统返回。
@@ -29,6 +29,9 @@ export function useAppNavigation() {
   const [listComposer, setListComposer] = useState(false)
   /** 从行程明细「记一笔」带入的默认分类；关表单时清空 */
   const [composeCategory, setComposeCategory] = useState<Category | null>(null)
+  /** 日常账本「+ 支出 / + 收入」预选；关表单时清空 */
+  const [composeTransactionType, setComposeTransactionType] =
+    useState<TransactionType | null>(null)
   const [selectedTrip, setSelectedTrip] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<TabId>(() => {
     try {
@@ -68,9 +71,12 @@ export function useAppNavigation() {
   listComposerRef.current = listComposer
   detailReturnTabRef.current = detailReturnTab
 
-  // 关掉足迹内记一笔后清掉带入分类，避免下次误用
+  // 关掉足迹内记一笔后清掉带入分类 / 收支，避免下次误用
   useEffect(() => {
-    if (!listComposer) setComposeCategory(null)
+    if (!listComposer) {
+      setComposeCategory(null)
+      setComposeTransactionType(null)
+    }
   }, [listComposer])
 
   /**
@@ -370,6 +376,8 @@ export function useAppNavigation() {
     setListComposer,
     composeCategory,
     setComposeCategory,
+    composeTransactionType,
+    setComposeTransactionType,
     entryCopySeed,
     setEntryCopySeed,
     entryCopyNonce,

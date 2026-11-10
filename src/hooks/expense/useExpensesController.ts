@@ -34,6 +34,7 @@ export function useExpensesController(args: UseExpensesControllerArgs) {
     setEditingId: args.setEditingId,
     setListComposer: args.setListComposer,
     setComposeCategory: args.setComposeCategory,
+    setComposeTransactionType: args.setComposeTransactionType,
     setSelectedTrip: args.setSelectedTrip,
     setActiveTab: args.setActiveTab,
     formRef: args.formRef,

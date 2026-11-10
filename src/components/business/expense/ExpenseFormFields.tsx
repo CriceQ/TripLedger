@@ -1,3 +1,4 @@
+// size-exempt: 记账主字段区（收支切换/金额/分类指示器/专属字段）一体，硬拆会 props 钻孔
 /**
  * @file 记账表单字段（金额、类别、明细）
  * @description
@@ -8,15 +9,16 @@
  */
 import { useEffect, useId, useState } from 'react'
 import { LayoutGroup, motion, useReducedMotion } from 'framer-motion'
-import { PAYMENT_METHODS, type Category } from '@/types'
+import { PAYMENT_METHODS, type Category, type SpaceType } from '@/types'
 import DatePicker from '@/components/ui/DatePicker'
 import LineSelect from '@/components/ui/LineSelect'
+import SegmentedControl from '@/components/ui/SegmentedControl'
 import TimePicker from '@/components/ui/TimePicker'
 import CategoryExtraFields from '@/components/business/expense/CategoryExtraFields'
 import DailyQuickTags from '@/components/business/expense/DailyQuickTags'
 import ExpenseAmountField from '@/components/business/expense/ExpenseAmountField'
 import {
-  categoriesForTrip,
+  categoriesForTransaction,
   categoryQuickTagsFor,
   itemPlaceholderFor,
   usesCategoryExtraFields,
@@ -41,16 +43,27 @@ const INDICATOR_SPRING = {
 /**
  * @description 记账字段区（紧凑，一屏可见）
  */
+const TX_OPTIONS = [
+  { value: 'expense' as const, label: '支出' },
+  { value: 'income' as const, label: '收入' },
+]
+
 export default function ExpenseFormFields({
   draft,
   update,
+  spaceType = 'travel',
 }: {
   draft: FormDraft
   update: (field: keyof FormDraft, value: string) => void
   /** 兼容旧调用；不再纵向撑满 */
   fillHeight?: boolean
+  /** 日常账本才显示收支切换 */
+  spaceType?: SpaceType
 }) {
-  const visibleCategories = categoriesForTrip(draft.tripName)
+  const visibleCategories = categoriesForTransaction(
+    draft.tripName,
+    draft.transactionType,
+  )
   const showItem = !usesCategoryExtraFields(draft.category, draft.tripName)
   const quickTags = categoryQuickTagsFor(draft.category)
   const indicatorId = useId()
@@ -63,12 +76,19 @@ export default function ExpenseFormFields({
     return () => cancelAnimationFrame(frame)
   }, [])
 
-  /** 切到日常行程时，若当前分类不在可见列表（如门票），回落餐饮 */
+  /** 切收支 / 行程后，分类不在可见列表则回落到该栏第一项 */
   useEffect(() => {
     if (!draft.category) return
     if ((visibleCategories as readonly string[]).includes(draft.category)) return
-    update('category', '餐饮')
-  }, [draft.category, draft.tripName, update, visibleCategories])
+    const fallback = visibleCategories[0] ?? '其他'
+    update('category', fallback)
+  }, [
+    draft.category,
+    draft.tripName,
+    draft.transactionType,
+    update,
+    visibleCategories,
+  ])
 
   function dismissAmountPad() {
     setNumPadOpen(false)
@@ -76,6 +96,17 @@ export default function ExpenseFormFields({
 
   return (
     <div className="flex flex-col gap-3">
+      {spaceType === 'daily' ? (
+        <SegmentedControl
+          ariaLabel="收支类型"
+          options={TX_OPTIONS}
+          value={draft.transactionType === 'income' ? 'income' : 'expense'}
+          onChange={(value) => {
+            dismissAmountPad()
+            update('transactionType', value)
+          }}
+        />
+      ) : null}
       <ExpenseAmountField
         amount={draft.amount}
         currency={draft.currency}
@@ -85,16 +116,23 @@ export default function ExpenseFormFields({
         onNumPadOpenChange={setNumPadOpen}
       />
 
-      {/* 两行三列：layoutId 共享元素，跨行自动飞入/下坠 */}
+      {/* 两行三列：layoutId 共享元素；收入态用浅灰胶囊标示选中 */}
       <LayoutGroup id={indicatorId}>
         <div className="grid w-full shrink-0 grid-cols-3 gap-x-4 gap-y-3">
           {visibleCategories.map((category) => {
             const selected = draft.category === category
+            const incomeMode = draft.transactionType === 'income'
             return (
               <button
                 key={category}
                 type="button"
-                className="flex w-full items-center justify-center bg-transparent py-1 active:opacity-70"
+                className={`flex w-full items-center justify-center py-1 transition-colors active:opacity-70 ${
+                  incomeMode
+                    ? selected
+                      ? 'rounded-lg bg-slate-200/90'
+                      : 'rounded-lg bg-transparent'
+                    : 'bg-transparent'
+                }`}
                 onClick={() => {
                   dismissAmountPad()
                   update('category', category as Category)
@@ -108,7 +146,7 @@ export default function ExpenseFormFields({
                   }`}
                 >
                   {category}
-                  {selected ? (
+                  {selected && !incomeMode ? (
                     <motion.div
                       layoutId={`tab-indicator-${indicatorId}`}
                       aria-hidden
@@ -138,8 +176,14 @@ export default function ExpenseFormFields({
         />
       ) : null}
 
-      {/* 白卡：说明大框 ⇄ 专属字段；key 强制重建以统一入场动画 */}
-      <div className="flex flex-col gap-3 rounded-3xl border border-[#e2e8f0] bg-white p-4 shadow-[0_4px_24px_rgba(15,23,42,0.05)]">
+      {/* 白卡：说明大框 ⇄ 专属字段；收入态更清透（无支付方式） */}
+      <div
+        className={`flex flex-col gap-3 rounded-3xl border p-4 shadow-[0_4px_24px_rgba(15,23,42,0.05)] ${
+          draft.transactionType === 'income'
+            ? 'border-emerald-100/80 bg-white'
+            : 'border-[#e2e8f0] bg-white'
+        }`}
+      >
         <div key={draft.category || 'none'} className="soft-enter">
           {/* 交通/住宿等专属分类：只渲染专属字段，快捷标签仅后台写入 item，不露出大框 */}
           {showItem ? (
@@ -154,7 +198,11 @@ export default function ExpenseFormFields({
                   behavior: 'smooth',
                 })
               }}
-              placeholder={itemPlaceholderFor(draft.category, draft.tripName)}
+              placeholder={itemPlaceholderFor(
+                draft.category,
+                draft.tripName,
+                draft.transactionType,
+              )}
               rows={2}
             />
           ) : (
@@ -188,22 +236,28 @@ export default function ExpenseFormFields({
               }}
             />
           </div>
-          <div className={metaCell}>
-            <LineSelect
-              variant="block"
-              value={draft.paymentMethod}
-              onChange={(value) => {
-                dismissAmountPad()
-                update('paymentMethod', value)
-              }}
-              placeholder="支付方式"
-              options={PAYMENT_METHODS.map((method) => ({
-                value: method,
-                label: method,
-              }))}
-            />
-          </div>
-          <label className={noteCell}>
+          {draft.transactionType === 'income' ? null : (
+            <div className={metaCell}>
+              <LineSelect
+                variant="block"
+                value={draft.paymentMethod}
+                onChange={(value) => {
+                  dismissAmountPad()
+                  update('paymentMethod', value)
+                }}
+                placeholder="支付方式"
+                options={PAYMENT_METHODS.map((method) => ({
+                  value: method,
+                  label: method,
+                }))}
+              />
+            </div>
+          )}
+          <label
+            className={`${noteCell}${
+              draft.transactionType === 'income' ? ' col-span-2' : ''
+            }`}
+          >
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"

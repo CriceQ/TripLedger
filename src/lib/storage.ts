@@ -5,7 +5,15 @@
  * 读路径都对缺失或损坏的 JSON 做空值兜底，避免坏缓存阻断启动。
  * 下面这些 key 已经写进用户设备，不能改名，否则旧数据会读不出来。
  */
-import { CATEGORIES, CURRENCIES, type Expense } from '@/types'
+import {
+  CATEGORIES,
+  coerceIncomeCategory,
+  CURRENCIES,
+  INCOME_CATEGORIES,
+  TRANSACTION_TYPES,
+  type Expense,
+  type TransactionType,
+} from '@/types'
 
 const STORAGE_KEY = 'travel-expenses'
 const TRIP_NAMES_KEY = 'travel-trip-names'
@@ -104,7 +112,9 @@ export function isExpense(value: unknown): value is StoredExpense {
     typeof record.time === 'string' &&
     typeof record.location === 'string' &&
     typeof record.category === 'string' &&
-    (CATEGORIES as readonly string[]).includes(record.category) &&
+    (typeof record.category === 'string' &&
+      ((CATEGORIES as readonly string[]).includes(record.category) ||
+        (INCOME_CATEGORIES as readonly string[]).includes(record.category))) &&
     typeof record.item === 'string' &&
     typeof record.amount === 'number' &&
     Number.isFinite(record.amount) &&
@@ -121,9 +131,21 @@ export function isExpense(value: unknown): value is StoredExpense {
 }
 
 function withTripName(expense: StoredExpense): Expense {
+  const rawType = String(expense.transactionType ?? '').trim()
+  const transactionType: TransactionType = (
+    TRANSACTION_TYPES as readonly string[]
+  ).includes(rawType)
+    ? (rawType as TransactionType)
+    : 'expense'
   return {
     ...expense,
     tripName: tripNameFor(expense),
+    transactionType,
+    category: coerceIncomeCategory(
+      String(expense.category ?? ''),
+      String(expense.item ?? ''),
+      transactionType,
+    ),
     // ?? 只补 null/undefined。旧本地账单没有记账人字段，补空串才能满足 Expense 类型；已有的空串保持不动。
     createdById: expense.createdById ?? '',
     createdByName: expense.createdByName ?? '',

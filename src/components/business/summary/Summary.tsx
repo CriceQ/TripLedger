@@ -9,6 +9,7 @@ import { loadDefaultChartType, type ExpenseSortBy } from '@/lib/storage'
 import type { Expense } from '@/types'
 import { getCategoryColor } from '@/config/theme'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
+import { useCurrentSpace } from '@/hooks/useCurrentSpace'
 import { useBaseCurrency, useExchangeRates } from '@/hooks/useFx'
 import {
   currencyLabel,
@@ -28,7 +29,9 @@ import { shouldShowDailyMonthInsight } from '@/components/business/summary/daily
 import {
   DASHBOARD_CARD,
   VIEW_ORDER,
+  filterByTransactionType,
   summarize,
+  summarizeDailyMoney,
   type ViewMode,
 } from '@/components/business/summary/summaryModel'
 
@@ -39,7 +42,13 @@ type SummaryProps = {
   ledgerExpenses?: Expense[]
   /** 正数预算（基准币）；无预算不展示进度条 */
   budget?: number | null
+  /** 细分类；空串 = 该层「全部」 */
   selectedCategory: string
+  /**
+   * 日常一级筛选：'' | expense | income。
+   * 旅行页不传；与 selectedCategory 组成双层过滤。
+   */
+  transactionFilter?: '' | 'expense' | 'income'
   onSelectCategory: (category: string) => void
   /** 账单列表排序（消费时间 / 记录时间） */
   sortBy: ExpenseSortBy
@@ -52,6 +61,7 @@ export default function Summary({
   ledgerExpenses = [],
   budget = null,
   selectedCategory,
+  transactionFilter = '',
   onSelectCategory,
   sortBy,
   onToggleSort,
@@ -59,50 +69,124 @@ export default function Summary({
   // 仅作初始值；页内 cycle 不写 localStorage，退出再进仍用设置默认
   const [viewMode, setViewMode] = useState<ViewMode>(() => loadDefaultChartType())
   const currencyMode = useCurrencyDisplayMode()
+  const { currentSpace } = useCurrentSpace()
+  const isDailySpace = currentSpace?.spaceType === 'daily'
   const baseCurrency = useBaseCurrency()
   const rates = useExchangeRates()
   const { summaryRef, pressing, sectionProps, previewModal } = useSummaryExport()
 
-  const visible = selectedCategory
-    ? expenses.filter((expense) => expense.category === selectedCategory)
-    : expenses
+  // 兼容旧调用：selectedCategory 直接传 expense/income 时当一级筛选
+  const txFilter =
+    transactionFilter ||
+    (selectedCategory === 'expense' || selectedCategory === 'income'
+      ? selectedCategory
+      : '')
+  const subCategory =
+    selectedCategory === 'expense' || selectedCategory === 'income'
+      ? ''
+      : selectedCategory
 
-  const summaries = useMemo(() => summarize(visible), [visible])
+  const visible = useMemo(() => {
+    let rows = expenses
+    if (txFilter === 'expense' || txFilter === 'income') {
+      rows = filterByTransactionType(rows, txFilter)
+    }
+    if (subCategory) {
+      rows = rows.filter((expense) => expense.category === subCategory)
+    }
+    return rows
+  }, [expenses, txFilter, subCategory])
+
+  // 收入层聚合收入；其余默认支出；日常双层都「全部」另算结余
+  const summarizeMode = txFilter === 'income' ? 'income' : 'expense'
+  const summaries = useMemo(
+    () => summarize(visible, summarizeMode),
+    [visible, summarizeMode],
+  )
+  const dailyMoney = useMemo(
+    () => (isDailySpace ? summarizeDailyMoney(visible) : []),
+    [isDailySpace, visible],
+  )
   const primary = summaries[0]
-  const totalCount = visible.length
+  const dailyPrimary = dailyMoney[0]
+  /** 细分类为「全部」：可切图表 */
+  const isCategoryAll = !subCategory
+  /** 一级+二级都「全部」：日常结余 */
+  const isLedgerAll = !txFilter && !subCategory
+  const showDailyBalance = isDailySpace && isLedgerAll && Boolean(dailyPrimary)
+  const showDailyIncomeHero =
+    isDailySpace && txFilter === 'income' && isCategoryAll && Boolean(primary)
+  const totalCount = showDailyBalance
+    ? (dailyPrimary?.count ?? 0)
+    : (primary?.count ?? visible.length)
   const amount = primary?.total ?? 0
-  const primaryCurrency = primary?.currency ?? 'CNY'
+  const primaryCurrency =
+    (showDailyBalance ? dailyPrimary?.currency : primary?.currency) ?? 'CNY'
   const amountText = formatAmountWithCurrency(amount, primaryCurrency, currencyMode)
+  const balanceText = formatAmountWithCurrency(
+    dailyPrimary?.balance ?? 0,
+    primaryCurrency,
+    currencyMode,
+  )
+  const incomeText = formatAmountWithCurrency(
+    dailyPrimary?.incomeTotal ?? 0,
+    primaryCurrency,
+    currencyMode,
+  )
+  const expenseText = formatAmountWithCurrency(
+    dailyPrimary?.expenseTotal ?? 0,
+    primaryCurrency,
+    currencyMode,
+  )
+  const balanceNegative = (dailyPrimary?.balance ?? 0) < 0
   const categories = primary?.byCategory ?? []
-  const isAll = !selectedCategory
   const chartAmountLabel = useMemo(
     () => makeCustomAmountLabel(primaryCurrency, currencyMode),
     [primaryCurrency, currencyMode],
   )
 
   const budgetMeta = useSummaryBudget({
-    isAll,
+    isAll: isCategoryAll && txFilter !== 'income',
     budget,
-    expenses,
+    // 预算只看支出，收入不占预算额度
+    expenses: filterByTransactionType(expenses, 'expense'),
     baseCurrency,
     rates,
   })
 
-  /** 有外币且汇率齐全时，底部显示折算合计 */
+  /** 有外币且汇率齐全时，底部显示折算合计（日常全部按结余口径：收入−支出） */
   const baseTotalHint = useMemo(() => {
     const hasForeign = visible.some(
       (row) => row.currency.trim().toUpperCase() !== baseCurrency.trim().toUpperCase(),
     )
     if (!hasForeign) return null
-    const total = sumToBase(visible, baseCurrency, rates)
+    if (showDailyBalance) {
+      const incomeBase = sumToBase(
+        filterByTransactionType(visible, 'income'),
+        baseCurrency,
+        rates,
+      )
+      const expenseBase = sumToBase(
+        filterByTransactionType(visible, 'expense'),
+        baseCurrency,
+        rates,
+      )
+      if (incomeBase == null || expenseBase == null) return null
+      return formatBaseApprox(incomeBase - expenseBase, baseCurrency, currencyMode)
+    }
+    const total = sumToBase(
+      filterByTransactionType(visible, 'expense'),
+      baseCurrency,
+      rates,
+    )
     if (total == null) return null
     return formatBaseApprox(total, baseCurrency, currencyMode)
-  }, [visible, baseCurrency, rates, currencyMode])
+  }, [visible, baseCurrency, rates, currencyMode, showDailyBalance])
 
-  // 切到具体分类时图表无意义，强制回到文字列表，并隐藏切换钮
+  // 切到具体细分类时图表无意义，强制回到文字列表，并隐藏切换钮
   useEffect(() => {
-    if (selectedCategory) setViewMode('list')
-  }, [selectedCategory])
+    if (subCategory) setViewMode('list')
+  }, [subCategory])
 
   /** 饼图 / 折线图共用：按分类聚合的主币种数据 */
   const categoryChartData = useMemo(
@@ -118,9 +202,9 @@ export default function Summary({
   )
 
   const showDailyTip =
-    isAll && shouldShowDailyMonthInsight(tripName)
+    isLedgerAll && shouldShowDailyMonthInsight(tripName)
 
-  if (!selectedCategory && expenses.length === 0) {
+  if (isLedgerAll && expenses.length === 0) {
     // 日常空账仍给一句小结；旅行空账保持原提示
     if (showDailyTip) {
       return (
@@ -155,26 +239,67 @@ export default function Summary({
         <SummaryHeader
           selectedCategory={selectedCategory}
           totalCount={totalCount}
-          isAll={isAll}
+          isAll={isCategoryAll}
           viewMode={viewMode}
           onCycleViewMode={cycleViewMode}
           sortBy={sortBy}
           onToggleSort={onToggleSort}
+          titleOverride={
+            showDailyBalance
+              ? '本月结余'
+              : showDailyIncomeHero
+                ? '总收入'
+                : txFilter === 'expense' && isCategoryAll
+                  ? '总支出'
+                  : subCategory
+                    ? subCategory
+                    : undefined
+          }
         />
 
         {/* key 强制重挂载 + soft-enter：文字/环/折线切换统一轻浮上场 */}
         <div key={viewMode} className="soft-enter">
-          {/* 金额：list 大号；pie/line 小号，避免抢图表视线 */}
+          {/* 日常「全部」：大数字结余 + 小字收入/支出；旅行保持总支出 */}
           {showHero ? (
             <div className="mt-2">
-              <p className="text-4xl font-medium tracking-tight tabular-nums text-[#1e293b]">
-                {amountText}
-              </p>
+              {showDailyBalance ? (
+                <>
+                  <p
+                    className={`text-4xl font-medium tracking-tight tabular-nums ${
+                      balanceNegative ? 'text-rose-500' : 'text-[#1e293b]'
+                    }`}
+                  >
+                    {balanceText}
+                  </p>
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-light tabular-nums text-[#94a3b8]">
+                    <span>收入 {incomeText}</span>
+                    <span>支出 {expenseText}</span>
+                  </p>
+                </>
+              ) : (
+                <p
+                  className={`text-4xl font-medium tracking-tight tabular-nums ${
+                    showDailyIncomeHero
+                      ? 'text-emerald-700/70'
+                      : 'text-[#1e293b]'
+                  }`}
+                >
+                  {amountText}
+                </p>
+              )}
             </div>
           ) : viewMode === 'pie' || viewMode === 'line' ? (
             <div className="mt-2">
-              <p className="text-xl font-medium leading-none tabular-nums tracking-tight text-[#1e293b]">
-                {amountText}
+              <p
+                className={`text-xl font-medium leading-none tabular-nums tracking-tight ${
+                  showDailyBalance && balanceNegative
+                    ? 'text-rose-500'
+                    : showDailyIncomeHero
+                      ? 'text-emerald-700/70'
+                      : 'text-[#1e293b]'
+                }`}
+              >
+                {showDailyBalance ? balanceText : amountText}
               </p>
             </div>
           ) : null}
@@ -195,7 +320,7 @@ export default function Summary({
               categories={categories}
               primaryCurrency={primaryCurrency}
               currencyMode={currencyMode}
-              isAll={isAll}
+              isAll={isCategoryAll}
               totalCount={totalCount}
             />
           ) : null}
@@ -205,7 +330,7 @@ export default function Summary({
             categoryChartData={categoryChartData}
             primaryCurrency={primaryCurrency}
             currencyMode={currencyMode}
-            isAll={isAll}
+            isAll={isCategoryAll}
             onSelectCategory={onSelectCategory}
             chartAmountLabel={chartAmountLabel}
           />

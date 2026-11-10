@@ -5,7 +5,12 @@
  * 切 Tab / 杀进程后可恢复；提交成功或手动清空时删除。
  * 与基线一起存储，保证「只改了时间」也能正确恢复。
  */
-import { CATEGORIES, CURRENCIES, type Category } from '@/types'
+import {
+  CATEGORIES,
+  CURRENCIES,
+  isKnownCategory,
+  type Category,
+} from '@/types'
 import {
   poolFieldsFromMetadata,
   type DraftTimeBaseline,
@@ -55,8 +60,8 @@ function asString(value: unknown): string {
 
 function normalizeDraft(parsed: Partial<FormDraft> & { metadata?: unknown }): FormDraft {
   const categoryRaw = asString(parsed.category)
-  const category = (CATEGORIES as readonly string[]).includes(categoryRaw)
-    ? (categoryRaw as Category)
+  const category = isKnownCategory(categoryRaw)
+    ? categoryRaw
     : ('' as Category)
   const currencyRaw = asString(parsed.currency).trim()
   const currency = (CURRENCIES as readonly string[]).includes(currencyRaw)
@@ -76,6 +81,8 @@ function normalizeDraft(parsed: Partial<FormDraft> & { metadata?: unknown }): Fo
     paymentMethod: asString(parsed.paymentMethod),
     receipt: asString(parsed.receipt),
     note: asString(parsed.note),
+    transactionType:
+      asString(parsed.transactionType).trim() === 'income' ? 'income' : 'expense',
     origin: asString(parsed.origin) || fromMeta.origin,
     destination: asString(parsed.destination) || fromMeta.destination,
     transportNo: asString(parsed.transportNo) || fromMeta.transportNo,

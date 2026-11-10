@@ -5,15 +5,66 @@
  * 白名单是 as const 元组，类型和运行时校验都从这里取，避免两处各写一份。
  */
 
-/** 记账类别。顺序即界面展示顺序。 */
+/** 支出分类（旅行 / 日常支出）。顺序即界面展示顺序。 */
 export const CATEGORIES = ["交通", "住宿", "餐饮", "门票", "购物", "其他"] as const
-export type Category = (typeof CATEGORIES)[number]
+
+/** 收入分类（仅日常账本 · 收入态） */
+export const INCOME_CATEGORIES = [
+  '工资',
+  '奖金',
+  '红包',
+  '理财',
+  '退款',
+  '其他',
+] as const
+
+export type ExpenseCategory = (typeof CATEGORIES)[number]
+export type IncomeCategory = (typeof INCOME_CATEGORIES)[number]
+/** 账单分类：支出 ∪ 收入（「其他」两边共用） */
+export type Category = ExpenseCategory | IncomeCategory
+
+/** 校验分类是否在支出或收入白名单内 */
+export function isKnownCategory(value: string): value is Category {
+  return (
+    (CATEGORIES as readonly string[]).includes(value) ||
+    (INCOME_CATEGORIES as readonly string[]).includes(value)
+  )
+}
 
 /** 支付方式白名单。 */
 export const PAYMENT_METHODS = ["现金", "微信", "支付宝", "银行卡", "其他"] as const
 
 /** 支持的币种代码。默认币种校验也用这份列表。 */
 export const CURRENCIES = ["CNY", "USD", "HKD", "JPY", "EUR"] as const
+
+/** 账本场景：旅行 / 日常（spaces.spaceType） */
+export const SPACE_TYPES = ['travel', 'daily'] as const
+export type SpaceType = (typeof SPACE_TYPES)[number]
+
+/** 账单收支：支出 / 收入（expenses.transactionType） */
+export const TRANSACTION_TYPES = ['expense', 'income'] as const
+export type TransactionType = (typeof TRANSACTION_TYPES)[number]
+
+/**
+ * @description 早期收入误存 category=其他、item=工资 → 回读提升为收入分类。
+ */
+export function coerceIncomeCategory(
+  category: string,
+  item: string,
+  transactionType: TransactionType,
+): Category {
+  const normalized: Category = isKnownCategory(category) ? category : '其他'
+  if (transactionType !== 'income') return normalized
+  if (normalized !== '其他') return normalized
+  const title = item.trim()
+  if (
+    (INCOME_CATEGORIES as readonly string[]).includes(title) &&
+    title !== '其他'
+  ) {
+    return title as Category
+  }
+  return normalized
+}
 
 /** 一条账单。本地缓存、云端记录和导入草稿都围绕这个形状。 */
 export type Expense = {
@@ -29,6 +80,8 @@ export type Expense = {
   paymentMethod: string
   receipt: string
   note: string
+  /** 支出 / 收入；旧数据缺省按支出 */
+  transactionType: TransactionType
   /**
    * 分类专属扩展（交通：出发地/目的地/车次；住宿：酒店名；门票：景点/场馆）。
    * 无扩展时可为 undefined；值统一存字符串。
