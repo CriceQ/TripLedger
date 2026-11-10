@@ -1,10 +1,10 @@
 # 拾旅 · TripLedger
 
-> 一款支持自托管（Self-hosted）、日系极简风的旅行记账应用。  
-> A self-hosted, Japanese-minimal travel ledger for couples, friends, and families.
+> 一款支持自托管（Self-hosted）、日系极简风的日常与旅行记账应用。  
+> A self-hosted, Japanese-minimal daily & travel ledger for couples, friends, and families.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-1.8.2-informational)](https://gitee.com/PencilSilent/trip-ledger/releases)
+[![Version](https://img.shields.io/badge/version-2.0.1-informational)](https://gitee.com/PencilSilent/trip-ledger/releases)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![PocketBase](https://img.shields.io/badge/Backend-PocketBase-000?logo=pocketbase)](https://pocketbase.io/)
@@ -18,13 +18,15 @@
 
 ## Features · 核心特性
 
-- **双场景记账** — 既可当「旅行专属账本」（按城市建行程），也可一键「按月份自动生成」日常行程（尽量带定位城市，失败则静默降级为「YYYY年M月日常」）；日常场景隐藏门票、保留住宿通用说明，餐饮/交通提供快捷标签，交通不必填起止点
+- **日常 / 旅行双轨** — 账本正式分轨：旅行按城市建行程；日常按月份自动生成行程（尽量带定位城市，失败则静默降级）；分类、筛选与汇总各自适配场景
+- **日常汇总洞察** — 构成图 / 日历 / 每日柱图；热力图与服务端按日聚合；筛选默认当月，≤31 天可看「日历 / 每日」
+- **自绘金额键盘** — 短按退格、长按清空；记账更跟手
+- **极速备份恢复** — 一键备份与恢复本地数据，搬家或换机更省心
 - **多账本** — 私人账本与共享账本并存，一键切换；邀请码 / 链接 / 二维码加入，群主可转让 / 移出成员
 - **实时同步** — 情侣 / 家庭共享同一本账，账单与行程实时推送
 - **实景明信片足迹** — 行程封面按城市生成明信片式卡片；预算进度环、长按操作菜单（编辑 / 分享海报 / 导出 / 删除）
 - **行程预算与汇率** — 可设行程预算与全局 / 行程汇率；记账按基准币换算展示
-- **双排序** — 账单明细与城市封面支持按「消费时间 / 记录时间」切换
-- **极简记账** — 金额、分类、币种、时间、地点、支付方式、行程绑定；左滑删除、长按多选
+- **极简记账** — 金额、分类、币种、时间、地点、支付方式、行程绑定；左滑删除、长按多选；明细可长按复制为新账单
 - **行程结算** — 自动汇总各人垫付，给出最小转账方案，一键复制分享
 - **导入导出** — 支持 Excel / CSV 模板导入与导出，搬家或备份更轻松
 - **原生体验** — Capacitor Android 壳 + 物理返回键拦截 + 全量 APK 更新（系统下载管理器）
@@ -57,7 +59,7 @@
 
 每次正式发版会**同时推送**两个 Tag（历史版本 Tag 保留在仓库中，可供旧 APK 拉取）：
 
-- `.../app:<版本号>`（如 `1.6.1`）
+- `.../app:<版本号>`（如 `2.0.1`）
 - `.../app:latest`
 
 **开发者发版镜像（本机 Docker + 已 login ACR）：**
@@ -94,7 +96,7 @@ TRIPLEDGER_VERSION=latest
 ```bash
 curl -fsSL https://gitee.com/PencilSilent/trip-ledger/raw/main/tripledger_install.sh | sudo bash
 # 钉死版本安装示例：
-# TRIPLEDGER_VERSION=1.6.1 sudo -E bash tripledger_install.sh
+# TRIPLEDGER_VERSION=2.0.1 sudo -E bash tripledger_install.sh
 ```
 
 会自动创建 `/opt/TripLedger`、写入 `docker-compose.yml` + `.env`、`docker pull` 并启动。
@@ -111,7 +113,7 @@ curl -fsSL https://gitee.com/PencilSilent/trip-ledger/raw/main/tripledger_instal
 #### 如何匹配对应版本（开源自建务必读）
 
 1. **原则**：手机 APK 版本号 = 服务端镜像 Tag = `.env` 里的 `TRIPLEDGER_VERSION`（不要带 `v` 前缀）。
-2. 若你下载了 **v1.5.2** 的 APK：在服务器部署目录把 `.env` 改为 `TRIPLEDGER_VERSION=1.5.2`，再执行：
+2. 若你下载了 **v2.0.1** 的 APK：在服务器部署目录把 `.env` 改为 `TRIPLEDGER_VERSION=2.0.1`，再执行：
 
 ```bash
 cd /opt/TripLedger   # 或你的安装目录
@@ -120,7 +122,7 @@ docker compose up -d
 # 或：bash tripledger.sh update
 ```
 
-即可拉取历史镜像 `.../app:1.5.2`，与旧 APK 对齐。
+即可拉取镜像 `.../app:2.0.1`，与 APK 对齐。
 3. 升级前先到 [Gitee Releases](https://gitee.com/PencilSilent/trip-ledger/releases) 确认 APK 与服务端版本；**不要只 pull `latest` 却继续用旧 APK**。
 4. Release 正文会写明镜像 Tag 须与该版本一致，便于对照。
 
