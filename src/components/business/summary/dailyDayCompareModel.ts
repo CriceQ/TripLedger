@@ -1,10 +1,12 @@
 /**
  * @file 日常账本 · 每日金额对比数据
  * @description 严格按全局 dateRange 逐日生成序列；零日占位、TopN 金额标签。
+ * 优先吃服务端 heatData（与日历同源），无则回落本地明细聚合。
  */
 import type { Expense } from '@/types'
 import {
   buildDailyMoneyHeatmap,
+  type DailyHeatmapData,
   type MoneyMode,
 } from '@/components/business/summary/dailyHeatmapModel'
 import {
@@ -29,13 +31,15 @@ export type DayCompareRow = {
 }
 
 /**
- * @description 按全局时间范围生成每日对比行（唯一合法入口）。
+ * @description 用已有按日 map 生成柱图行（服务端 / 本地共用）。
  */
-export function buildDayCompareRowsInRange(
-  expenses: readonly Expense[],
+function buildRowsFromByDay(
+  byDay: Record<string, number>,
+  currency: string,
   range: Pick<DateRange, 'start' | 'end'>,
-  topLabelCount = 3,
-  mode: MoneyMode = 'expense',
+  topLabelCount: number,
+  fallbackYear: number,
+  fallbackMonth: number,
 ): {
   rows: DayCompareRow[]
   year: number
@@ -43,9 +47,6 @@ export function buildDayCompareRowsInRange(
   currency: string
   peakDay: string
 } {
-  const scoped = expenses.filter((row) => isDateInRange(row.date, range))
-  const data = buildDailyMoneyHeatmap([...scoped], mode)
-  const { byDay, currency } = data
   const days = listIsoDaysInRange(range)
   const start = parseIsoDay(range.start)
   const end = parseIsoDay(range.end)
@@ -58,6 +59,7 @@ export function buildDayCompareRowsInRange(
   const maxExpense = Math.max(0, ...amounts)
   const stub = maxExpense > 0 ? Math.max(maxExpense * 0.03, 1) : 1
 
+  // TopN 按金额去重后取前几名，柱顶 LabelList 只标这些，避免挤成一团
   const sortedUnique = [...new Set(amounts.filter((n) => n > 0))].sort(
     (a, b) => b - a,
   )
@@ -89,11 +91,50 @@ export function buildDayCompareRowsInRange(
 
   return {
     rows,
-    year: start?.year ?? data.initialYear,
-    month: start?.month ?? data.initialMonth,
+    year: start?.year ?? fallbackYear,
+    month: start?.month ?? fallbackMonth,
     currency,
     peakDay,
   }
+}
+
+/**
+ * @description 按全局时间范围生成每日对比行（唯一合法入口）。
+ * heatData 优先：与日历共用服务端按日聚合，避免明细未回时柱图变平。
+ */
+export function buildDayCompareRowsInRange(
+  expenses: readonly Expense[],
+  range: Pick<DateRange, 'start' | 'end'>,
+  topLabelCount = 3,
+  mode: MoneyMode = 'expense',
+  heatData?: DailyHeatmapData | null,
+): {
+  rows: DayCompareRow[]
+  year: number
+  month: number
+  currency: string
+  peakDay: string
+} {
+  if (heatData) {
+    return buildRowsFromByDay(
+      heatData.byDay,
+      heatData.currency,
+      range,
+      topLabelCount,
+      heatData.initialYear,
+      heatData.initialMonth,
+    )
+  }
+  const scoped = expenses.filter((row) => isDateInRange(row.date, range))
+  const data = buildDailyMoneyHeatmap([...scoped], mode)
+  return buildRowsFromByDay(
+    data.byDay,
+    data.currency,
+    range,
+    topLabelCount,
+    data.initialYear,
+    data.initialMonth,
+  )
 }
 
 /**

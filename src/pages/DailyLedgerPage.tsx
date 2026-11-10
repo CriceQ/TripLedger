@@ -26,7 +26,7 @@ import {
   allowsExportSpan,
   formatDateRangeLabel,
   rangeForYearMonth,
-  rangeThisYear,
+  rangeThisMonth,
   type DateRange,
 } from '@/utils/dailyLedger'
 import {
@@ -81,7 +81,8 @@ export function DailyLedgerPage({
 }: Props) {
   const [homeTab, setHomeTab] = useState<HomeTab>('flow')
   const flowPanelRef = useRef<HTMLDivElement | null>(null)
-  const [statsRange, setStatsRange] = useState<DateRange>(() => rangeThisYear())
+  // 默认当月：跨度 ≤31 天，构成|日历|每日|月度四档都可见（整年会藏日历/每日）
+  const [statsRange, setStatsRange] = useState<DateRange>(() => rangeThisMonth())
 
   // 切回「流水」时重播淡入上浮，内容区不生硬闪现
   useEffect(() => {

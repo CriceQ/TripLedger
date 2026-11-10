@@ -6,7 +6,6 @@ import ExpenseList from '@/components/business/expense/ExpenseList'
 import type { Expense } from '@/types'
 import {
   formatFlowDayLabel,
-  formatFlowDayTotals,
   formatFlowMonthDivider,
   type FlowDaySection,
 } from '@/utils/dailyFlowDays'
@@ -55,13 +54,25 @@ export default function DailyFlowDayList({
               </p>
             ) : null}
 
-            {/* 日期表头与首卡拉开一点，层次更清晰 */}
-            <div className="mb-3 flex items-end justify-between gap-3 px-0.5 pt-2">
+            {/* 日期表头：左日期；右当日进出汇总（需可读，勿用过淡灰） */}
+            <div className="mb-3 flex items-baseline justify-between gap-3 px-0.5 pt-2">
               <p className="min-w-0 truncate text-[13px] font-medium tracking-tight text-slate-600">
                 {formatFlowDayLabel(section.dayKey)}
               </p>
-              <p className="shrink-0 text-[10px] font-light tabular-nums text-stone-300">
-                {formatFlowDayTotals(section.expenseSum, section.incomeSum)}
+              <p className="shrink-0 text-[12px] font-medium tabular-nums tracking-tight text-slate-500">
+                <span className="text-mute">出</span>{' '}
+                {(Number.isFinite(section.expenseSum)
+                  ? section.expenseSum
+                  : 0
+                ).toFixed(2)}
+                <span className="mx-1.5 text-stone-300" aria-hidden>
+                  ·
+                </span>
+                <span className="text-mute">入</span>{' '}
+                {(Number.isFinite(section.incomeSum)
+                  ? section.incomeSum
+                  : 0
+                ).toFixed(2)}
               </p>
             </div>
 

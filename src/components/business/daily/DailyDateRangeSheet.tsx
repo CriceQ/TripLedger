@@ -26,6 +26,7 @@ import {
   parseIsoDay,
   rangeForYear,
   rangeForYearMonth,
+  toLocalIsoDay,
   type DateRange,
 } from '@/utils/dailyLedger'
 
@@ -60,6 +61,40 @@ function resolveMode(range: DateRange): FilterMode {
   return 'custom'
 }
 
+/**
+ * @description 单月滚轮草稿年月。
+ * 已应用单月 → 用该月；整年 → 年份取区间年、月份用「今天」（因 start 恒为 1/1）；
+ * 自定义 → 用起点年月；非法则回落真实当前年月。
+ */
+function resolveMonthDraft(range: DateRange): { year: string; month: string } {
+  const now = new Date()
+  const currentYear = now.getFullYear()
+  const currentMonth = now.getMonth() + 1
+
+  if (isSingleCalendarMonth(range)) {
+    const parsed = parseIsoDay(range.start)
+    return {
+      year: String(parsed?.year ?? currentYear),
+      month: String(parsed?.month ?? currentMonth),
+    }
+  }
+
+  if (isFullCalendarYear(range)) {
+    const parsed = parseIsoDay(range.start)
+    return {
+      year: String(parsed?.year ?? currentYear),
+      // 整年 start 永远是 1 月 1 日，绝不能当月份草稿
+      month: String(currentMonth),
+    }
+  }
+
+  const parsed = parseIsoDay(range.start)
+  return {
+    year: String(parsed?.year ?? currentYear),
+    month: String(parsed?.month ?? currentMonth),
+  }
+}
+
 /** @description 底部滑出：单月 / 整年 / 自定义（全滚轮） */
 export default function DailyDateRangeSheet({
   open,
@@ -72,13 +107,9 @@ export default function DailyDateRangeSheet({
   const [contentHeight, setContentHeight] = useState(0)
 
   const [mode, setMode] = useState<FilterMode>('year')
-  const initial = parseIsoDay(value.start)
-  const [draftYear, setDraftYear] = useState(
-    String(initial?.year ?? new Date().getFullYear()),
-  )
-  const [draftMonth, setDraftMonth] = useState(
-    String(initial?.month ?? new Date().getMonth() + 1),
-  )
+  const initialDraft = resolveMonthDraft(value)
+  const [draftYear, setDraftYear] = useState(initialDraft.year)
+  const [draftMonth, setDraftMonth] = useState(initialDraft.month)
   const [dayStart, setDayStart] = useState(value.start)
   const [dayEnd, setDayEnd] = useState(value.end)
   const [dayEdit, setDayEdit] = useState<DayEditTarget>(null)
@@ -88,17 +119,39 @@ export default function DailyDateRangeSheet({
     [draftYear],
   )
 
-  // 打开时同步草稿；Tab 按当前区间推断
+  // 打开时同步草稿；Tab 按当前区间推断（整年不把 1 月当单月默认）
   useEffect(() => {
     if (!open) return
-    const parsed = parseIsoDay(value.start)
-    setDraftYear(String(parsed?.year ?? new Date().getFullYear()))
-    setDraftMonth(String(parsed?.month ?? new Date().getMonth() + 1))
-    setDayStart(value.start)
-    setDayEnd(value.end)
+    const draft = resolveMonthDraft(value)
+    setDraftYear(draft.year)
+    setDraftMonth(draft.month)
+    if (isFullCalendarYear(value)) {
+      // 自定义若从整年切入，起止默认今天，避免停在 1/1～12/31
+      const today = toLocalIsoDay(new Date())
+      setDayStart(today)
+      setDayEnd(today)
+    } else {
+      setDayStart(value.start)
+      setDayEnd(value.end)
+    }
     setDayEdit(null)
     setMode(resolveMode(value))
   }, [open, value.start, value.end])
+
+  /** 切到单月时再校准一次，防止整年 start=1/1 残留 */
+  function handleModeChange(next: FilterMode) {
+    setMode(next)
+    if (next === 'month') {
+      const draft = resolveMonthDraft(value)
+      setDraftYear(draft.year)
+      setDraftMonth(draft.month)
+    }
+    if (next === 'custom' && isFullCalendarYear(value)) {
+      const today = toLocalIsoDay(new Date())
+      setDayStart(today)
+      setDayEnd(today)
+    }
+  }
 
   useEffect(() => {
     if (!open) return
@@ -204,7 +257,7 @@ export default function DailyDateRangeSheet({
           ariaLabel="筛选模式"
           options={MODE_OPTIONS}
           value={mode}
-          onChange={setMode}
+          onChange={handleModeChange}
         />
 
         <div
@@ -222,7 +275,11 @@ export default function DailyDateRangeSheet({
                     月
                   </p>
                 </div>
-                <WheelPickerWrapper className="bg-transparent">
+                {/* key：打开/切档后强制滚轮吸附到草稿年月，避免停在旧的 1 月 */}
+                <WheelPickerWrapper
+                  key={`month-wheels-${draftYear}-${draftMonth}`}
+                  className="bg-transparent"
+                >
                   <WheelPicker
                     value={draftYear}
                     options={yearOptions}

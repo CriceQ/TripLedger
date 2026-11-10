@@ -10,3 +10,5 @@ services:
     volumes:
       - ./pb_data:/pb_data
       - ./pb_hooks:/app/pb_hooks
+      # 覆盖镜像 SPA：仅薄落地页 + version.json
+      - ./pb_public_thin:/app/pb_public:ro

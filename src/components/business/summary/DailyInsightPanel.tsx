@@ -38,7 +38,7 @@ type Props = {
   moneyMode?: MoneyMode
   /** 服务端月度行（优先） */
   serverMonthRows?: MonthCompareRow[] | null
-  /** 服务端热力（优先） */
+  /** 服务端按日聚合（日历 / 每日柱共用，优先） */
   serverHeatData?: DailyHeatmapData | null
 }
 
@@ -124,6 +124,7 @@ export default function DailyInsightPanel({
             selectedDay={selectedDay}
             onSelectDay={onSelectDay}
             moneyMode={moneyMode}
+            heatData={serverHeatData}
           />
         </div>
       ) : null}

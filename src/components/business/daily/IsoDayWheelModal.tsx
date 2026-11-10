@@ -43,15 +43,15 @@ export default function IsoDayWheelModal({
   onClose,
   onConfirm,
 }: Props) {
+  const now = new Date()
   const parsed = parseIsoDay(value) ?? parseIsoDay(minIso ?? '')
-  const fallback = new Date()
   const [year, setYear] = useState(
-    String(parsed?.year ?? fallback.getFullYear()),
+    String(parsed?.year ?? now.getFullYear()),
   )
   const [month, setMonth] = useState(
-    String(parsed?.month ?? fallback.getMonth() + 1),
+    String(parsed?.month ?? now.getMonth() + 1),
   )
-  const [day, setDay] = useState(String(parsed?.day ?? fallback.getDate()))
+  const [day, setDay] = useState(String(parsed?.day ?? now.getDate()))
 
   const yearOptions = useMemo(
     () => buildDateRangeYearOptions(new Date(), undefined, Number(year)),
@@ -68,14 +68,15 @@ export default function IsoDayWheelModal({
     })
   }, [year, month])
 
-  // 打开时同步草稿；日数随年月钳位
+  // 打开时同步草稿：有合法 value 用 value；否则默认今天
   useEffect(() => {
     if (!open) return
     const next = parseIsoDay(value) ?? parseIsoDay(minIso ?? '')
+    const today = new Date()
     const seed = next ?? {
-      year: fallback.getFullYear(),
-      month: fallback.getMonth() + 1,
-      day: fallback.getDate(),
+      year: today.getFullYear(),
+      month: today.getMonth() + 1,
+      day: today.getDate(),
     }
     setYear(String(seed.year))
     setMonth(String(seed.month))

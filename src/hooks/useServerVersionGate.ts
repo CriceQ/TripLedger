@@ -17,6 +17,7 @@ import {
   openIosUpdate,
   openSystemApkDownload,
 } from '@/lib/appUpdate'
+import { resolveIsDevChannel } from '@/lib/devChannel'
 import {
   checkServerVersionMatch,
   type ServerVersionStatus,
@@ -25,7 +26,8 @@ import {
 export type VersionGatePhase = 'checking' | 'ok' | 'blocked'
 
 /**
- * @description 启动期版本握手：与登录态解耦，尽早在 Splash「加载中」阶段完成
+ * @description 启动期版本握手：与登录态解耦，尽早在 Splash「加载中」阶段完成。
+ * Dev / 测试包跳过硬门闸，方便对着旧服务端联调。
  */
 export function useServerVersionGate() {
   const [phase, setPhase] = useState<VersionGatePhase>('checking')
@@ -37,6 +39,13 @@ export function useServerVersionGate() {
 
   const runCheck = useCallback(async () => {
     if (needsForcedServerConfig()) {
+      setPhase('ok')
+      setStatus(null)
+      setUpdateInfo(null)
+      return
+    }
+    // 拾旅 Dev / Vite DEV：不拦「服务器过低 / 客户端过旧」
+    if (await resolveIsDevChannel()) {
       setPhase('ok')
       setStatus(null)
       setUpdateInfo(null)

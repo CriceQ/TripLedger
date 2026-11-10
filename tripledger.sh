@@ -51,6 +51,36 @@ need_compose() {
   fi
 }
 
+# 公网不挂完整 Web：用目录挂载覆盖镜像内 pb_public。
+# 升级镜像后仍保留薄页，并仅从新镜像刷新 version.json / server_version.json。
+ensure_public_thin() {
+  mkdir -p pb_public_thin
+  local bundled="pb_public_thin/index.html"
+  if [[ ! -f "$bundled" ]]; then
+    cat >"$bundled" <<'EOF'
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>拾旅</title></head>
+<body style="font-family:system-ui,sans-serif;text-align:center;padding:3rem 1rem;background:#f5f3ef;color:#2c2a26">
+<h1>拾旅</h1>
+<p>请使用 Android App 登录与记账。公网不开放网页端。</p>
+<p><a href="https://gitee.com/PencilSilent/trip-ledger/releases">下载安装包</a></p>
+</body></html>
+EOF
+  fi
+
+  # 从目标镜像抽出版本清单，避免挂载挡住镜像内最新 version.json
+  local cid=""
+  cid="$(docker create "$IMAGE" 2>/dev/null || true)"
+  if [[ -n "$cid" ]]; then
+    docker cp "$cid:/app/pb_public/version.json" pb_public_thin/version.json 2>/dev/null || true
+    docker cp "$cid:/app/pb_public/server_version.json" pb_public_thin/server_version.json 2>/dev/null || true
+    docker rm "$cid" >/dev/null 2>&1 || true
+    echo "==> 已同步 pb_public_thin 版本清单（保留薄落地页）"
+  else
+    echo "提示: 无法从镜像抽取 version.json（镜像可能尚未 pull），沿用现有 pb_public_thin"
+  fi
+}
+
 load_tar() {
   if [[ -f "$TAR" ]]; then
     echo "==> docker load -i $TAR"
@@ -204,6 +234,29 @@ PY
   fi
 }
 
+# start / update 成功后的地址摘要（区分本机、公网 API、超管内网）
+print_runtime_ok() {
+  local lan_ip public_api ver
+  lan_ip="$(detect_lan_ip)"
+  public_api="${TRIPLEDGER_PUBLIC_API_URL:-}"
+  public_api="${public_api%/}"
+
+  echo "OK  本机 API: http://127.0.0.1:8090"
+  if [[ -n "$public_api" ]]; then
+    echo "    App 公网 API: ${public_api}"
+  else
+    echo "    App 公网 API: （未配置 TRIPLEDGER_PUBLIC_API_URL，可在 .env 填写）"
+  fi
+  if [[ -n "$lan_ip" && "$lan_ip" != "127.0.0.1" ]]; then
+    echo "    超管仅内网: http://${lan_ip}:8090/_/（公网已拦截）"
+  else
+    echo "    超管仅内网: http://127.0.0.1:8090/_/（公网已拦截）"
+  fi
+  if ver="$(curl -sf http://127.0.0.1:8090/server_version.json 2>/dev/null)"; then
+    echo "    server_version: ${ver}"
+  fi
+}
+
 print_success_banner() {
   local app_url="$1"
   local ip_fallback="$2"
@@ -212,18 +265,21 @@ print_success_banner() {
   echo "${C_GREEN}==================================================${C_RESET}"
   echo "${C_GREEN}  部署成功！${C_RESET}"
   echo "${C_GREEN}==================================================${C_RESET}"
-  echo "${C_YELLOW}  后台管理地址：${app_url}/_/${C_RESET}"
+  echo "${C_YELLOW}  超管（仅内网）：${app_url}/_/${C_RESET}"
   echo "${C_YELLOW}  管理员账号：  ${SUPERUSER_EMAIL}${C_RESET}"
   echo "${C_YELLOW}  管理员密码：  ${SUPERUSER_PASSWORD}${C_RESET}"
+  if [[ -n "${TRIPLEDGER_PUBLIC_API_URL:-}" ]]; then
+    echo "${C_YELLOW}  App 公网 API：${TRIPLEDGER_PUBLIC_API_URL%/}${C_RESET}"
+  fi
   echo "${C_GREEN}==================================================${C_RESET}"
   if [[ "$ip_fallback" == "1" ]]; then
     echo "${C_RED}  警告：未能探测到局域网 IP，已回退 127.0.0.1。${C_RESET}"
     echo "${C_RED}  请登录后台 → Settings → Application URL，改为手机能访问的地址！${C_RESET}"
   fi
   echo "${C_YELLOW}  重要提示：${C_RESET}"
-  echo "  1. 公网云 / 域名访问时，请到后台 Settings → Application URL"
-  echo "     改为公网地址（当前为内网探测：${app_url}）。"
-  echo "  2. 请务必登录后台 Settings → Mail 配置 SMTP，"
+  echo "  1. 公网勿开放网页端与 /_/；App 填写公网 API（TRIPLEDGER_PUBLIC_API_URL）。"
+  echo "  2. Application URL 当前为：${app_url}（可按需改为公网可达地址）。"
+  echo "  3. 请务必登录后台 Settings → Mail 配置 SMTP，"
   echo "     否则用户无法收到注册验证邮件。"
   echo "${C_GREEN}==================================================${C_RESET}"
   echo
@@ -298,14 +354,13 @@ cmd_start() {
   load_tar
   rm -f docker-compose.override.yml
   touch .use-migrations
+  ensure_public_thin
   echo "==> docker compose up -d（启用镜像内 pb_migrations）"
   docker compose up -d
 
   if wait_health; then
     ensure_superuser || true
-    if [[ -f "$BOOTSTRAP_MARKER" ]]; then
-      echo "OK  http://127.0.0.1:8090/  (Admin: /_/)"
-    fi
+    print_runtime_ok
   else
     echo "容器已拉起；若不可访问请执行: ./tripledger.sh logs"
   fi
@@ -356,16 +411,13 @@ cmd_update() {
   fi
   rm -f docker-compose.override.yml
   touch .use-migrations
+  # pull 之后再抽 version.json，保证薄页挂载下清单与新镜像一致
+  ensure_public_thin
   echo "==> docker compose up -d --force-recreate"
   docker compose up -d --force-recreate
   if wait_health; then
     ensure_superuser || true
-    echo "OK  http://127.0.0.1:8090/  (Admin: /_/)"
-    if curl -sf http://127.0.0.1:8090/server_version.json >/dev/null 2>&1; then
-      echo -n "    server_version: "
-      curl -sf http://127.0.0.1:8090/server_version.json || true
-      echo
-    fi
+    print_runtime_ok
   else
     echo "容器已拉起；若不可访问请执行: ./tripledger.sh logs" >&2
   fi

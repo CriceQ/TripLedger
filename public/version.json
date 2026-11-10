@@ -1,9 +1,9 @@
 {
-  "version": "2.0.0",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.0.0/TripLedger-2.0.0-android.apk",
+  "version": "2.0.1",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.0.1/TripLedger-2.0.1-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "体验优化：\n- 日常记账与旅行账本正式分轨；新增极速备份恢复；自绘金额键盘支持短按退格与长按清空；日常汇总构成图热力图与服务端聚合；账本列表缓存与空态微交互打磨"
+    "问题修复：\n- 日常统计补回每日柱图；修复单月筛选与默认范围；流水日汇总更清晰；服务端成功提示 API 地址与薄落地页"
   ],
-  "notes": "日常记账与旅行账本正式分轨；新增极速备份恢复；自绘金额键盘支持短按退格与长按清空；日常汇总构成图热力图与服务端聚合；账本列表缓存与空态微交互打磨"
+  "notes": "日常统计补回每日柱图；修复单月筛选与默认范围；流水日汇总更清晰；服务端成功提示 API 地址与薄落地页"
 }

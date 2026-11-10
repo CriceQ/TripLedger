@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>拾旅</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f5f3ef; color: #2c2a26; }
+    main { max-width: 28rem; margin: 0 auto; padding: 3rem 1.25rem; text-align: center; }
+    h1 { font-weight: 500; letter-spacing: 0.12em; margin: 0 0 0.75rem; }
+    p { color: #6b6560; line-height: 1.6; font-weight: 300; }
+    a.btn {
+      display: inline-block; margin-top: 1.5rem; padding: 0.7rem 1.25rem;
+      background: #2c2a26; color: #fff; text-decoration: none; border-radius: 0.75rem;
+      font-size: 0.95rem;
+    }
+    .muted { margin-top: 2rem; font-size: 0.8rem; color: #9a948c; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>拾旅</h1>
+    <p>请使用 Android App 登录与记账。<br />公网仅提供接口与更新检查，不开放网页端。</p>
+    <a class="btn" id="apk" href="https://gitee.com/PencilSilent/trip-ledger/releases">下载 Android 安装包</a>
+    <p class="muted" id="ver"></p>
+  </main>
+  <script>
+    fetch('./version.json').then(function (r) { return r.json(); }).then(function (v) {
+      if (v.apkUrl) document.getElementById('apk').href = v.apkUrl;
+      if (v.version) document.getElementById('ver').textContent = '当前版本 v' + v.version;
+    }).catch(function () {});
+  </script>
+</body>
+</html>

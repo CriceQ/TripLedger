@@ -17,3 +17,5 @@ services:
       - ./pb_data:/pb_data
       # 热更新服务端聚合路由（不重打镜像）；镜像内已有同目录作兜底
       - ./pb_hooks:/app/pb_hooks
+      # 公网只暴露薄落地页，覆盖镜像内完整 SPA（./tripledger.sh update 会刷新 version.json）
+      - ./pb_public_thin:/app/pb_public:ro

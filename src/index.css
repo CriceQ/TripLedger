@@ -144,7 +144,7 @@ html.barcode-scanner-active #root {
   animation: fadeInUp 0.3s ease-out forwards;
 }
 
-/* 日常月度柱图：封死 Recharts 激活态橙框 / 焦点环 / 系统点击高亮 */
+/* 日常月度/每日柱图：封死 Recharts 激活态橙框 / 焦点环 / 系统点击高亮 */
 .daily-month-chart,
 .daily-month-chart * {
   -webkit-tap-highlight-color: transparent !important;
@@ -152,10 +152,12 @@ html.barcode-scanner-active #root {
 }
 .daily-month-chart .recharts-active-bar,
 .daily-month-chart .recharts-tooltip-cursor,
-.daily-month-chart .recharts-rectangle.recharts-tooltip-cursor {
+.daily-month-chart .recharts-rectangle.recharts-tooltip-cursor,
+.daily-month-chart .recharts-active-shape {
   display: none !important;
   fill: transparent !important;
   stroke: none !important;
+  opacity: 0 !important;
 }
 /* 选中切换：柱色 / 透明度柔和过渡 */
 .daily-month-chart .recharts-bar-rectangle,
