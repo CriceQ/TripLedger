@@ -5,11 +5,13 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { TabId } from '@/components/layout/BottomNav'
 import type { NavState } from '@/hooks/useAppNavigation'
-import type { Category, TransactionType } from '@/types'
+import type { Category, SpaceType, TransactionType } from '@/types'
 
 /** 账单控制器入参（对外组合 Hook 与子 Hook 共用） */
 export type UseExpensesControllerArgs = {
   currentSpaceId: string | null
+  /** 当前账本类型：导入导出路由日常/旅行两套模板 */
+  spaceType: SpaceType
   spaceReady: boolean
   bootNonce: number
   onSessionExpired: () => void

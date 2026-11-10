@@ -1,17 +1,16 @@
 /**
- * @file 跨账本全局统计：弹窗打开时并发拉取近半年账单并聚合
+ * @file 跨账本全局统计：弹窗打开时打服务端聚合接口，前端仅做汇率折算
  */
 import { useEffect, useMemo, useState } from 'react'
-import { fetchExpenses } from '@/api/expenses'
+import { fetchCrossSpaceStats } from '@/api/stats/crossSpace'
 import { isRequestAborted } from '@/api/pocketbase'
 import { ledgerDisplayTitle, type LedgerRow } from '@/components/business/ledger/types'
 import { useBaseCurrency, useExchangeRates } from '@/hooks/useFx'
 import { ensureGlobalExchangeRates } from '@/utils/fetchExchangeRate'
 import {
-  aggregateCrossSpaceStats,
+  aggregateCrossSpaceFromServer,
   monthCutoffIso,
   type CrossSpaceStatsResult,
-  type SpaceExpenseBundle,
 } from '@/utils/crossSpaceStats'
 
 export type CrossSpaceLoadStatus = 'idle' | 'loading' | 'ready' | 'error'
@@ -32,18 +31,21 @@ const EMPTY_STATS: CrossSpaceStatsResult = {
   isEmpty: true,
 }
 
-/** PB 默认英文失败文案 → 可读中文 */
+/** PB / 网络失败文案 → 可读中文 */
 function humanizeLoadError(err: unknown): string {
   const raw =
     err instanceof Error && err.message.trim() ? err.message.trim() : ''
   if (!raw || /^something went wrong\.?$/i.test(raw)) {
     return '加载失败，请稍后重试'
   }
+  if (/404|wasn't found|route.*not/i.test(raw)) {
+    return '服务器尚未启用统计接口，请升级并挂载 pb_hooks 后重试'
+  }
   return raw
 }
 
 /**
- * @description 仅在 open 时拉取；近半年在客户端裁剪（避免服务端 date 过滤兼容问题）
+ * @description 仅在 open 时请求 `/api/stats/cross-space`；近半年由服务端默认裁剪
  */
 export function useCrossSpaceStats(
   open: boolean,
@@ -54,9 +56,19 @@ export function useCrossSpaceStats(
   const rates = useExchangeRates()
   const [status, setStatus] = useState<CrossSpaceLoadStatus>('idle')
   const [error, setError] = useState<string | null>(null)
-  const [bundles, setBundles] = useState<SpaceExpenseBundle[]>([])
+  const [payload, setPayload] = useState<Awaited<
+    ReturnType<typeof fetchCrossSpaceStats>
+  > | null>(null)
 
   const spaceKey = spaces.map((s) => s.id).join(',')
+  const metas = useMemo(
+    () =>
+      spaces.map((space) => ({
+        spaceId: space.id,
+        name: ledgerDisplayTitle(space, userId),
+      })),
+    [spaces, userId],
+  )
 
   useEffect(() => {
     if (!open) return
@@ -69,25 +81,12 @@ export function useCrossSpaceStats(
       try {
         await ensureGlobalExchangeRates(false)
         if (cancelled) return
-        const cutoff = monthCutoffIso(6)
-        const next = await Promise.all(
-          spaces.map(async (space) => {
-            // 与记账页同一拉取路径；近半年在本地裁，避开部分环境下 date 过滤 400
-            const all = await fetchExpenses(space.id, {
-              requestKey: `cross-stats:${space.id}`,
-            })
-            const expenses = all.filter(
-              (row) => String(row.date ?? '').slice(0, 10) >= cutoff,
-            )
-            return {
-              spaceId: space.id,
-              name: ledgerDisplayTitle(space, userId),
-              expenses,
-            } satisfies SpaceExpenseBundle
-          }),
-        )
+        const next = await fetchCrossSpaceStats({
+          spaceIds: spaces.map((s) => s.id),
+          startDate: monthCutoffIso(6),
+        })
         if (cancelled) return
-        setBundles(next)
+        setPayload(next)
         setStatus('ready')
       } catch (err) {
         if (cancelled || isRequestAborted(err)) return
@@ -106,10 +105,10 @@ export function useCrossSpaceStats(
 
   const stats = useMemo(
     () =>
-      status === 'ready'
-        ? aggregateCrossSpaceStats(bundles, baseCurrency, rates)
+      status === 'ready' && payload
+        ? aggregateCrossSpaceFromServer(payload, metas, baseCurrency, rates)
         : EMPTY_STATS,
-    [status, bundles, baseCurrency, rates],
+    [status, payload, metas, baseCurrency, rates],
   )
 
   return { status, error, baseCurrency, stats }

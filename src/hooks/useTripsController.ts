@@ -5,7 +5,8 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react'
-import { fetchExpenses } from '@/api/expenses'
+import { fetchExpensesForSpaceSync } from '@/api/expenses'
+import type { SpaceType } from '@/types'
 import {
   mergeExpensesWithPending,
 } from '@/api/pendingExpenses'
@@ -20,12 +21,15 @@ import {
 import { showToast } from '@/components/ui/Toast'
 import { loadCurrentTrip, saveCurrentTrip } from '@/lib/storage'
 import type { Expense } from '@/types'
+import { DAILY_LEDGER_TRIP_NAME } from '@/utils/dailyLedger'
 import { compareTripNamesByPeriodDesc } from '@/utils/tripCover'
 import { sortExpenses } from '@/utils/tripOverview'
 import type { NavState } from '@/hooks/useAppNavigation'
 
 type UseTripsControllerArgs = {
   currentSpaceId: string | null
+  /** 当前账本类型；daily 下拉刷新禁止整本 getFullList */
+  spaceType?: SpaceType | null
   expenses: Expense[]
   setExpenses: Dispatch<SetStateAction<Expense[]>>
   selectedTrip: string | null
@@ -39,6 +43,7 @@ type UseTripsControllerArgs = {
  */
 export function useTripsController({
   currentSpaceId,
+  spaceType = 'travel',
   expenses,
   setExpenses,
   selectedTrip,
@@ -127,6 +132,41 @@ export function useTripsController({
     setCurrentTrip(next)
     saveCurrentTrip(next)
   }
+
+  /**
+   * 日常账本：确保隐藏占位行程「日常」存在并选中（PB tripName 必填）。
+   * 不再按月自动创建行程卡片。
+   */
+  const ensureDailyLedgerTrip = useCallback(async (): Promise<string | null> => {
+    if (!currentSpaceId) return null
+    const target = DAILY_LEDGER_TRIP_NAME
+    if (currentTrip?.trim() === target) return target
+    try {
+      const saved = await ensureTrip(target, currentSpaceId, null)
+      if (!saved) return null
+      setSavedTrips((current) =>
+        current.includes(saved)
+          ? current
+          : [saved, ...current.filter((item) => item !== saved)],
+      )
+      setTripBudgets((current) =>
+        saved in current ? current : { ...current, [saved]: null },
+      )
+      setTripCreated((current) =>
+        current[saved]
+          ? current
+          : { ...current, [saved]: new Date().toISOString() },
+      )
+      if (currentTrip?.trim() !== saved) {
+        setCurrentTrip(saved)
+        saveCurrentTrip(saved)
+      }
+      return saved
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '准备日常账本失败')
+      return null
+    }
+  }, [currentSpaceId, currentTrip])
 
   /**
    * 在当前账本下确保一条行程存在。没有账本时只提示，不发请求。
@@ -297,7 +337,12 @@ export function useTripsController({
       // allSettled — 行程/账单一侧失败不拖死另一侧
       const tripResult = await Promise.allSettled([
         withTimeout(fetchTrips(spaceId, { requestKey: null }), 15000, '行程同步超时'),
-        withTimeout(fetchExpenses(spaceId, { requestKey: null }), 15000, '账单同步超时'),
+        // daily：门面返回 []，不打 getFullList；旅行：整本重拉
+        withTimeout(
+          fetchExpensesForSpaceSync(spaceId, spaceType, { requestKey: null }),
+          15000,
+          '账单同步超时',
+        ),
       ])
       const tripRows =
         tripResult[0].status === 'fulfilled' ? tripResult[0].value : null
@@ -358,7 +403,7 @@ export function useTripsController({
       if (isRequestAborted(error)) return
       showToast(error instanceof Error ? error.message : '刷新失败，请检查网络')
     }
-  }, [currentSpaceId, setExpenses])
+  }, [currentSpaceId, spaceType, setExpenses])
 
   return {
     currentTrip,
@@ -372,6 +417,7 @@ export function useTripsController({
     tripChoices,
     listedExpenses,
     chooseTrip,
+    ensureDailyLedgerTrip,
     handleCreateTrip,
     handleRenameTrip,
     handleDeleteTrip,

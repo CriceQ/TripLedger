@@ -9,7 +9,7 @@ import {
   type MutableRefObject,
   type SetStateAction,
 } from 'react'
-import { fetchExpenses } from '@/api/expenses'
+import { fetchExpensesForSpaceSync } from '@/api/expenses'
 import {
   isRequestAborted,
   pb,
@@ -29,6 +29,7 @@ import {
 import { ensureTrips, fetchTrips, normalizeTripBudget } from '@/api/trips'
 import type { Expense } from '@/types'
 import { clearLogoutLocalCaches } from '@/lib/logoutCleanup'
+import { DAILY_LEDGER_TRIP_NAME } from '@/utils/dailyLedger'
 import { sortExpenses } from '@/utils/tripOverview'
 
 /** 账单/行程控制器注入点（避免与 useExpensesController 循环依赖） */
@@ -218,15 +219,23 @@ export function useSpaceSession({
       chooseSpace(nextSpaceId)
     }
 
+    const nextSpace = list.find((item) => item.id === nextSpaceId)
+    const nextSpaceType = nextSpace?.spaceType ?? 'travel'
+
     // 人数和账单互不依赖，并行请求，缩短刷新等待。
+    // daily 严禁 getFullList：门面返回 []，明细由流水分页负责。
     const [memberCount, expenseList] = await Promise.all([
       countSpaceMembersFast(nextSpaceId),
-      fetchExpenses(nextSpaceId),
+      fetchExpensesForSpaceSync(nextSpaceId, nextSpaceType),
     ])
     setSpaceMemberCount(memberCount)
     api.setExpenses(sortExpenses(expenseList))
 
-    const expenseTrips = expenseList.map((expense) => expense.tripName.trim()).filter(Boolean)
+    // daily 无全量账单时仍需占位行程「日常」；旅行则从已拉账单推导
+    const expenseTrips =
+      nextSpaceType === 'daily'
+        ? [DAILY_LEDGER_TRIP_NAME]
+        : expenseList.map((expense) => expense.tripName.trim()).filter(Boolean)
     try {
       api.setSavedTrips(await ensureTrips(expenseTrips, nextSpaceId))
       try {
@@ -311,10 +320,11 @@ export function useSpaceSession({
         return
       }
       chooseSpace(nextId)
-      // 切到剩余账本时，人数和账单一起拉，避免标题人数和列表不是同一本。
+      const nextType = list.find((item) => item.id === nextId)?.spaceType ?? 'travel'
+      // 切到剩余账本时，人数和账单一起拉；daily 不走 getFullList。
       const [memberCount, expenseList] = await Promise.all([
         countSpaceMembersFast(nextId),
-        fetchExpenses(nextId),
+        fetchExpensesForSpaceSync(nextId, nextType),
       ])
       setSpaceMemberCount(memberCount)
       api.setExpenses(sortExpenses(expenseList))

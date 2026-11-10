@@ -1,0 +1,35 @@
+# pb_hooks · PocketBase 服务端扩展
+
+本目录下的 `*.pb.js` 会在 PocketBase 启动时加载（`--hooksDir=/app/pb_hooks`）。
+
+## 当前路由
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/stats/cross-space` | 跨账本总收支（按币种）+ 月度支出趋势；需登录且为账本成员 |
+
+### 查询参数
+
+- `spaceIds`（必填）：逗号分隔的账本 id
+- `startDate` / `endDate`（可选，`YYYY-MM-DD`）：缺省为近 6 个自然月至今
+
+### 响应要点
+
+- **不做汇率折算**，金额按原币种分组（如 `{ "CNY": 100, "JPY": 2000 }`）
+- 前端用本地汇率表折成基准币后再喂图表
+
+## 本地 / 自托管测试
+
+```bash
+# 1. 确保 compose 挂载了本目录，且 CMD 带 --hooksDir=/app/pb_hooks
+docker compose up -d
+
+# 2. 看日志是否加载 hooks（不应有 JS 语法错误）
+docker logs tripledger 2>&1 | head -n 80
+
+# 3. 用已登录用户的 JWT 调用（浏览器登录后从 Application → Local Storage 取）
+curl -sS -H "Authorization: Bearer <TOKEN>" \
+  "http://127.0.0.1:8090/api/stats/cross-space?spaceIds=<SPACE_ID_1>,<SPACE_ID_2>"
+```
+
+未挂载 / 旧镜像未打入 hooks 时会返回 404，前端会提示升级服务器。

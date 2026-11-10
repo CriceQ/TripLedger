@@ -14,6 +14,11 @@ import {
   type SpaceSessionTripsApi,
 } from '@/hooks/useSpaceSession'
 import { seedFromExpense } from '@/components/business/expense/expenseCopySeed'
+import {
+  DAILY_LEDGER_TRIP_NAME,
+  isDateInRange,
+  rangeThisMonth,
+} from '@/utils/dailyLedger'
 import { buildTripOverview } from '@/utils/tripOverview'
 import { ensureGlobalExchangeRates } from '@/utils/fetchExchangeRate'
 
@@ -52,8 +57,15 @@ export default function AppMain({
     tripsApiRef,
   })
 
+  const expensesSpaceType =
+    session.spaces.find((item) => item.id === session.currentSpaceId)
+      ?.spaceType === 'daily'
+      ? 'daily'
+      : 'travel'
+
   const expensesCtrl = useExpensesController({
     currentSpaceId: session.currentSpaceId,
+    spaceType: expensesSpaceType,
     spaceReady: session.spaceReady,
     bootNonce: session.bootNonce,
     onSessionExpired,
@@ -77,6 +89,7 @@ export default function AppMain({
 
   const tripsCtrl = useTripsController({
     currentSpaceId: session.currentSpaceId,
+    spaceType: expensesSpaceType,
     expenses: expensesCtrl.expenses,
     setExpenses: expensesCtrl.setExpenses,
     selectedTrip: nav.selectedTrip,
@@ -101,6 +114,28 @@ export default function AppMain({
     void ensureGlobalExchangeRates(false)
   }, [])
 
+  const ensureDailyTripRef = useRef(tripsCtrl.ensureDailyLedgerTrip)
+  ensureDailyTripRef.current = tripsCtrl.ensureDailyLedgerTrip
+
+  // 日常账本：静默确保隐藏占位行程「日常」，供 PB tripName 必填
+  useEffect(() => {
+    if (!session.spaceReady || !session.currentSpaceId) return
+    const isDaily =
+      session.spaces.find((item) => item.id === session.currentSpaceId)
+        ?.spaceType === 'daily'
+    if (!isDaily) return
+    void ensureDailyTripRef.current()
+  }, [session.spaceReady, session.currentSpaceId, session.spaces])
+
+  // 切到日常账本时收起行程详情（日常明细 Tab 直接流水，无行程卡片）
+  useEffect(() => {
+    const isDaily =
+      session.spaces.find((item) => item.id === session.currentSpaceId)
+        ?.spaceType === 'daily'
+    if (!isDaily) return
+    nav.setSelectedTrip(null)
+  }, [session.currentSpaceId, session.spaces, nav.setSelectedTrip])
+
   const inviteJoin = useInviteJoinFlow({
     enabled: session.spaceReady,
     onSpaceJoined: session.handleSpaceJoined,
@@ -118,18 +153,24 @@ export default function AppMain({
       ? 'daily'
       : 'travel'
 
-  const entryTripOverview = useMemo(
-    () =>
-      buildTripOverview(
-        expensesCtrl.expenses,
-        tripsCtrl.currentTrip,
-        currentSpaceType,
-      ),
-    [expensesCtrl.expenses, tripsCtrl.currentTrip, currentSpaceType],
-  )
+  const entryTripOverview = useMemo(() => {
+    if (currentSpaceType === 'daily') {
+      const month = rangeThisMonth()
+      const inMonth = expensesCtrl.expenses.filter((row) =>
+        isDateInRange(row.date, month),
+      )
+      return buildTripOverview(inMonth, DAILY_LEDGER_TRIP_NAME, 'daily')
+    }
+    return buildTripOverview(
+      expensesCtrl.expenses,
+      tripsCtrl.currentTrip,
+      'travel',
+    )
+  }, [expensesCtrl.expenses, tripsCtrl.currentTrip, currentSpaceType])
 
-  // 正在编辑或记一笔时不算详情页，边距和底栏留白按表单走，而不是全宽详情。
+  // 旅行行程详情才算二级页；日常占位行程名不得误藏底栏。
   const showTripDetail =
+    currentSpaceType !== 'daily' &&
     nav.activeTab === 'list' &&
     Boolean(nav.selectedTrip) &&
     !editing &&
@@ -229,6 +270,9 @@ export default function AppMain({
         onExportAll={() => {
           void expensesCtrl.handleExportExcel(expensesCtrl.expenses)
         }}
+        onExportRows={(rows) => {
+          void expensesCtrl.handleExportExcel(rows)
+        }}
         onExportTrip={(tripName) => {
           const rows = expensesCtrl.expenses.filter(
             (row) => row.tripName.trim() === tripName.trim(),
@@ -238,6 +282,11 @@ export default function AppMain({
         onImportFile={expensesCtrl.handleImportFile}
         onOpenTrip={nav.openTrip}
         onNavigateToTripDetail={(tripName) => {
+          // 日常：统计条切到明细 Tab，直接看流水/统计
+          if (currentSpaceType === 'daily') {
+            nav.openDailyLedgerFromEntry()
+            return
+          }
           nav.openTripFromEntry(tripName)
         }}
         onTabChange={nav.handleTabChange}
@@ -245,6 +294,15 @@ export default function AppMain({
         onDeleteTrip={tripsCtrl.handleDeleteTrip}
         onDeleteTrips={tripsCtrl.handleDeleteTrips}
         onRefreshTrips={tripsCtrl.refreshTrips}
+        onMergeExpenses={(rows) => {
+          // 分页/区间结果并入全局缓存，编辑删除仍可按 id 命中
+          expensesCtrl.setExpenses((current) => {
+            if (rows.length === 0) return current
+            const map = new Map(current.map((row) => [row.id, row]))
+            for (const row of rows) map.set(row.id, row)
+            return [...map.values()]
+          })
+        }}
       />
     </CurrentSpaceProvider>
   )

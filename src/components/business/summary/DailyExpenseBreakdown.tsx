@@ -19,6 +19,7 @@ import {
   type BreakdownRow,
   type TipPos,
 } from '@/components/business/summary/dailyExpenseBreakdownModel'
+import type { MoneyMode } from '@/components/business/summary/dailyHeatmapModel'
 import { getCategoryColor } from '@/config/theme'
 import {
   formatAmountWithCurrency,
@@ -35,6 +36,8 @@ type Props = {
   onSelectCategory: (category: string) => void
   /** 汇总单槽压缩：更小环 + 更少进度条 */
   compact?: boolean
+  /** 支出构成 / 收入来源 */
+  moneyMode?: MoneyMode
 }
 
 /** @description 环形图 + 图例 + Top 进度条 + 轻量气泡 */
@@ -45,7 +48,11 @@ export default function DailyExpenseBreakdown({
   currencyMode,
   onSelectCategory,
   compact = false,
+  moneyMode = 'expense',
 }: Props) {
+  const centerLabel = moneyMode === 'income' ? '总收入' : '总支出'
+  const emptyLabel =
+    moneyMode === 'income' ? '暂无收入构成' : '暂无支出构成'
   const topLimit = compact ? 4 : undefined
   const chartData = takeTopBreakdownRows(rows, topLimit).map((row) => ({
     name: row.category,
@@ -110,7 +117,7 @@ export default function DailyExpenseBreakdown({
   if (total <= 0 || chartData.length === 0) {
     return (
       <p className="mt-4 text-center text-sm font-light text-[#c4c0ba]">
-        暂无支出构成
+        {emptyLabel}
       </p>
     )
   }
@@ -207,7 +214,7 @@ export default function DailyExpenseBreakdown({
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <p className="text-[10px] font-light tracking-wide text-[#c4c0ba]">
-            总支出
+            {centerLabel}
           </p>
           <p
             className={`mt-0.5 truncate text-center font-medium tabular-nums tracking-tight text-[#1e293b] ${

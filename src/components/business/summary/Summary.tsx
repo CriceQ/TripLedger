@@ -25,7 +25,10 @@ import SummaryChart, {
   makeCustomAmountLabel,
 } from '@/components/business/summary/SummaryChart'
 import { useSummaryExport } from '@/components/business/summary/SummaryExport'
-import SummaryHeader from '@/components/business/summary/SummaryHeader'
+import SummaryHeader, {
+  EXPENSE_INSIGHT_OPTIONS,
+  INCOME_INSIGHT_OPTIONS,
+} from '@/components/business/summary/SummaryHeader'
 import SummaryListView from '@/components/business/summary/SummaryListView'
 import { useSummaryBudget } from '@/components/business/summary/useSummaryBudget'
 import { shouldShowDailyMonthInsight } from '@/components/business/summary/dailyMonthInsight'
@@ -37,6 +40,11 @@ import {
   summarizeDailyMoney,
   type ViewMode,
 } from '@/components/business/summary/summaryModel'
+import {
+  allowsDayCharts,
+  rangeThisYear,
+  type DateRange,
+} from '@/utils/dailyLedger'
 
 type SummaryProps = {
   tripName: string
@@ -53,9 +61,17 @@ type SummaryProps = {
    */
   transactionFilter?: '' | 'expense' | 'income'
   onSelectCategory: (category: string) => void
-  /** 日常热力图：按日筛选 ISO；空 = 未筛 */
+  /** 日常热力图：按日筛选 ISO；空 = 未筛（由 TripDetail 顶层持有） */
   selectedDay?: string
   onSelectDay?: (isoDay: string) => void
+  /** 构成|日历|每日|月度：由 TripDetail 顶层控制，跨 Tab 保持 */
+  insightView?: DailyInsightView
+  onInsightViewChange?: (view: DailyInsightView) => void
+  /**
+   * 全局时间范围：日常图表/流水的唯一聚合边界。
+   * 日常首页必传；未传时回落本月（兼容旧调用）。
+   */
+  dateRange?: DateRange
 }
 
 export default function Summary({
@@ -68,11 +84,20 @@ export default function Summary({
   onSelectCategory,
   selectedDay = '',
   onSelectDay,
+  insightView: insightViewProp,
+  onInsightViewChange,
+  dateRange: dateRangeProp,
 }: SummaryProps) {
   // 仅作初始值；页内 cycle 不写 localStorage，退出再进仍用设置默认
   const [viewMode, setViewMode] = useState<ViewMode>(() => loadDefaultChartType())
-  /** 日常：默认环形构成；与日历热力图单槽互斥 */
-  const [insightView, setInsightView] = useState<DailyInsightView>('pie')
+  /** 非受控兜底；日常详情由父级传入 insightView */
+  const [insightViewLocal, setInsightViewLocal] =
+    useState<DailyInsightView>('pie')
+  const insightView = insightViewProp ?? insightViewLocal
+  function setInsightView(next: DailyInsightView) {
+    if (onInsightViewChange) onInsightViewChange(next)
+    else setInsightViewLocal(next)
+  }
   const currencyMode = useCurrencyDisplayMode()
   const { currentSpace } = useCurrentSpace()
   const isDailySpace = currentSpace?.spaceType === 'daily'
@@ -146,30 +171,52 @@ export default function Summary({
   const balanceNegative = (dailyPrimary?.balance ?? 0) < 0
   const categories = primary?.byCategory ?? []
 
-  // 日常「支出构成」：始终按支出账单聚合（全部 Tab 下也不把收入算进环）
-  const expenseCompose = useMemo(() => {
-    if (!isDailySpace) return null
+  /** 构成图口径：收入 Tab 用收入；全部/支出用支出（全部不把收入混进环） */
+  const moneyMode = txFilter === 'income' ? 'income' : 'expense'
+  const moneyCompose = useMemo(() => {
+    if (!isDailySpace || !isCategoryAll) return null
     const source =
-      txFilter === 'income'
-        ? []
+      moneyMode === 'income'
+        ? filterByTransactionType(expenses, 'income')
         : txFilter === 'expense'
           ? visible
           : filterByTransactionType(expenses, 'expense')
     const scoped = subCategory
       ? source.filter((row) => row.category === subCategory)
       : source
-    const summary = summarize(scoped, 'expense')[0]
-    if (!summary || summary.total <= 0) return null
+    const summary = summarize(scoped, moneyMode)[0]
     return {
-      total: summary.total,
-      currency: summary.currency,
-      rows: summary.byCategory,
+      total: summary?.total ?? 0,
+      currency: summary?.currency ?? 'CNY',
+      rows: summary?.byCategory ?? [],
     }
-  }, [isDailySpace, txFilter, visible, expenses, subCategory])
+  }, [isDailySpace, isCategoryAll, moneyMode, txFilter, visible, expenses, subCategory])
 
-  /** 日常 + 细分类全部 + 非收入层 → 微信风环形 + 进度条 */
-  const showDailyComposition =
-    isDailySpace && isCategoryAll && txFilter !== 'income' && Boolean(expenseCompose)
+  /** 全局区间：图表聚合最高优先级边界 */
+  const dateRange = dateRangeProp ?? rangeThisYear()
+  /** 跨度 >31 天禁止日历/每日（防卡死） */
+  const dayChartsOk = allowsDayCharts(dateRange)
+  /** 日常 + 细分类「全部」：构成/日历/每日/月度单槽（含收入 Tab） */
+  const showDailyComposition = isDailySpace && isCategoryAll
+  /**
+   * 收入或长区间：无日历/每日，强制回月度（收入回构成）。
+   * 渲染前兜底，避免分段控件 value 越界。
+   */
+  const safeInsightView: DailyInsightView =
+    (moneyMode === 'income' || !dayChartsOk) &&
+    (insightView === 'heat' || insightView === 'day')
+      ? moneyMode === 'income'
+        ? 'pie'
+        : 'month'
+      : insightView
+
+  // 长区间时强制离开日历/每日 → 月度
+  useEffect(() => {
+    if (dayChartsOk) return
+    if (insightView === 'heat' || insightView === 'day') {
+      setInsightView('month')
+    }
+  }, [dayChartsOk, insightView])
 
   const chartAmountLabel = useMemo(
     () => makeCustomAmountLabel(primaryCurrency, currencyMode),
@@ -206,13 +253,16 @@ export default function Summary({
       return formatBaseApprox(incomeBase - expenseBase, baseCurrency, currencyMode)
     }
     const total = sumToBase(
-      filterByTransactionType(visible, 'expense'),
+      filterByTransactionType(
+        visible,
+        moneyMode === 'income' ? 'income' : 'expense',
+      ),
       baseCurrency,
       rates,
     )
     if (total == null) return null
     return formatBaseApprox(total, baseCurrency, currencyMode)
-  }, [visible, baseCurrency, rates, currencyMode, showDailyBalance])
+  }, [visible, baseCurrency, rates, currencyMode, showDailyBalance, moneyMode])
 
   // 切到具体细分类时图表无意义，强制回到文字列表，并隐藏切换钮
   useEffect(() => {
@@ -276,13 +326,23 @@ export default function Summary({
           onCycleViewMode={cycleViewMode}
           /** 日常构成视图固定单槽，隐藏 list/pie/line 切换 */
           hideViewToggle={showDailyComposition}
-          insightView={showDailyComposition ? insightView : undefined}
+          insightView={showDailyComposition ? safeInsightView : undefined}
+          insightOptions={
+            moneyMode === 'income' || !dayChartsOk
+              ? INCOME_INSIGHT_OPTIONS
+              : EXPENSE_INSIGHT_OPTIONS
+          }
           onInsightViewChange={
             showDailyComposition
               ? (next) => {
                   setInsightView(next)
-                  // 离开日历时清掉按日筛选，避免列表仍被锁在某天
-                  if (next === 'pie' && selectedDay && onSelectDay) {
+                  // 离开日历/每日时清掉按日筛选
+                  if (
+                    next !== 'heat' &&
+                    next !== 'day' &&
+                    selectedDay &&
+                    onSelectDay
+                  ) {
                     onSelectDay(selectedDay)
                   }
                 }
@@ -292,7 +352,7 @@ export default function Summary({
             showDailyBalance
               ? '本月结余'
               : showDailyIncomeHero
-                ? '总收入'
+                ? '本月总收入'
                 : txFilter === 'expense' && isCategoryAll
                   ? '总支出'
                   : subCategory
@@ -361,17 +421,27 @@ export default function Summary({
             />
           ) : null}
 
-          {showDailyComposition && expenseCompose ? (
+          {showDailyComposition ? (
             <DailyInsightPanel
-              view={insightView}
-              rows={expenseCompose.rows}
-              total={expenseCompose.total}
-              currency={expenseCompose.currency}
+              view={safeInsightView}
+              rows={moneyCompose?.rows ?? []}
+              total={moneyCompose?.total ?? 0}
+              currency={moneyCompose?.currency ?? primaryCurrency}
               currencyMode={currencyMode}
               onSelectCategory={onSelectCategory}
-              expenses={expenses}
+              expenses={
+                moneyMode === 'income'
+                  ? filterByTransactionType(expenses, 'income')
+                  : filterByTransactionType(expenses, 'expense')
+              }
+              ledgerExpenses={
+                // 与流水同一套区间账单，禁止再用未过滤全量
+                expenses
+              }
+              dateRange={dateRange}
               selectedDay={selectedDay}
               onSelectDay={onSelectDay ?? (() => undefined)}
+              moneyMode={moneyMode}
             />
           ) : (
             <>
@@ -404,7 +474,10 @@ export default function Summary({
             </p>
           ) : null}
 
-          {showDailyTip ? (
+          {/* 每日/月度视图自带脚注，避免与图表打架 */}
+          {showDailyTip &&
+          safeInsightView !== 'month' &&
+          safeInsightView !== 'day' ? (
             <div className="mt-3">
               <DailyMonthTip
                 tripName={tripName}

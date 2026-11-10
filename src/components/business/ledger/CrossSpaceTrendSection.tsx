@@ -1,5 +1,5 @@
 /**
- * @file 跨账本分类花销对比折线（无交互点，马卡龙同色）
+ * @file 跨账本月度支出趋势折线（无交互点，马卡龙同色）
  */
 import {
   CartesianGrid,
@@ -32,14 +32,14 @@ function formatAxisAmount(value: number): string {
   return String(Math.round(n))
 }
 
-/** 多账本 × 六分类平滑折线；账本 >3 时降透明度减轻交织 */
+/** 多账本 × 近半年按月平滑折线；账本 >3 时降透明度减轻交织 */
 export default function CrossSpaceTrendSection({ trend, series }: Props) {
   const strokeOpacity = series.length > 3 ? 0.7 : 0.95
 
   return (
     <section className="px-1 pt-4">
       <p className="mb-2 text-center text-[11px] font-light text-[#9ca3af]">
-        各账本分类花销对比
+        各账本月度支出趋势
       </p>
       <div className="pointer-events-none h-[220px] w-full select-none [-webkit-tap-highlight-color:transparent] [&_svg]:outline-none">
         <ResponsiveContainer width="100%" height="100%">
@@ -53,11 +53,11 @@ export default function CrossSpaceTrendSection({ trend, series }: Props) {
               strokeWidth={1}
             />
             <XAxis
-              dataKey="category"
+              dataKey="label"
               tick={{ fill: '#c4c0ba', fontSize: 11 }}
               axisLine={false}
               tickLine={false}
-              interval={0}
+              interval="preserveStartEnd"
               dy={4}
             />
             <YAxis

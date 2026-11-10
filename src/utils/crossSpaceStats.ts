@@ -1,10 +1,9 @@
 /**
- * @file 跨账本全局统计纯聚合
+ * @file 跨账本全局统计 · 前端折算
  * @description
- * 将近半年多账本账单折算到基准币：环形按账本占比，折线按固定六分类透视。
- * 颜色按账本顺序循环马卡龙色，pie / line / legend 共用同一绑定。
+ * 服务端已按币种聚合；此处仅用本地汇率表折成基准币，生成环形图与月度折线数据。
  */
-import { CATEGORIES, type Category, type Expense } from '@/types'
+import type { CrossSpaceServerPayload } from '@/api/stats/crossSpace'
 import { convertToBase } from '@/utils/fx'
 
 /** 马卡龙色板：与分类图同系，按账本下标循环 */
@@ -16,12 +15,6 @@ export const CROSS_SPACE_COLORS = [
   '#fef08a',
   '#e2e8f0',
 ] as const
-
-export type SpaceExpenseBundle = {
-  spaceId: string
-  name: string
-  expenses: Expense[]
-}
 
 export type CrossSpaceSeries = {
   spaceId: string
@@ -37,16 +30,17 @@ export type CrossSpacePieRow = {
   color: string
 }
 
-/** 折线行：category 为 X 轴，其余键为 spaceId → 金额 */
+/** 折线行：month 为 X 轴文案，其余键为 spaceId → 金额 */
 export type CrossSpaceTrendRow = {
-  category: string
+  month: string
+  label: string
 } & Record<string, string | number>
 
 export type CrossSpaceStatsResult = {
   pie: CrossSpacePieRow[]
   trend: CrossSpaceTrendRow[]
   series: CrossSpaceSeries[]
-  /** 各账本折算后合计（基准币） */
+  /** 各账本支出折算后合计（基准币） */
   grandTotal: number
   skippedMissingRate: boolean
   isEmpty: boolean
@@ -67,57 +61,95 @@ function colorAt(index: number): string {
   return CROSS_SPACE_COLORS[index % CROSS_SPACE_COLORS.length]
 }
 
-function resolveCategory(raw: string): Category {
-  return (CATEGORIES as readonly string[]).includes(raw)
-    ? (raw as Category)
-    : '其他'
+/**
+ * @description 按币种 map 折算到基准币；缺任一汇率则跳过该币种并打标
+ */
+export function sumCurrencyMapToBase(
+  byCurrency: Record<string, number> | null | undefined,
+  baseCurrency: string,
+  rates: Record<string, number>,
+): { total: number; skipped: boolean } {
+  let total = 0
+  let skipped = false
+  if (!byCurrency) return { total: 0, skipped: false }
+  for (const [code, amount] of Object.entries(byCurrency)) {
+    const n = Number(amount)
+    if (!Number.isFinite(n) || n === 0) continue
+    const converted = convertToBase(n, code, baseCurrency, rates)
+    if (converted == null) {
+      skipped = true
+      continue
+    }
+    total += converted
+  }
+  return { total, skipped }
+}
+
+/** @description YYYY-MM → `5月` / `26年5月` */
+export function formatTrendMonthLabel(monthKey: string, now = new Date()): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(monthKey)
+  if (!match) return monthKey
+  const year = Number(match[1])
+  const month = Number(match[2])
+  if (year === now.getFullYear()) return `${month}月`
+  return `${String(year).slice(2)}年${month}月`
 }
 
 /**
- * @description 多账本账单 → 环形占比 + 按分类透视；缺汇率的笔跳过并打标
+ * @description 生成连续月份键（含起止月），填补无账单的空月
  */
-export function aggregateCrossSpaceStats(
-  bundles: SpaceExpenseBundle[],
+export function enumerateMonthKeys(startDate: string, endDate: string): string[] {
+  const start = startDate.slice(0, 7)
+  const end = endDate.slice(0, 7)
+  if (!/^\d{4}-\d{2}$/.test(start) || !/^\d{4}-\d{2}$/.test(end)) return []
+  const out: string[] = []
+  let [y, m] = start.split('-').map(Number)
+  const [ey, em] = end.split('-').map(Number)
+  while (y < ey || (y === ey && m <= em)) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`)
+    m += 1
+    if (m > 12) {
+      m = 1
+      y += 1
+    }
+    if (out.length > 36) break
+  }
+  return out
+}
+
+export type SpaceMeta = { spaceId: string; name: string }
+
+/**
+ * @description 服务端聚合 JSON + 汇率 → 环形占比 + 月度折线
+ */
+export function aggregateCrossSpaceFromServer(
+  payload: CrossSpaceServerPayload,
+  metas: SpaceMeta[],
   baseCurrency: string,
   rates: Record<string, number>,
 ): CrossSpaceStatsResult {
-  const series: CrossSpaceSeries[] = bundles.map((bundle, index) => ({
-    spaceId: bundle.spaceId,
-    name: bundle.name,
+  const metaById = new Map(metas.map((item) => [item.spaceId, item.name]))
+  const orderedIds = metas.map((item) => item.spaceId)
+  const rowById = new Map(payload.spaces.map((row) => [row.spaceId, row]))
+
+  const series: CrossSpaceSeries[] = orderedIds.map((spaceId, index) => ({
+    spaceId,
+    name: metaById.get(spaceId) || spaceId,
     color: colorAt(index),
   }))
 
   let skippedMissingRate = false
   const totals = new Map<string, number>()
-  /** category → spaceId → amount */
-  const byCategory = new Map<Category, Map<string, number>>()
-  for (const category of CATEGORIES) {
-    byCategory.set(category, new Map())
-  }
 
-  for (const bundle of bundles) {
-    let spaceTotal = 0
-    for (const expense of bundle.expenses) {
-      const converted = convertToBase(
-        expense.amount,
-        expense.currency,
-        baseCurrency,
-        rates,
-      )
-      if (converted == null) {
-        skippedMissingRate = true
-        continue
-      }
-      spaceTotal += converted
-      const category = resolveCategory(String(expense.category ?? ''))
-      const bucket = byCategory.get(category)
-      if (!bucket) continue
-      bucket.set(
-        bundle.spaceId,
-        (bucket.get(bundle.spaceId) ?? 0) + converted,
-      )
-    }
-    totals.set(bundle.spaceId, spaceTotal)
+  for (const item of series) {
+    const row = rowById.get(item.spaceId)
+    const { total, skipped } = sumCurrencyMapToBase(
+      row?.expenseByCurrency,
+      baseCurrency,
+      rates,
+    )
+    if (skipped) skippedMissingRate = true
+    totals.set(item.spaceId, total)
   }
 
   const grand = [...totals.values()].reduce((sum, n) => sum + n, 0)
@@ -132,9 +164,28 @@ export function aggregateCrossSpaceStats(
     }
   })
 
-  const trend: CrossSpaceTrendRow[] = CATEGORIES.map((category) => {
-    const row: CrossSpaceTrendRow = { category }
-    const bucket = byCategory.get(category)
+  const monthKeys = enumerateMonthKeys(payload.startDate, payload.endDate)
+  const monthMaps = new Map<string, Map<string, number>>()
+  for (const item of series) {
+    const row = rowById.get(item.spaceId)
+    for (const bucket of row?.monthlyExpense ?? []) {
+      const { total, skipped } = sumCurrencyMapToBase(
+        bucket.byCurrency,
+        baseCurrency,
+        rates,
+      )
+      if (skipped) skippedMissingRate = true
+      if (!monthMaps.has(bucket.month)) monthMaps.set(bucket.month, new Map())
+      monthMaps.get(bucket.month)!.set(item.spaceId, total)
+    }
+  }
+
+  const trend: CrossSpaceTrendRow[] = monthKeys.map((month) => {
+    const row: CrossSpaceTrendRow = {
+      month,
+      label: formatTrendMonthLabel(month),
+    }
+    const bucket = monthMaps.get(month)
     for (const item of series) {
       row[item.spaceId] = bucket?.get(item.spaceId) ?? 0
     }

@@ -22,6 +22,7 @@ import { exportExpensesToExcel, parseSpreadsheetFile } from '@/utils/io/excel'
 import type { Category, Expense, TransactionType } from '@/types'
 import { CATEGORIES } from '@/types'
 import { sortExpenses } from '@/utils/tripOverview'
+import { DAILY_LEDGER_TRIP_NAME } from '@/utils/dailyLedger'
 import {
   expenseProtectedToast,
   expenseProtectVerifyFailToast,
@@ -32,6 +33,7 @@ import type { UseExpensesControllerArgs } from '@/hooks/expense/types'
 type UseExpenseMutationsArgs = Pick<
   UseExpensesControllerArgs,
   | 'currentSpaceId'
+  | 'spaceType'
   | 'onSessionExpired'
   | 'editingId'
   | 'selectedTrip'
@@ -49,11 +51,21 @@ type UseExpenseMutationsArgs = Pick<
   setExpenses: Dispatch<SetStateAction<Expense[]>>
 }
 
+/** @description 收起键盘并复位滚动，避免 Android WebView 缩放残留导致整页缩进 */
+function blurActiveAndResetScroll() {
+  const active = document.activeElement
+  if (active instanceof HTMLElement) active.blur()
+  window.scrollTo({ top: 0 })
+  document.documentElement.scrollTop = 0
+  document.body.scrollTop = 0
+}
+
 /**
  * @description 账单增删改、导入导出与编辑入口；依赖 sync 提供的 expenses 状态。
  */
 export function useExpenseMutations({
   currentSpaceId,
+  spaceType,
   onSessionExpired,
   editingId,
   selectedTrip,
@@ -235,10 +247,15 @@ export function useExpenseMutations({
       )
       setEditingId(null)
       setListComposer(false)
-      const trip = next.tripName.trim()
-      if (trip) setSelectedTrip(trip)
+      // 日常账本无行程详情：禁止写入 selectedTrip，否则返回后壳层 unlock 导致整页缩进
+      if (spaceType !== 'daily') {
+        const trip = next.tripName.trim()
+        if (trip) setSelectedTrip(trip)
+      } else {
+        setSelectedTrip(null)
+      }
       setActiveTab('list')
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      blurActiveAndResetScroll()
       showToast('已更新本地暂存')
       return
     }
@@ -249,10 +266,14 @@ export function useExpenseMutations({
       )
       setEditingId(null)
       setListComposer(false)
-      const trip = updated.tripName.trim()
-      if (trip) setSelectedTrip(trip)
+      if (spaceType !== 'daily') {
+        const trip = updated.tripName.trim()
+        if (trip) setSelectedTrip(trip)
+      } else {
+        setSelectedTrip(null)
+      }
       setActiveTab('list')
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      blurActiveAndResetScroll()
       showToast('已保存修改')
     } catch (error) {
       // 更新失败留在编辑页，只提示。非 Error 抛出时也要有文案，避免 toast 空白。
@@ -348,7 +369,8 @@ export function useExpenseMutations({
     editGuardBusyRef.current = true
     try {
       if (!(await guardProtectedMutation(expense))) return
-      if (expense.tripName.trim()) {
+      // 日常：不写入 selectedTrip，避免返回明细后壳层误判「有行程」而 unlock 滚动
+      if (spaceType !== 'daily' && expense.tripName.trim()) {
         setSelectedTrip(expense.tripName.trim())
       }
       setListComposer(false)
@@ -368,7 +390,12 @@ export function useExpenseMutations({
    * @param transactionType 日常账本「+ 支出 / + 收入」预选。
    */
   function handleAddToTrip(category?: string, transactionType?: TransactionType) {
-    if (!selectedTrip) return
+    // 旅行详情必有 selectedTrip；日常只用隐藏占位名，且不写入 selectedTrip
+    const trip =
+      spaceType === 'daily'
+        ? DAILY_LEDGER_TRIP_NAME
+        : selectedTrip?.trim() || ''
+    if (!trip) return
     const preferred =
       category && (CATEGORIES as readonly string[]).includes(category)
         ? (category as Category)
@@ -380,10 +407,14 @@ export function useExpenseMutations({
         : null,
     )
     setEditingId(null)
-    chooseTrip(selectedTrip)
+    if (spaceType === 'daily') {
+      setSelectedTrip(null)
+    } else {
+      chooseTrip(trip)
+    }
     setListComposer(true)
     setActiveTab('list')
-    window.scrollTo({ top: 0 })
+    blurActiveAndResetScroll()
   }
 
   /**
@@ -393,14 +424,15 @@ export function useExpenseMutations({
     const ok = await addExpense(draft)
     if (!ok) return
     setListComposer(false)
+    if (spaceType === 'daily') setSelectedTrip(null)
     setActiveTab('list')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    blurActiveAndResetScroll()
   }
 
-  /** 导出给定账单。取消选择或关掉分享框时静默返回。 */
+  /** 导出给定账单。日常/旅行走不同表头；取消分享时静默返回。 */
   async function handleExportExcel(list: Expense[]) {
     try {
-      const result = await exportExpensesToExcel(list)
+      const result = await exportExpensesToExcel(list, spaceType)
       if (result === 'cancelled') return
       if (result === 'web') showToast('已开始下载')
       else if (result === 'shared') showToast('已打开系统分享')
@@ -413,7 +445,8 @@ export function useExpenseMutations({
   }
 
   /**
-   * 把表格导入当前账本：先确保行程，再逐笔创建。没有账本时不解析文件。
+   * 把表格导入当前账本。
+   * 旅行：先 ensureTrips 再入库；日常：只确保隐藏占位「日常」，绝不按表内行程建 Trip。
    */
   function handleImportFile(file: File) {
     if (!currentSpaceId) {
@@ -421,10 +454,13 @@ export function useExpenseMutations({
       return
     }
     const spaceId = currentSpaceId
-    // 不阻塞点击处理；解析和 PocketBase 写入都在异步里，失败由 catch 提示，避免未处理的 rejection。
+    const importSpaceType = spaceType
     void (async () => {
       try {
-        const { drafts, skipped } = await parseSpreadsheetFile(file)
+        const { drafts, skipped } = await parseSpreadsheetFile(
+          file,
+          importSpaceType,
+        )
         if (drafts.length === 0) {
           showToast(
             skipped > 0
@@ -434,26 +470,38 @@ export function useExpenseMutations({
           return
         }
 
-        const tripNames = [
-          ...new Set(drafts.map((draft) => draft.tripName.trim()).filter(Boolean)),
-        ]
-        const ensured = await ensureTrips(tripNames, spaceId)
-        setSavedTrips((current) => {
-          const merged = new Set([...current, ...ensured, ...tripNames])
-          return [...merged]
-        })
+        if (importSpaceType === 'daily') {
+          // 日常：全部挂到隐藏占位行程，不读表内行程名
+          await ensureTrip(DAILY_LEDGER_TRIP_NAME, spaceId)
+          setSavedTrips((current) => {
+            if (current.includes(DAILY_LEDGER_TRIP_NAME)) return current
+            return [...current, DAILY_LEDGER_TRIP_NAME]
+          })
+        } else {
+          const tripNames = [
+            ...new Set(
+              drafts.map((draft) => draft.tripName.trim()).filter(Boolean),
+            ),
+          ]
+          const ensured = await ensureTrips(tripNames, spaceId)
+          setSavedTrips((current) => {
+            const merged = new Set([...current, ...ensured, ...tripNames])
+            return [...merged]
+          })
+        }
 
         const created = await Promise.all(
           drafts.map((draft) => createExpense(draft, spaceId)),
         )
         const createdIds = new Set(created.map((item) => item.id))
-        // 实时订阅可能已经把这些新建记录推进列表。这里按 id 换掉旧的，避免一次导入在界面上出现两份。
         setExpenses((prev) =>
-          sortExpenses([...prev.filter((item) => !createdIds.has(item.id)), ...created]),
+          sortExpenses([
+            ...prev.filter((item) => !createdIds.has(item.id)),
+            ...created,
+          ]),
         )
         showToast(`成功导入 ${created.length} 笔，跳过 ${skipped} 笔无效数据`)
       } catch (error) {
-        // 解析或批量创建抛错时只提示，不把异常抛到渲染树。非 Error 抛出用兜底文案。
         showToast(error instanceof Error ? error.message : '导入失败')
       }
     })()

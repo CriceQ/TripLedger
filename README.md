@@ -80,6 +80,7 @@ services:
       - "8090:8090"
     volumes:
       - ./pb_data:/pb_data
+      - ./pb_hooks:/app/pb_hooks
 ```
 
 同目录 `.env`（可复制仓库内 `.env.server.example`）：

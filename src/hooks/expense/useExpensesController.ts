@@ -14,6 +14,7 @@ export type { UseExpensesControllerArgs } from '@/hooks/expense/types'
 export function useExpensesController(args: UseExpensesControllerArgs) {
   const sync = useExpenseSync({
     currentSpaceId: args.currentSpaceId,
+    spaceType: args.spaceType,
     spaceReady: args.spaceReady,
     bootNonce: args.bootNonce,
     onSessionExpired: args.onSessionExpired,
@@ -28,6 +29,7 @@ export function useExpensesController(args: UseExpensesControllerArgs) {
 
   const mutations = useExpenseMutations({
     currentSpaceId: args.currentSpaceId,
+    spaceType: args.spaceType,
     onSessionExpired: args.onSessionExpired,
     editingId: args.editingId,
     selectedTrip: args.selectedTrip,

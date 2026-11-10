@@ -2,7 +2,12 @@
  * @file 账单同步：首拉、Realtime 订阅、离线 pending 合并与补传
  */
 import { useEffect, useRef, useState } from 'react'
-import { createExpense, fetchExpenses, toExpense } from '@/api/expenses'
+import {
+  createExpense,
+  fetchExpensesForSpaceSync,
+  toExpense,
+} from '@/api/expenses'
+import { DAILY_LEDGER_TRIP_NAME } from '@/utils/dailyLedger'
 import {
   loadPendingExpenses,
   mergeExpensesWithPending,
@@ -27,6 +32,7 @@ import type { UseExpensesControllerArgs } from '@/hooks/expense/types'
 type UseExpenseSyncArgs = Pick<
   UseExpensesControllerArgs,
   | 'currentSpaceId'
+  | 'spaceType'
   | 'spaceReady'
   | 'bootNonce'
   | 'onSessionExpired'
@@ -44,6 +50,7 @@ type UseExpenseSyncArgs = Pick<
  */
 export function useExpenseSync({
   currentSpaceId,
+  spaceType,
   spaceReady,
   bootNonce,
   onSessionExpired,
@@ -78,9 +85,14 @@ export function useExpenseSync({
       setTripCreated({})
       try {
         const localTrips = takeLocalTripNamesForMigration()
-        // 15000ms：首屏账单拉取的超时上限，比账本初始化更宽，因为列表可能更大。
+        /**
+         * 日常账本：禁止 getFullList 整本拉取。
+         * 流水走 useDailyFlowExpenses 分页；统计走区间拉取；此处只合并 pending + 占位行程。
+         */
+        const isDaily = spaceType === 'daily'
+        // 15000ms：首屏账单拉取超时；daily 门面直接返回 []，不会打 getFullList。
         const list = await withTimeout(
-          fetchExpenses(spaceId),
+          fetchExpensesForSpaceSync(spaceId, spaceType),
           15000,
           '账单同步超时',
         )
@@ -98,7 +110,9 @@ export function useExpenseSync({
         const expenseTrips = list
           .map((expense) => expense.tripName.trim())
           .filter(Boolean)
-        const seed = [...new Set([...localTrips, ...expenseTrips])]
+        const seed = isDaily
+          ? [...new Set([...localTrips, DAILY_LEDGER_TRIP_NAME, ...expenseTrips])]
+          : [...new Set([...localTrips, ...expenseTrips])]
         if (seed.length === 0) {
           setSavedTrips([])
           setTripBudgets({})
@@ -285,7 +299,7 @@ export function useExpenseSync({
       unsubExpenses?.()
       unsubTrips?.()
     }
-  }, [currentSpaceId, spaceReady, bootNonce, onSessionExpired])
+  }, [currentSpaceId, spaceType, spaceReady, bootNonce, onSessionExpired])
 
   /**
    * 把本地 pending 逐笔补传到对应账本。单笔失败留在队列，不中断其余笔。
@@ -329,13 +343,27 @@ export function useExpenseSync({
 
       if (currentSpaceId) {
         try {
-          // 15000ms：补传成功后重拉，用服务端结果替换内存，再并上仍未传完的 pending。
-          const list = await withTimeout(
-            fetchExpenses(currentSpaceId),
-            15000,
-            '账单同步超时',
-          )
-          setExpenses(sortExpenses(mergeExpensesWithPending(list, currentSpaceId)))
+          // 日常：禁止补传后 getFullList；只把剩余 pending 并回内存（已上传的由 Realtime/流水分页可见）。
+          // 旅行：重拉整本，用服务端结果替换内存，再并上仍未传完的 pending。
+          if (spaceType === 'daily') {
+            setExpenses((current) =>
+              sortExpenses(
+                mergeExpensesWithPending(
+                  current.filter((item) => !item.isPending),
+                  currentSpaceId,
+                ),
+              ),
+            )
+          } else {
+            const list = await withTimeout(
+              fetchExpensesForSpaceSync(currentSpaceId, spaceType),
+              15000,
+              '账单同步超时',
+            )
+            setExpenses(
+              sortExpenses(mergeExpensesWithPending(list, currentSpaceId)),
+            )
+          }
         } catch {
           // 重拉失败时，用内存里已非 pending 的记录再并一次本地队列，避免刚传上去的仍显示成暂存，或把剩余暂存弄丢。
           setExpenses((current) =>

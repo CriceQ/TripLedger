@@ -1,16 +1,28 @@
 /**
  * @file 汇总卡顶栏：标题、笔数、视图 / 图表切换
- * @description 日常构成视图用分段切换「构成|日历」；排序已移出本卡。
+ * @description
+ * 支出/全部：构成|日历|每日|月度；收入：仅构成|月度。
  */
 import type { DailyInsightView } from '@/components/business/summary/DailyInsightPanel'
 import ViewModeIcon from '@/components/business/summary/ViewModeIcon'
 import type { ViewMode } from '@/components/business/summary/summaryModel'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 
-const INSIGHT_OPTIONS = [
+/** 全部 / 支出：四档 */
+export const EXPENSE_INSIGHT_OPTIONS = [
   { value: 'pie', label: '构成' },
   { value: 'heat', label: '日历' },
+  { value: 'day', label: '每日' },
+  { value: 'month', label: '月度' },
 ] as const
+
+/** 收入：无日历 / 每日 */
+export const INCOME_INSIGHT_OPTIONS = [
+  { value: 'pie', label: '构成' },
+  { value: 'month', label: '月度' },
+] as const
+
+type InsightOption = { value: DailyInsightView; label: string }
 
 type SummaryHeaderProps = {
   selectedCategory: string
@@ -25,6 +37,8 @@ type SummaryHeaderProps = {
   /** 日常：环形 / 日历单槽 */
   insightView?: DailyInsightView
   onInsightViewChange?: (view: DailyInsightView) => void
+  /** 收入仅两档；默认四档 */
+  insightOptions?: readonly InsightOption[]
 }
 
 export default function SummaryHeader({
@@ -37,6 +51,7 @@ export default function SummaryHeader({
   hideViewToggle = false,
   insightView,
   onInsightViewChange,
+  insightOptions = EXPENSE_INSIGHT_OPTIONS,
 }: SummaryHeaderProps) {
   return (
     <div className="flex items-center justify-between gap-2">
@@ -49,12 +64,11 @@ export default function SummaryHeader({
         <span className="rounded-full bg-[#f3f4f6] px-2 py-0.5 text-[10px] font-light text-[#9ca3af]">
           共 {totalCount} 笔
         </span>
-        {/* 日常：清晰分段「构成 | 日历」 */}
         {insightView && onInsightViewChange ? (
           <SegmentedControl
             compact
             ariaLabel="切换图表"
-            options={INSIGHT_OPTIONS}
+            options={insightOptions}
             value={insightView}
             onChange={onInsightViewChange}
           />

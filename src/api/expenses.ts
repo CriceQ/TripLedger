@@ -137,10 +137,160 @@ function toPayload(draft: ExpenseDraft, spaceId: string, createdById?: string) {
   return payload
 }
 
+/** 日常流水默认每页条数（微信式跨月瀑布：单次 30 条） */
+export const EXPENSE_PAGE_SIZE = 30
+
+/** 列表 expand / fields：与全量拉取保持一致，避免分页页与缓存字段不一致 */
+const EXPENSE_LIST_EXPAND = 'createdBy'
+const EXPENSE_LIST_FIELDS =
+  '*,expand.createdBy.id,expand.createdBy.name,expand.createdBy.email,expand.createdBy.protectMyExpenses'
+
+export type FetchExpensesPageOpts = {
+  /** 1-based 页码 */
+  page: number
+  /** 每页条数；默认 EXPENSE_PAGE_SIZE，调用方应限制在 20–30 */
+  perPage?: number
+  /** 含当日：YYYY-MM-DD */
+  dateStart?: string
+  /** 含当日：YYYY-MM-DD */
+  dateEnd?: string
+  /** 仅支出 / 仅收入；不传则不限 */
+  transactionType?: TransactionType
+  /** 精确分类名；不传则不限 */
+  category?: string
+  requestKey?: string | null
+}
+
+export type ExpensesPageResult = {
+  items: Expense[]
+  page: number
+  perPage: number
+  totalItems: number
+  totalPages: number
+}
+
+/**
+ * @description 组装 expenses 过滤表达式（space 必选；日期/收支/分类可选）
+ */
+function buildExpenseFilter(
+  spaceId: string,
+  opts?: {
+    dateStart?: string
+    dateEnd?: string
+    transactionType?: TransactionType
+    category?: string
+    since?: string
+  },
+): string {
+  const parts = [`space = "${spaceId}"`]
+  const since = String(opts?.since ?? '').trim()
+  const dateStart = String(opts?.dateStart ?? '').trim()
+  const dateEnd = String(opts?.dateEnd ?? '').trim()
+  if (since) {
+    parts.push(`date >= "${since}"`)
+  } else {
+    if (dateStart) parts.push(`date >= "${dateStart}"`)
+    if (dateEnd) parts.push(`date <= "${dateEnd}"`)
+  }
+  if (opts?.transactionType === 'expense' || opts?.transactionType === 'income') {
+    parts.push(`transactionType = "${opts.transactionType}"`)
+  }
+  const category = String(opts?.category ?? '').trim()
+  if (category) {
+    parts.push(`category = "${category.replace(/"/g, '\\"')}"`)
+  }
+  return parts.join(' && ')
+}
+
+/**
+ * @description
+ * 按页拉取账单（PocketBase getList）。日常流水禁止用 getFullList 拉整本账本。
+ * @returns 当前页 items + 分页元数据（totalItems / totalPages）
+ */
+export async function fetchExpensesPage(
+  spaceId: string,
+  opts: FetchExpensesPageOpts,
+): Promise<ExpensesPageResult> {
+  const id = spaceId.trim()
+  const page = Math.max(1, Math.floor(opts.page) || 1)
+  // 硬夹在 20–30，防止误传过大 perPage 打穿服务端
+  const rawPer = Math.floor(opts.perPage ?? EXPENSE_PAGE_SIZE) || EXPENSE_PAGE_SIZE
+  const perPage = Math.min(30, Math.max(20, rawPer))
+  if (!id) {
+    return { items: [], page, perPage, totalItems: 0, totalPages: 0 }
+  }
+  const filter = buildExpenseFilter(id, {
+    dateStart: opts.dateStart,
+    dateEnd: opts.dateEnd,
+    transactionType: opts.transactionType,
+    category: opts.category,
+  })
+  const result = await pb.collection('expenses').getList(page, perPage, {
+    filter,
+    sort: '-date,-time',
+    expand: EXPENSE_LIST_EXPAND,
+    fields: EXPENSE_LIST_FIELDS,
+    requestKey:
+      opts && 'requestKey' in opts
+        ? opts.requestKey
+        : `expenses:page:${id}:${page}:${perPage}`,
+  })
+  return {
+    items: result.items.map(toExpense),
+    page: result.page,
+    perPage: result.perPage,
+    totalItems: result.totalItems,
+    totalPages: result.totalPages,
+  }
+}
+
+/**
+ * @description
+ * 按日期闭区间拉取账单（仍用 getFullList，但 filter 限定区间，禁止无日期整本拉取）。
+ * 供统计 Tab / 导出当月使用；日常流水列表请用 fetchExpensesPage。
+ */
+export async function fetchExpensesInRange(
+  spaceId: string,
+  opts: {
+    dateStart: string
+    dateEnd: string
+    transactionType?: TransactionType
+    category?: string
+    requestKey?: string | null
+  },
+): Promise<Expense[]> {
+  const id = spaceId.trim()
+  const dateStart = String(opts.dateStart ?? '').trim()
+  const dateEnd = String(opts.dateEnd ?? '').trim()
+  if (!id || !dateStart || !dateEnd) return []
+  const filter = buildExpenseFilter(id, {
+    dateStart,
+    dateEnd,
+    transactionType: opts.transactionType,
+    category: opts.category,
+  })
+  const records = await pb.collection('expenses').getFullList({
+    filter,
+    sort: '-date,-time',
+    batch: 100,
+    expand: EXPENSE_LIST_EXPAND,
+    fields: EXPENSE_LIST_FIELDS,
+    requestKey:
+      opts && 'requestKey' in opts
+        ? opts.requestKey
+        : `expenses:range:${id}:${dateStart}:${dateEnd}`,
+  })
+  return records.map(toExpense)
+}
+
 /**
  * @description
  * 拉取某账本全部账单。使用 getFullList + batch:100，避免一次性超大响应在移动 WebView 上 OOM；
  * requestKey 按 space 隔离，减少并发切换账本时的串结果。
+ *
+ * **严禁**用于日常账本（daily）的刷新/补传/会话同步——日常必须走
+ * `fetchExpensesPage` / `fetchExpensesInRange` / `fetchExpensesForSpaceSync`。
+ *
  * @param spaceId 账本 id；空则直接返回 []（防未选账本误拉全库）
  * @param opts.requestKey 传 `null` 关闭 autoCancel（下拉刷新用）
  * @returns 按日期/时间倒序的 Expense 列表
@@ -154,21 +304,33 @@ export async function fetchExpenses(
   if (!id) return []
   const since = String(opts?.since ?? '').trim()
   // since 为 YYYY-MM-DD：仅拉该日起账单，跨账本统计减流量
-  const filter = since
-    ? `space = "${id}" && date >= "${since}"`
-    : `space = "${id}"`
+  const filter = buildExpenseFilter(id, { since: since || undefined })
   // 分页批量拉取，比单次巨型 getFullList 在手机 WebView 上更稳
   const records = await pb.collection('expenses').getFullList({
     filter,
     sort: '-date,-time',
     // 每批 100 条：兼顾请求次数与单包体积
     batch: 100,
-    expand: 'createdBy',
-    fields:
-      '*,expand.createdBy.id,expand.createdBy.name,expand.createdBy.email,expand.createdBy.protectMyExpenses',
+    expand: EXPENSE_LIST_EXPAND,
+    fields: EXPENSE_LIST_FIELDS,
     requestKey: opts && 'requestKey' in opts ? opts.requestKey : `expenses:${id}`,
   })
   return records.map(toExpense)
+}
+
+/**
+ * @description
+ * 会话/补传/下拉刷新用的「同步拉取」门面：
+ * - daily → 直接 []（禁止 getFullList；明细由流水分页 / 统计区间负责）
+ * - travel → `fetchExpenses` 整本
+ */
+export async function fetchExpensesForSpaceSync(
+  spaceId: string,
+  spaceType: string | null | undefined,
+  opts?: { requestKey?: string | null },
+): Promise<Expense[]> {
+  if (String(spaceType ?? '').trim() === 'daily') return []
+  return fetchExpenses(spaceId, opts)
 }
 
 /**

@@ -1,14 +1,17 @@
 /**
  * @file 日常账本 · 单月日历热力图数据
- * @description 按天聚合支出；极淡薄荷绿色阶与日历格子生成。
+ * @description 按天聚合支出或收入；极淡薄荷绿色阶与日历格子生成。
  */
 import type { Expense } from '@/types'
 import { filterByTransactionType } from '@/components/business/summary/summaryModel'
 
+/** 热力 / 每日 / 构成：支出或收入口径 */
+export type MoneyMode = 'expense' | 'income'
+
 export type DailyHeatmapData = {
-  /** ISO 日 → 当日支出合计 */
+  /** ISO 日 → 当日合计 */
   byDay: Record<string, number>
-  /** 主币种（取末笔支出，缺省 CNY） */
+  /** 主币种（取末笔，缺省 CNY） */
   currency: string
   /** 账单最常出现的年月，作初始视图 */
   initialYear: number
@@ -56,22 +59,30 @@ export function resolveInitialMonth(expenses: Expense[]): {
 }
 
 /**
- * @description 按天聚合支出金额（忽略收入）
+ * @description 按天聚合金额；mode=income 只计收入，否则只计支出。
  */
-export function buildDailyExpenseHeatmap(expenses: Expense[]): DailyHeatmapData {
-  const onlyExpense = filterByTransactionType(expenses, 'expense')
+export function buildDailyMoneyHeatmap(
+  expenses: Expense[],
+  mode: MoneyMode = 'expense',
+): DailyHeatmapData {
+  const scoped = filterByTransactionType(expenses, mode)
   const { year: initialYear, month: initialMonth } = resolveInitialMonth(
-    onlyExpense.length > 0 ? onlyExpense : expenses,
+    scoped.length > 0 ? scoped : expenses,
   )
   const byDay: Record<string, number> = {}
   let currency = 'CNY'
-  for (const row of onlyExpense) {
+  for (const row of scoped) {
     const iso = row.date.slice(0, 10)
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) continue
     byDay[iso] = (byDay[iso] ?? 0) + (Number(row.amount) || 0)
     if (row.currency?.trim()) currency = row.currency.trim()
   }
   return { byDay, currency, initialYear, initialMonth }
+}
+
+/** @description 兼容旧调用：按天聚合支出 */
+export function buildDailyExpenseHeatmap(expenses: Expense[]): DailyHeatmapData {
+  return buildDailyMoneyHeatmap(expenses, 'expense')
 }
 
 /**

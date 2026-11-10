@@ -1,11 +1,11 @@
 /**
  * @file 日常账本 · 单月日历热力图
- * @description 小巧半透明方块；选中日摘要放大 + soft-enter 反馈。
+ * @description 小巧半透明方块；视图月份钳在全局 dateRange 内。
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   WEEKDAY_LABELS,
-  buildDailyExpenseHeatmap,
+  buildDailyMoneyHeatmap,
   buildMonthCells,
   formatHeatDayLabel,
   formatHeatDayParts,
@@ -13,45 +13,84 @@ import {
   heatCellClass,
   localTodayIso,
   toIsoDay,
+  type MoneyMode,
 } from '@/components/business/summary/dailyHeatmapModel'
 import { useCurrencyDisplayMode } from '@/hooks/useCurrencyDisplayMode'
 import type { Expense } from '@/types'
 import { formatAmountWithCurrency } from '@/utils/currencyDisplay'
+import {
+  isDateInRange,
+  listMonthKeysInRange,
+  parseIsoDay,
+  type DateRange,
+} from '@/utils/dailyLedger'
 
 type Props = {
   expenses: Expense[]
+  /** 全局时间范围：日历导航与选日的唯一边界 */
+  dateRange: DateRange
   /** 列表按日筛选 ISO；空 = 未筛 */
   selectedDay: string
   onSelectDay: (isoDay: string) => void
   /** 嵌在汇总卡内时去掉外层厚卡片 */
   embedded?: boolean
+  /** 支出 / 收入口径 */
+  moneyMode?: MoneyMode
 }
 
 /** @description 日系极简单月日历热力图 */
 export default function DailyHeatmap({
   expenses,
+  dateRange,
   selectedDay,
   onSelectDay,
   embedded = false,
+  moneyMode = 'expense',
 }: Props) {
   const currencyMode = useCurrencyDisplayMode()
-  const data = useMemo(() => buildDailyExpenseHeatmap(expenses), [expenses])
+  const moneyLabel = moneyMode === 'income' ? '收入' : '支出'
+  const data = useMemo(
+    () => buildDailyMoneyHeatmap(expenses, moneyMode),
+    [expenses, moneyMode],
+  )
 
-  const [viewYear, setViewYear] = useState(data.initialYear)
-  const [viewMonth, setViewMonth] = useState(data.initialMonth)
+  const allowedMonths = useMemo(
+    () => listMonthKeysInRange(dateRange),
+    [dateRange],
+  )
+  const rangeStart = parseIsoDay(dateRange.start)
+  const initialYear = rangeStart?.year ?? data.initialYear
+  const initialMonth = rangeStart?.month ?? data.initialMonth
+
+  const [viewYear, setViewYear] = useState(initialYear)
+  const [viewMonth, setViewMonth] = useState(initialMonth)
+
+  // 全局区间变化时回到区间起始月
+  useEffect(() => {
+    setViewYear(initialYear)
+    setViewMonth(initialMonth)
+  }, [initialYear, initialMonth])
 
   const cells = useMemo(
     () => buildMonthCells(viewYear, viewMonth),
     [viewYear, viewMonth],
   )
 
+  const viewKey = `${viewYear}-${String(viewMonth).padStart(2, '0')}`
+  const canPrev =
+    allowedMonths.length > 0 && allowedMonths[0] !== viewKey
+  const canNext =
+    allowedMonths.length > 0 &&
+    allowedMonths[allowedMonths.length - 1] !== viewKey
+
   const today = localTodayIso()
-  const todayInView = today.startsWith(
-    `${viewYear}-${String(viewMonth).padStart(2, '0')}-`,
-  )
+  const todayInView =
+    today.startsWith(`${viewKey}-`) && isDateInRange(today, dateRange)
   const defaultFocus = todayInView
     ? today
-    : toIsoDay(viewYear, viewMonth, 1)
+    : dateRange.start.startsWith(viewKey)
+      ? dateRange.start
+      : toIsoDay(viewYear, viewMonth, 1)
   const displayDay = selectedDay || defaultFocus
   const dayTotal = data.byDay[displayDay] ?? 0
   const amountText = formatAmountWithCurrency(
@@ -63,6 +102,8 @@ export default function DailyHeatmap({
 
   function shiftMonth(delta: number) {
     const cursor = new Date(viewYear, viewMonth - 1 + delta, 1)
+    const nextKey = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`
+    if (!allowedMonths.includes(nextKey)) return
     setViewYear(cursor.getFullYear())
     setViewMonth(cursor.getMonth() + 1)
   }
@@ -85,7 +126,8 @@ export default function DailyHeatmap({
           <button
             type="button"
             aria-label="上个月"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#94a3b8] transition-opacity active:opacity-60"
+            disabled={!canPrev}
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#94a3b8] transition-opacity active:opacity-60 disabled:opacity-25"
             onClick={() => shiftMonth(-1)}
           >
             ‹
@@ -96,7 +138,8 @@ export default function DailyHeatmap({
           <button
             type="button"
             aria-label="下个月"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#94a3b8] transition-opacity active:opacity-60"
+            disabled={!canNext}
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#94a3b8] transition-opacity active:opacity-60 disabled:opacity-25"
             onClick={() => shiftMonth(1)}
           >
             ›
@@ -119,12 +162,12 @@ export default function DailyHeatmap({
               <span
                 className={`text-sm font-medium ${heatAmountTextClass(dayTotal)}`}
               >
-                支出 {amountText}
+                {moneyLabel} {amountText}
               </span>
             </>
           ) : (
             <span className="text-sm font-medium text-[#1e293b]">
-              {formatHeatDayLabel(displayDay)} · 支出 {amountText}
+              {formatHeatDayLabel(displayDay)} · {moneyLabel} {amountText}
             </span>
           )}
         </p>
@@ -149,17 +192,22 @@ export default function DailyHeatmap({
               return <div key={`pad-${index}`} className="h-7 w-7" />
             }
             const iso = toIsoDay(viewYear, viewMonth, day)
-            const amount = data.byDay[iso] ?? 0
+            const inRange = isDateInRange(iso, dateRange)
+            const amount = inRange ? (data.byDay[iso] ?? 0) : 0
             const selected = selectedDay === iso
             return (
               <button
                 key={iso}
                 type="button"
-                aria-label={`${formatHeatDayLabel(iso)} 支出 ${amount}`}
-                className={`flex h-7 w-7 items-center justify-center rounded-md text-[9px] font-medium tabular-nums transition-transform duration-150 active:opacity-80 ${heatCellClass(amount)} ${
+                disabled={!inRange}
+                aria-label={`${formatHeatDayLabel(iso)} ${moneyLabel} ${amount}`}
+                className={`flex h-7 w-7 items-center justify-center rounded-md text-[9px] font-medium tabular-nums transition-transform duration-150 active:opacity-80 disabled:opacity-30 ${heatCellClass(amount)} ${
                   selected ? 'scale-110 ring-1 ring-[#d1d5db]' : ''
                 }`}
-                onClick={() => onSelectDay(iso)}
+                onClick={() => {
+                  if (!inRange) return
+                  onSelectDay(iso)
+                }}
               >
                 {day}
               </button>

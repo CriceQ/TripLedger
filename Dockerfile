@@ -54,7 +54,8 @@ RUN set -eux; \
 
 COPY --from=builder /app/dist /app/pb_public
 COPY pb_migrations /app/pb_migrations
+COPY pb_hooks /app/pb_hooks
 
 EXPOSE 8090
 
-CMD ["./pocketbase", "serve", "--http=0.0.0.0:8090", "--dir=/pb_data", "--migrationsDir=/app/pb_migrations", "--publicDir=/app/pb_public"]
+CMD ["./pocketbase", "serve", "--http=0.0.0.0:8090", "--dir=/pb_data", "--migrationsDir=/app/pb_migrations", "--hooksDir=/app/pb_hooks", "--publicDir=/app/pb_public"]

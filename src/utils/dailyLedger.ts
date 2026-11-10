@@ -1,0 +1,276 @@
+/**
+ * @file 日常账本 · 占位行程与全局时间范围
+ * @description
+ * 日常账单 PB 仍需 tripName（必填），统一挂到隐藏占位名「日常」；
+ * 全局 dateRange 是图表与流水的唯一过滤依据。
+ */
+
+/** 日常账本隐藏占位行程名（不在 UI 展示为「行程」） */
+export const DAILY_LEDGER_TRIP_NAME = '日常'
+
+/** 自定义区间最多跨越的自然月数（含起止月）；兼容旧校验 */
+export const DATE_RANGE_MAX_MONTHS = 24
+
+/** 自定义区间最多跨度（结束 − 起始的天数，不含两端同日的 0） */
+export const DATE_RANGE_MAX_DAYS = 730
+
+/** 年份滚轮最早可选年（再往前仍可扩展；默认从 1970） */
+export const DATE_RANGE_YEAR_MIN = 1970
+
+export type DateRange = {
+  /** YYYY-MM-DD 含当日 */
+  start: string
+  /** YYYY-MM-DD 含当日 */
+  end: string
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+/** @description 本地 ISO 日 */
+export function toLocalIsoDay(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
+}
+
+/** @description 解析 YYYY-MM-DD；非法返回 null */
+export function parseIsoDay(
+  value: string,
+): { year: number; month: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.slice(0, 10))
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(year, month - 1, day)
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null
+  }
+  return { year, month, day }
+}
+
+/** @description 某年某月的整月闭区间 */
+export function rangeForYearMonth(year: number, month: number): DateRange {
+  const start = new Date(year, month - 1, 1)
+  const end = new Date(year, month, 0)
+  return {
+    start: toLocalIsoDay(start),
+    end: toLocalIsoDay(end),
+  }
+}
+
+/** @description 默认：当前自然月 */
+export function rangeThisMonth(now = new Date()): DateRange {
+  return rangeForYearMonth(now.getFullYear(), now.getMonth() + 1)
+}
+
+/** @description 某年整年闭区间：1/1～12/31 */
+export function rangeForYear(year: number): DateRange {
+  return {
+    start: `${year}-01-01`,
+    end: `${year}-12-31`,
+  }
+}
+
+/** @description 日常首页默认：当前整年 */
+export function rangeThisYear(now = new Date()): DateRange {
+  return rangeForYear(now.getFullYear())
+}
+
+/** @description 账单日是否落在闭区间内 */
+export function isDateInRange(
+  isoDate: string,
+  range: Pick<DateRange, 'start' | 'end'>,
+): boolean {
+  const day = isoDate.slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false
+  return day >= range.start && day <= range.end
+}
+
+/** @description 年月序数，便于算跨度 */
+export function yearMonthIndex(isoDay: string): number {
+  const parsed = parseIsoDay(isoDay)
+  if (!parsed) return 0
+  return parsed.year * 12 + parsed.month
+}
+
+/**
+ * @description 闭区间覆盖的自然月数（含起止月）。
+ * 例：2024-01-15～2024-03-01 → 3
+ */
+export function inclusiveMonthSpan(range: Pick<DateRange, 'start' | 'end'>): number {
+  return Math.max(
+    0,
+    yearMonthIndex(range.end) - yearMonthIndex(range.start) + 1,
+  )
+}
+
+/** @description 是否超过两年查询上限（按自然月，兼容旧调用） */
+export function exceedsMaxDateRange(
+  range: Pick<DateRange, 'start' | 'end'>,
+  maxMonths = DATE_RANGE_MAX_MONTHS,
+): boolean {
+  return inclusiveMonthSpan(range) > maxMonths
+}
+
+/**
+ * @description 自定义模式：结束 − 起始天数是否超过上限（默认 730）。
+ * 同日差 0；隔一天差 1。
+ */
+export function exceedsMaxDaySpan(
+  range: Pick<DateRange, 'start' | 'end'>,
+  maxDays = DATE_RANGE_MAX_DAYS,
+): boolean {
+  const a = parseIsoDay(range.start)
+  const b = parseIsoDay(range.end)
+  if (!a || !b) return true
+  const start = new Date(a.year, a.month - 1, a.day)
+  const end = new Date(b.year, b.month - 1, b.day)
+  const diff = Math.round((end.getTime() - start.getTime()) / 86_400_000)
+  return diff > maxDays
+}
+
+/** @description 起止是否落在同一自然月 */
+export function isSingleCalendarMonth(
+  range: Pick<DateRange, 'start' | 'end'>,
+): boolean {
+  const a = parseIsoDay(range.start)
+  const b = parseIsoDay(range.end)
+  if (!a || !b) return false
+  return a.year === b.year && a.month === b.month
+}
+
+/** @description 是否完整自然年（1/1～12/31） */
+export function isFullCalendarYear(
+  range: Pick<DateRange, 'start' | 'end'>,
+): boolean {
+  const a = parseIsoDay(range.start)
+  const b = parseIsoDay(range.end)
+  if (!a || !b) return false
+  return (
+    a.year === b.year &&
+    a.month === 1 &&
+    a.day === 1 &&
+    b.month === 12 &&
+    b.day === 31
+  )
+}
+
+/**
+ * @description 闭区间天数（含起止日）。
+ * 例：同日 → 1；1/1～1/31 → 31
+ */
+export function inclusiveDaySpan(
+  range: Pick<DateRange, 'start' | 'end'>,
+): number {
+  const a = parseIsoDay(range.start)
+  const b = parseIsoDay(range.end)
+  if (!a || !b) return 0
+  const start = new Date(a.year, a.month - 1, a.day)
+  const end = new Date(b.year, b.month - 1, b.day)
+  const diff = Math.round((end.getTime() - start.getTime()) / 86_400_000)
+  return Math.max(0, diff + 1)
+}
+
+/**
+ * @description 跨度 ≤31 天才允许日历/每日图（防 365 柱卡死）。
+ */
+export function allowsDayCharts(
+  range: Pick<DateRange, 'start' | 'end'>,
+): boolean {
+  return inclusiveDaySpan(range) <= 31
+}
+
+/** @description 区间内全部自然月键 YYYY-MM（旧→新） */
+export function listMonthKeysInRange(
+  range: Pick<DateRange, 'start' | 'end'>,
+): string[] {
+  const start = parseIsoDay(range.start)
+  const end = parseIsoDay(range.end)
+  if (!start || !end) return []
+  const keys: string[] = []
+  let year = start.year
+  let month = start.month
+  while (year < end.year || (year === end.year && month <= end.month)) {
+    keys.push(`${year}-${pad2(month)}`)
+    month += 1
+    if (month > 12) {
+      month = 1
+      year += 1
+    }
+  }
+  return keys
+}
+
+/** @description 区间内逐日 ISO（含起止） */
+export function listIsoDaysInRange(
+  range: Pick<DateRange, 'start' | 'end'>,
+): string[] {
+  const start = parseIsoDay(range.start)
+  const end = parseIsoDay(range.end)
+  if (!start || !end) return []
+  const days: string[] = []
+  const cursor = new Date(start.year, start.month - 1, start.day)
+  const last = new Date(end.year, end.month - 1, end.day)
+  while (cursor <= last) {
+    days.push(toLocalIsoDay(cursor))
+    cursor.setDate(cursor.getDate() + 1)
+  }
+  return days
+}
+
+/**
+ * @description 顶栏文案：整年「2026年」；单月「2026年11月」；其余起止日
+ */
+export function formatDateRangeLabel(range: DateRange): string {
+  if (isFullCalendarYear(range)) {
+    const parsed = parseIsoDay(range.start)
+    if (parsed) return `${parsed.year}年`
+  }
+  if (isSingleCalendarMonth(range)) {
+    const parsed = parseIsoDay(range.start)
+    if (parsed) return `${parsed.year}年${parsed.month}月`
+  }
+  return `${range.start} 至 ${range.end}`
+}
+
+/**
+ * @description 年份滚轮可选项：当前年 → minYear（可无限往前扩展下限）。
+ * 若 selectedYear 早于 minYear，自动下扩以包含选中年。
+ */
+export function buildDateRangeYearOptions(
+  now = new Date(),
+  minYear = DATE_RANGE_YEAR_MIN,
+  selectedYear?: number,
+): { value: string; label: string }[] {
+  const current = now.getFullYear()
+  const floor =
+    selectedYear != null && selectedYear < minYear ? selectedYear : minYear
+  const years: { value: string; label: string }[] = []
+  for (let year = current; year >= floor; year -= 1) {
+    years.push({ value: String(year), label: `${year}年` })
+  }
+  return years
+}
+
+/** @description 拼 YYYY-MM-DD；自动钳到当月合法日 */
+export function composeIsoDay(year: number, month: number, day: number): string {
+  const maxDay = new Date(year, month, 0).getDate()
+  const safeDay = Math.min(Math.max(1, day), maxDay)
+  return `${year}-${pad2(month)}-${pad2(safeDay)}`
+}
+
+/** @description 某月天数 */
+export function daysInMonth(year: number, month: number): number {
+  return new Date(year, month, 0).getDate()
+}
+
+/** @description 规范起止：保证 start≤end */
+export function normalizeDateRange(start: string, end: string): DateRange {
+  if (start <= end) return { start, end }
+  return { start: end, end: start }
+}

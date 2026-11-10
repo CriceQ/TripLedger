@@ -1,18 +1,22 @@
 /**
  * @file 日常账本 · 汇总洞察单槽切换
  * @description
- * 环形支出构成 / 日历热力图二选一，同高区域交叉淡入淡出，
- * 绝不上下并排拉长页面。
+ * 构成 / 日历 / 每日 / 月度四选一，同槽交叉淡入，绝不上下叠高。
+ * moneyMode 切换支出 / 收入数据口径。
  */
 import { useEffect, useState } from 'react'
+import DailyDayCompare from '@/components/business/summary/DailyDayCompare'
 import DailyExpenseBreakdown, {
   type BreakdownRow,
 } from '@/components/business/summary/DailyExpenseBreakdown'
 import DailyHeatmap from '@/components/business/summary/DailyHeatmap'
+import DailyMonthCompare from '@/components/business/summary/DailyMonthCompare'
+import type { MoneyMode } from '@/components/business/summary/dailyHeatmapModel'
 import type { Expense } from '@/types'
 import type { CurrencyDisplayMode } from '@/utils/currencyDisplay'
+import type { DateRange } from '@/utils/dailyLedger'
 
-export type DailyInsightView = 'pie' | 'heat'
+export type DailyInsightView = 'pie' | 'heat' | 'day' | 'month'
 
 type Props = {
   view: DailyInsightView
@@ -21,13 +25,16 @@ type Props = {
   currency: string
   currencyMode: CurrencyDisplayMode
   onSelectCategory: (category: string) => void
-  /** 热力图用：本行程全部账单 */
   expenses: Expense[]
+  ledgerExpenses: Expense[]
+  /** 全局时间范围：所有子图聚合的唯一边界 */
+  dateRange: DateRange
   selectedDay: string
   onSelectDay: (isoDay: string) => void
+  moneyMode?: MoneyMode
 }
 
-/** @description 单槽交叉淡入：环形 / 日历永不并排 */
+/** @description 单槽交叉淡入：构成 / 日历 / 每日 / 月度 */
 export default function DailyInsightPanel({
   view,
   rows,
@@ -36,10 +43,12 @@ export default function DailyInsightPanel({
   currencyMode,
   onSelectCategory,
   expenses,
+  ledgerExpenses,
+  dateRange,
   selectedDay,
   onSelectDay,
+  moneyMode = 'expense',
 }: Props) {
-  // 离场后短暂保留 DOM，方便 opacity 过渡
   const [mounted, setMounted] = useState<DailyInsightView>(view)
 
   useEffect(() => {
@@ -48,26 +57,32 @@ export default function DailyInsightPanel({
     return () => window.clearTimeout(timer)
   }, [view, mounted])
 
+  function paneClass(active: boolean): string {
+    return `transition-opacity duration-200 ease-out ${
+      active
+        ? 'relative z-10 opacity-100'
+        : 'pointer-events-none absolute inset-x-0 top-0 z-0 opacity-0'
+    }`
+  }
+
+  // 收入仅构成 / 月度，不挂载日历与每日
+  const allowDayCharts = moneyMode !== 'income'
   const showPie = view === 'pie' || mounted === 'pie'
-  const showHeat = view === 'heat' || mounted === 'heat'
+  const showHeat = allowDayCharts && (view === 'heat' || mounted === 'heat')
+  const showDay = allowDayCharts && (view === 'day' || mounted === 'day')
+  const showMonth = view === 'month' || mounted === 'month'
 
   return (
     <div className="relative mt-3 min-h-[200px]">
       {showPie ? (
-        <div
-          className={`transition-opacity duration-200 ease-out ${
-            view === 'pie'
-              ? 'relative z-10 opacity-100'
-              : 'pointer-events-none absolute inset-x-0 top-0 z-0 opacity-0'
-          }`}
-          aria-hidden={view !== 'pie'}
-        >
+        <div className={paneClass(view === 'pie')} aria-hidden={view !== 'pie'}>
           <DailyExpenseBreakdown
             rows={rows}
             total={total}
             currency={currency}
             currencyMode={currencyMode}
             onSelectCategory={onSelectCategory}
+            moneyMode={moneyMode}
             compact
           />
         </div>
@@ -75,18 +90,43 @@ export default function DailyInsightPanel({
 
       {showHeat ? (
         <div
-          className={`transition-opacity duration-200 ease-out ${
-            view === 'heat'
-              ? 'relative z-10 opacity-100'
-              : 'pointer-events-none absolute inset-x-0 top-0 z-0 opacity-0'
-          }`}
+          className={paneClass(view === 'heat')}
           aria-hidden={view !== 'heat'}
         >
           <DailyHeatmap
             expenses={expenses}
+            dateRange={dateRange}
             selectedDay={selectedDay}
             onSelectDay={onSelectDay}
+            moneyMode={moneyMode}
             embedded
+          />
+        </div>
+      ) : null}
+
+      {showDay ? (
+        <div className={paneClass(view === 'day')} aria-hidden={view !== 'day'}>
+          <DailyDayCompare
+            expenses={expenses}
+            dateRange={dateRange}
+            currencyMode={currencyMode}
+            selectedDay={selectedDay}
+            onSelectDay={onSelectDay}
+            moneyMode={moneyMode}
+          />
+        </div>
+      ) : null}
+
+      {showMonth ? (
+        <div
+          className={paneClass(view === 'month')}
+          aria-hidden={view !== 'month'}
+        >
+          <DailyMonthCompare
+            ledgerExpenses={ledgerExpenses}
+            dateRange={dateRange}
+            currencyMode={currencyMode}
+            moneyMode={moneyMode}
           />
         </div>
       ) : null}

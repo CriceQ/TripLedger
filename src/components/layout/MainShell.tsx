@@ -20,6 +20,7 @@ import {
   PullRefreshHint,
   PullRefreshRefreshing,
 } from '@/components/layout/PullRefreshIndicator'
+import { DailyLedgerPage } from '@/pages/DailyLedgerPage'
 import { TripDetail } from '@/pages/TripDetail'
 import { VerifyBanner } from '@/components/layout/VerifyBanner'
 import BackButton from '@/components/ui/BackButton'
@@ -75,7 +76,7 @@ type MainShellProps = {
   editing: Expense | undefined
   editingId: string | null
   listComposer: boolean
-  /** 从行程明细带入的默认分类；仅足迹内新建表单使用 */
+  /** 从行程明细带入的默认分类；仅明细内新建表单使用 */
   composeCategory: Category | null
   /** 日常账本「+ 支出 / + 收入」预选收支 */
   composeTransactionType?: TransactionType | null
@@ -94,7 +95,7 @@ type MainShellProps = {
   onCreateTrip: (name: string, budget?: number | null) => void
   /** 行程名 → 预算；详情 Summary 进度条用 */
   tripBudgets: Record<string, number | null>
-  /** 行程名 → 服务端创建时间（足迹按创建时间排序） */
+  /** 行程名 → 服务端创建时间（足迹封面按创建时间排序） */
   tripCreated: Record<string, string>
   onAddExpense: (draft: ExpenseDraft) => void | boolean | Promise<void | boolean>
   onCancelListForm: () => void
@@ -107,10 +108,12 @@ type MainShellProps = {
   onDeleteExpense: (id: string) => void
   onDeleteExpenses: (ids: string[]) => Promise<void>
   onExportAll: () => void
+  /** 导出指定账单行（日常二级页按时间范围导出） */
+  onExportRows: (rows: Expense[]) => void
   onExportTrip: (tripName: string) => void
   onImportFile: (file: File) => void
   onOpenTrip: (tripName: string) => void
-  /** 记账页统计条：切到足迹并打开该行程详情。 */
+  /** 记账页统计条：切到明细并打开该行程/日常详情。 */
   onNavigateToTripDetail: (tripName: string) => void
   onTabChange: (tab: TabId) => void
   onRenameTrip: (
@@ -121,6 +124,11 @@ type MainShellProps = {
   onDeleteTrip: (name: string) => Promise<void>
   onDeleteTrips: (names: string[]) => Promise<void>
   onRefreshTrips: () => Promise<void>
+  /**
+   * 日常流水分页/统计区间结果合并进全局 expenses，
+   * 保证编辑/删除/复制仍能按 id 命中。
+   */
+  onMergeExpenses: (rows: Expense[]) => void
 }
 
 /**
@@ -170,6 +178,7 @@ export function MainShell({
   onDeleteExpense,
   onDeleteExpenses,
   onExportAll,
+  onExportRows,
   onExportTrip,
   onImportFile,
   onOpenTrip,
@@ -179,6 +188,7 @@ export function MainShell({
   onDeleteTrip,
   onDeleteTrips,
   onRefreshTrips,
+  onMergeExpenses,
 }: MainShellProps) {
   const [tripSelectMode, setTripSelectMode] = useState(false)
   const [tripSearchOpen, setTripSearchOpen] = useState(false)
@@ -188,13 +198,29 @@ export function MainShell({
   const tripFilterQuery =
     tripSearchQuery.trim() === '' ? '' : debouncedTripSearch
   const enterTripManageRef = useRef<(() => void) | null>(null)
-  // 足迹封面列表：顶栏固定 + 列表区下拉刷新，外层禁用整页滚动，避免与 PTR 抢手势
+  /** 日常账本：无行程卡片，首页直接流水 */
+  const isDailySpace =
+    spaces.find((item) => item.id === currentSpaceId)?.spaceType === 'daily'
+  const currentSpaceLabel = ledgerDisplayTitle(
+    spaces.find((item) => item.id === currentSpaceId) ?? {},
+    String(pb.authStore.record?.id ?? ''),
+  )
+  // 日常明细表面（含编辑中）：始终锁壳层滚动，避免返回后 unlock 整页缩进
+  const isDailyListSurface = isDailySpace && activeTab === 'list'
+  // 日常明细首页（非编辑）：有底栏的流水/统计
+  const isDailyLedgerHome =
+    isDailyListSurface && !editingExpense && !listComposer
+  // 旅行足迹封面列表：顶栏固定 + 列表区下拉刷新，外层禁用整页滚动
   const isFootprintOverview =
-    activeTab === 'list' && !selectedTrip && !editingExpense && !listComposer
-  // 行程详情同样：顶栏固定 + 内容区 PTR，外层禁用整页滚动
+    !isDailySpace &&
+    activeTab === 'list' &&
+    !selectedTrip &&
+    !editingExpense &&
+    !listComposer
+  // 行程详情：顶栏固定 + 内容区 PTR，外层禁用整页滚动
   const isTripDetailView =
     activeTab === 'list' && Boolean(selectedTrip) && !editingExpense && !listComposer
-  // 行程详情 / 足迹内编辑·记一笔：二级页，不渲染底栏，避免误触跳 Tab
+  // 旅行行程详情 / 明细内编辑·记一笔：二级页，不渲染底栏
   const isSecondaryPage =
     showTripDetail || Boolean(editingExpense) || listComposer
   const showBottomNav = !isSecondaryPage && !isKeyboardOpen
@@ -202,7 +228,9 @@ export function MainShell({
     activeTab === 'entry' ||
     activeTab === 'ledger' ||
     isFootprintOverview ||
-    isTripDetailView
+    isDailyListSurface ||
+    isTripDetailView ||
+    Boolean(editingExpense || listComposer)
 
   function closeTripSearch() {
     setTripSearchOpen(false)
@@ -220,7 +248,7 @@ export function MainShell({
     if (tripSelectMode) closeTripSearch()
   }, [tripSelectMode])
 
-  /** 足迹搜索展开时接管物理返回键：先收起搜索，不切 Tab / 不退出 */
+  /** 明细搜索展开时接管物理返回键：先收起搜索，不切 Tab / 不退出 */
   useEffect(() => {
     if (!tripSearchOpen) return
     return registerModalDismiss(closeTripSearch)
@@ -239,7 +267,10 @@ export function MainShell({
             ? 'flex flex-col overflow-hidden'
             : 'overflow-y-auto overscroll-y-contain'
         } ${
-          showTripDetail || activeTab === 'ledger' || activeTab === 'settings'
+          showTripDetail ||
+          isDailyLedgerHome ||
+          activeTab === 'ledger' ||
+          activeTab === 'settings'
             ? 'px-0'
             : activeTab === 'entry'
               ? 'px-5'
@@ -309,6 +340,7 @@ export function MainShell({
                       syncing={expensesLoading}
                       onSelectTrip={onSelectTrip}
                       onCreateTrip={onCreateTrip}
+                      dailyMode={isDailySpace}
                     />
                     <VerifyBanner />
                   </div>
@@ -331,99 +363,132 @@ export function MainShell({
                 </div>
               ) : null}
               {activeTab === 'list' ? (
-                <div
-                  key={
-                    editingId ??
-                    (listComposer
-                      ? `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}-${composeTransactionType ?? 'expense'}`
-                      : selectedTrip ?? 'overview')
-                  }
-                  className={
-                    isTripDetailView || isFootprintOverview
-                      ? 'trip-view flex min-h-0 flex-1 flex-col'
-                      : 'trip-view space-y-6'
-                  }
-                >
+                <>
+                  {/*
+                    日常明细保活：编辑/记一笔时只隐藏，不卸载。
+                    避免返回时 trip-view 动画重播 + 列表清空导致整页缩小闪烁。
+                  */}
+                  {isDailySpace ? (
+                    <div
+                      className={
+                        editingExpense || listComposer
+                          ? 'hidden'
+                          : 'flex min-h-0 flex-1 flex-col'
+                      }
+                      aria-hidden={Boolean(editingExpense || listComposer)}
+                    >
+                      <DailyLedgerPage
+                        spaceId={currentSpaceId}
+                        spaceLabel={currentSpaceLabel}
+                        dormant={Boolean(editingExpense || listComposer)}
+                        onMergeExpenses={onMergeExpenses}
+                        onExport={onExportRows}
+                        onImportFile={onImportFile}
+                        onAdd={onAddToTrip}
+                        onEdit={onEdit}
+                        onCopy={onCopyExpense}
+                        onDelete={onDeleteExpense}
+                        onDeleteMany={onDeleteExpenses}
+                        onRefresh={onRefreshTrips}
+                      />
+                    </div>
+                  ) : null}
+
                   {editingExpense || listComposer ? (
-                    <FormPageInteractionGate
-                      lockKey={
-                        editingId ??
-                        `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}-${composeTransactionType ?? 'expense'}`
+                    // 日常编辑不用 trip-view 入场动画，避免与保活明细叠出「整页缩小」错觉
+                    <div
+                      className={
+                        isDailySpace
+                          ? 'flex min-h-0 flex-1 flex-col space-y-6'
+                          : 'trip-view flex min-h-0 flex-1 flex-col space-y-6'
                       }
                     >
-                      <div
-                        className="space-y-6"
-                        // 1.75rem：足迹编辑/记一笔同样补状态栏，避免标题钻进刘海
-                        style={{ paddingTop: 'var(--sat, 1.75rem)' }}
+                      <FormPageInteractionGate
+                        lockKey={
+                          editingId ??
+                          `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}-${composeTransactionType ?? 'expense'}`
+                        }
                       >
-                        <div className="flex items-center justify-between gap-3">
-                          <BackButton onClick={onCancelListForm} />
-                          <h2 className="text-base font-light text-[#4a5568]">
-                            {editingExpense
-                              ? '编辑账单'
-                              : composeTransactionType === 'income'
-                                ? '记一笔收入'
-                                : composeTransactionType === 'expense'
-                                  ? '记一笔支出'
-                                  : '记一笔'}
-                          </h2>
-                          {editingExpense && !editingExpense.isPending ? (
-                            <ExpenseHistoryHeaderButton expenseId={editingExpense.id} />
-                          ) : (
-                            <span className="w-11 shrink-0" aria-hidden="true" />
-                          )}
+                        <div
+                          className="space-y-6"
+                          // 1.75rem：足迹编辑/记一笔同样补状态栏，避免标题钻进刘海
+                          style={{ paddingTop: 'var(--sat, 1.75rem)' }}
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <BackButton onClick={onCancelListForm} />
+                            <h2 className="text-base font-light text-[#4a5568]">
+                              {editingExpense
+                                ? '编辑账单'
+                                : composeTransactionType === 'income'
+                                  ? '记一笔收入'
+                                  : composeTransactionType === 'expense'
+                                    ? '记一笔支出'
+                                    : '记一笔'}
+                            </h2>
+                            {editingExpense && !editingExpense.isPending ? (
+                              <ExpenseHistoryHeaderButton expenseId={editingExpense.id} />
+                            ) : (
+                              <span className="w-11 shrink-0" aria-hidden="true" />
+                            )}
+                          </div>
+                          <div ref={formRef}>
+                            <ExpenseForm
+                              key={
+                                editingId ??
+                                `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}-${composeTransactionType ?? 'expense'}`
+                              }
+                              initial={editingExpense}
+                              preferredCategory={
+                                editingExpense ? undefined : composeCategory ?? undefined
+                              }
+                              preferredTransactionType={
+                                editingExpense
+                                  ? undefined
+                                  : composeTransactionType ?? undefined
+                              }
+                              trips={tripChoices}
+                              currentTrip={selectedTrip ?? currentTrip}
+                              onSubmit={editingId ? onUpdateExpense : onListAddExpense}
+                            />
+                          </div>
                         </div>
-                        <div ref={formRef}>
-                          <ExpenseForm
-                            key={
-                              editingId ??
-                              `compose-${selectedTrip ?? 'new'}-${composeCategory ?? 'default'}-${composeTransactionType ?? 'expense'}`
-                            }
-                            initial={editingExpense}
-                            preferredCategory={
-                              editingExpense ? undefined : composeCategory ?? undefined
-                            }
-                            preferredTransactionType={
-                              editingExpense
-                                ? undefined
-                                : composeTransactionType ?? undefined
-                            }
-                            trips={tripChoices}
-                            currentTrip={selectedTrip ?? currentTrip}
-                            onSubmit={editingId ? onUpdateExpense : onListAddExpense}
-                          />
-                        </div>
-                      </div>
-                    </FormPageInteractionGate>
-                  ) : selectedTrip ? (
-                    <TripDetail
-                      tripName={selectedTrip}
-                      expenses={listedExpenses}
-                      ledgerExpenses={expenses}
-                      budget={tripBudgets[selectedTrip] ?? null}
-                      onBack={onCloseTrip}
-                      onExport={onExportListed}
-                      onAdd={onAddToTrip}
-                      onEdit={onEdit}
-                      onCopy={onCopyExpense}
-                      onDelete={onDeleteExpense}
-                      onDeleteMany={onDeleteExpenses}
-                      onRefresh={onRefreshTrips}
-                    />
-                  ) : (
-                    <>
+                      </FormPageInteractionGate>
+                    </div>
+                  ) : !isDailySpace && selectedTrip ? (
+                    <div
+                      key={selectedTrip}
+                      className="trip-view flex min-h-0 flex-1 flex-col"
+                    >
+                      <TripDetail
+                        tripName={selectedTrip}
+                        expenses={listedExpenses}
+                        ledgerExpenses={expenses}
+                        budget={tripBudgets[selectedTrip] ?? null}
+                        onBack={onCloseTrip}
+                        onExport={onExportListed}
+                        onAdd={onAddToTrip}
+                        onEdit={onEdit}
+                        onCopy={onCopyExpense}
+                        onDelete={onDeleteExpense}
+                        onDeleteMany={onDeleteExpenses}
+                        onRefresh={onRefreshTrips}
+                      />
+                    </div>
+                  ) : !isDailySpace ? (
+                    <div
+                      key="overview"
+                      className="trip-view flex min-h-0 flex-1 flex-col"
+                    >
                       {!tripSelectMode ? (
                         <div className="shrink-0">
                           <FootprintHeader
-                            spaceLabel={ledgerDisplayTitle(
-                              spaces.find((item) => item.id === currentSpaceId) ?? {},
-                              String(pb.authStore.record?.id ?? ''),
-                            )}
+                            spaceLabel={currentSpaceLabel}
                             memberCount={spaceMemberCount}
                             onExport={onExportAll}
                             onImportFile={onImportFile}
                             onManage={() => enterTripManageRef.current?.()}
                             onCreateTrip={onCreateTrip}
+                            showCreateTrip
                             searchOpen={tripSearchOpen}
                             searchQuery={tripSearchQuery}
                             onSearchQueryChange={setTripSearchQuery}
@@ -464,16 +529,20 @@ export function MainShell({
                           />
                         </div>
                       </PullToRefresh>
-                    </>
-                  )}
-                </div>
+                    </div>
+                  ) : null}
+                </>
               ) : null}
             </>
           )}
         </div>
       </div>
       {showBottomNav ? (
-        <BottomNav activeTab={activeTab} onChange={onTabChange} />
+        <BottomNav
+          activeTab={activeTab}
+          onChange={onTabChange}
+          spaceType={isDailySpace ? 'daily' : 'travel'}
+        />
       ) : null}
     </div>
   )
