@@ -12,9 +12,12 @@ import {
   loadHapticsEnabled,
   loadProtectMyExpenses,
   loadSettlementEnabled,
+  loadCustomQuickTags,
+  loadTripCardStyle,
   loadTripSortPref,
   saveBaseCurrency,
   saveCurrencyDisplayMode,
+  saveCustomQuickTags,
   saveDefaultChartType,
   saveDefaultCurrency,
   saveExchangeRates,
@@ -22,10 +25,12 @@ import {
   saveHapticsEnabled,
   saveProtectMyExpenses,
   saveSettlementEnabled,
+  saveTripCardStyle,
   saveTripSortPref,
   type CurrencyDisplayMode,
   type ExpenseSortBy,
   type SummaryChartType,
+  type TripCardStyle,
   type TripSortBy,
 } from '@/lib/storage'
 import type { BackupPreferences } from '@/utils/backup/types'
@@ -43,6 +48,12 @@ export function collectPreferences(): BackupPreferences {
     tripSortPref: loadTripSortPref(),
     protectMyExpenses: loadProtectMyExpenses(),
     exchangeRates: loadExchangeRates(),
+    customQuickTags: Object.fromEntries(
+      Object.entries(loadCustomQuickTags()).filter(
+        (entry): entry is [string, string[]] => Array.isArray(entry[1]),
+      ),
+    ),
+    tripCardStyle: loadTripCardStyle(),
   }
 }
 
@@ -76,6 +87,12 @@ export async function applyPreferences(
   }
   if (prefs.exchangeRates && typeof prefs.exchangeRates === 'object') {
     saveExchangeRates(prefs.exchangeRates)
+  }
+  if (prefs.customQuickTags && typeof prefs.customQuickTags === 'object') {
+    saveCustomQuickTags(prefs.customQuickTags)
+  }
+  if (prefs.tripCardStyle === 'stamp' || prefs.tripCardStyle === 'postcard') {
+    saveTripCardStyle(prefs.tripCardStyle as TripCardStyle)
   }
 
   if (typeof prefs.protectMyExpenses === 'boolean') {

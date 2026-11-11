@@ -20,11 +20,20 @@ export const DAILY_CATEGORIES: readonly Category[] = [
   '其他',
 ]
 
-/** 日常专属快捷说明；旅行账本一律不渲染 */
-export const CATEGORY_QUICK_TAGS: Partial<Record<Category, readonly string[]>> = {
+/**
+ * 全局快捷标签默认兜底（旅行 / 日常共用）。
+ * 用户自定义写入 localStorage 后，按分类覆盖对应项。
+ */
+export const DEFAULT_CATEGORY_QUICK_TAGS: Partial<
+  Record<Category, readonly string[]>
+> = {
   餐饮: ['早餐', '午餐', '晚餐', '夜宵', '小吃', '特产'],
   交通: ['公交', '打车', '高铁', '机票'],
+  购物: ['超市', '网购'],
 }
+
+/** @deprecated 请用 DEFAULT_CATEGORY_QUICK_TAGS */
+export const CATEGORY_QUICK_TAGS = DEFAULT_CATEGORY_QUICK_TAGS
 
 /** 交通专属字段 */
 export const TRANSPORT_META_KEYS = ['origin', 'destination', 'transportNo'] as const
@@ -134,24 +143,39 @@ export function categoriesForTransaction(
 }
 
 /**
- * @description 日常专属快捷标签；旅行 / 未指定日常时一律空。
+ * @description 解析某分类的快捷标签：用户自定义优先，否则默认兜底。
+ * 旅行 / 日常共用；无标签时返回空数组（表单不渲染）。
+ * @param customMap 可选，传入已加载的自定义表，避免重复读 storage
+ */
+export function resolveCategoryQuickTags(
+  category: Category | '',
+  customMap?: Partial<Record<Category, string[]>> | null,
+): readonly string[] {
+  if (!category) return []
+  if (customMap && Object.prototype.hasOwnProperty.call(customMap, category)) {
+    const custom = customMap[category]
+    return Array.isArray(custom) ? custom : []
+  }
+  return DEFAULT_CATEGORY_QUICK_TAGS[category] ?? []
+}
+
+/**
+ * @description 快捷标签（全局）；spaceType 保留兼容，不再做日常限制。
  */
 export function categoryQuickTagsFor(
   category: Category | '',
-  spaceType?: SpaceType | null,
+  _spaceType?: SpaceType | null,
+  customMap?: Partial<Record<Category, string[]>> | null,
 ): readonly string[] {
-  if (!category) return []
-  // 旅行账本绝对不展示早餐/特产等日常标签
-  if (spaceType !== 'daily') return []
-  return CATEGORY_QUICK_TAGS[category] ?? []
+  return resolveCategoryQuickTags(category, customMap)
 }
 
-/** @deprecated 请用 categoryQuickTagsFor(category, 'daily') */
+/** @deprecated 请用 categoryQuickTagsFor */
 export function dailyQuickTagsFor(
   category: Category | '',
   _tripName = '',
 ): readonly string[] {
-  return categoryQuickTagsFor(category, 'daily')
+  return categoryQuickTagsFor(category)
 }
 
 /**

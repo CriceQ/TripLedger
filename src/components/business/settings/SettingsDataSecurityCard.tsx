@@ -1,108 +1,103 @@
 /**
- * @file 设置 · 数据与安全（一键备份 / 恢复）
+ * @file 设置 · 数据备份与恢复
+ * @description 列表只保留一行入口；导出 / 导入收进「数据安全」弹窗，流程不变。
  */
+import { useState } from 'react'
 import CenterModal from '@/components/ui/CenterModal'
 import ImportOverlay from '@/components/ui/ImportOverlay'
 import {
   cardClass,
-  rowBorder,
+  ChevronIcon,
+  iconSvgProps,
   rowClass,
   RowIcon,
+  trailingClass,
 } from '@/components/business/settings/settingsShared'
 import { useDataBackup } from '@/hooks/useDataBackup'
 
-/** 备份 / 下载图标 */
-function BackupIcon() {
+/** 极简盾牌：数据安全入口 */
+function ShieldIcon() {
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="h-5 w-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M12 3v12" />
-      <path d="m7 10 5 5 5-5" />
-      <path d="M5 19h14" />
+    <svg {...iconSvgProps}>
+      <path d="M12 3 4.5 6.5v5.2c0 4.6 3.2 8.1 7.5 9.3 4.3-1.2 7.5-4.7 7.5-9.3V6.5L12 3z" />
+      <path d="M9.2 12.1 11 13.9l3.8-3.8" />
     </svg>
   )
 }
 
-/** 导入 / 上传图标 */
-function RestoreIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="h-5 w-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M12 21V9" />
-      <path d="m7 14 5-5 5 5" />
-      <path d="M5 5h14" />
-    </svg>
-  )
-}
-
-const pillBtnClass =
-  'rounded-full bg-line-soft px-3.5 py-1.5 text-xs font-light text-ink transition-opacity active:opacity-70 disabled:opacity-40'
+const primaryBtnClass =
+  'w-full rounded-xl bg-ink py-3 text-sm font-light text-white transition-opacity active:opacity-80 disabled:opacity-40'
 
 /**
- * @description 数据与安全卡：导出完整备份 / 导入备份。
+ * @description 单行入口 + 数据安全面板（导出 / 导入仍走原确认与遮罩）。
  */
 export default function SettingsDataSecurityCard() {
   const backup = useDataBackup()
+  const [panelOpen, setPanelOpen] = useState(false)
+  const busy = backup.exportBusy || backup.restoreOpen
+
+  function openExport() {
+    setPanelOpen(false)
+    backup.openExportConfirm()
+  }
+
+  function openImport() {
+    setPanelOpen(false)
+    backup.pickImportFile()
+  }
 
   return (
     <>
       <section className={cardClass}>
-        <div className={`${rowClass} ${rowBorder}`}>
+        <button
+          type="button"
+          className={rowClass}
+          disabled={busy}
+          onClick={() => setPanelOpen(true)}
+        >
           <RowIcon>
-            <BackupIcon />
+            <ShieldIcon />
           </RowIcon>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-light text-ink">导出完整备份</p>
+            <p className="text-sm font-light text-ink">数据备份与恢复</p>
             <p className="mt-0.5 text-[11px] font-light text-mute">
-              JSON · 含账本、行程、账单与偏好
+              包含全部账本、行程、账单与偏好设置
             </p>
           </div>
-          <button
-            type="button"
-            className={pillBtnClass}
-            disabled={backup.exportBusy || backup.restoreOpen}
-            onClick={backup.openExportConfirm}
-          >
-            导出
-          </button>
-        </div>
-
-        <div className={rowClass}>
-          <RowIcon>
-            <RestoreIcon />
-          </RowIcon>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-light text-ink">导入备份</p>
-            <p className="mt-0.5 text-[11px] font-light text-mute">
-              从备份文件追加恢复数据
-            </p>
-          </div>
-          <button
-            type="button"
-            className={pillBtnClass}
-            disabled={backup.exportBusy || backup.restoreOpen}
-            onClick={backup.pickImportFile}
-          >
-            导入
-          </button>
-        </div>
+          <span className={trailingClass}>
+            <ChevronIcon />
+          </span>
+        </button>
       </section>
+
+      <CenterModal
+        open={panelOpen}
+        title="数据安全"
+        onClose={() => setPanelOpen(false)}
+        showFooter={false}
+      >
+        <div className="flex flex-col gap-4 px-5 pb-5 pt-1">
+          <p className="text-[11px] font-light leading-relaxed text-mute">
+            定期备份数据，防止服务器故障导致数据丢失。
+          </p>
+          <button
+            type="button"
+            className={primaryBtnClass}
+            disabled={busy}
+            onClick={openExport}
+          >
+            导出完整备份
+          </button>
+          <button
+            type="button"
+            className={primaryBtnClass}
+            disabled={busy}
+            onClick={openImport}
+          >
+            导入备份
+          </button>
+        </div>
+      </CenterModal>
 
       <input
         ref={backup.fileInputRef}
@@ -140,7 +135,6 @@ export default function SettingsDataSecurityCard() {
         </p>
       </CenterModal>
 
-      {/* 导出：批次进度（第 X / N 笔） */}
       <ImportOverlay
         open={backup.exportBusy}
         progress={backup.exportProgress}

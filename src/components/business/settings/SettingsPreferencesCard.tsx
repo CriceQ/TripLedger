@@ -17,6 +17,8 @@ import {
   saveSettlementEnabled,
   type SummaryChartType,
 } from '@/lib/storage'
+import SettingsQuickTagsRow from '@/components/business/settings/SettingsQuickTagsRow'
+import SettingsTripCardStyleRow from '@/components/business/settings/SettingsTripCardStyleRow'
 import {
   CalculatorIcon,
   ChartPieIcon,
@@ -66,6 +68,9 @@ export function SettingsPreferencesMainRows() {
           <ChevronIcon />
         </span>
       </button>
+
+      <SettingsTripCardStyleRow />
+      <SettingsQuickTagsRow />
 
       <div className={`${rowClass} ${rowBorder}`}>
         <RowIcon>

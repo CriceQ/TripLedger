@@ -26,7 +26,7 @@ export default function SettingsPreferencesSection({
 }: SettingsPreferencesSectionProps) {
   return (
     <div className="space-y-3">
-      {/* 卡片一：偏好（货币 + 统计图 + 结算 + 按键震动） */}
+      {/* 卡片一：偏好（货币 + 统计图 + 足迹卡片 + 结算 + 按键震动） */}
       <section className={cardClass}>
         <SettingsCurrencyCard />
         <SettingsPreferencesMainRows />

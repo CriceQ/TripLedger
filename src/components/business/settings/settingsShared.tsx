@@ -94,6 +94,27 @@ export function LockIcon() {
   )
 }
 
+/** 快捷标签管理 */
+export function QuickTagsIcon() {
+  return (
+    <svg {...iconSvgProps}>
+      <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.412 2.412 0 0 0 3.412 0l5.586-5.586a2.412 2.412 0 0 0 0-3.412z" />
+      <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+    </svg>
+  )
+}
+
+/** 足迹卡片样式（邮票 / 明信片） */
+export function TripCardStyleIcon() {
+  return (
+    <svg {...iconSvgProps}>
+      <rect x="3" y="5" width="18" height="14" rx="1.5" />
+      <path d="M3 10h18" />
+      <path d="M10 5v14" />
+    </svg>
+  )
+}
+
 /** 触感 / 按键震动 */
 export function VibrateIcon() {
   return (

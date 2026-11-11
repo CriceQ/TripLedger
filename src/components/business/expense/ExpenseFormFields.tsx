@@ -19,10 +19,10 @@ import DailyQuickTags from '@/components/business/expense/DailyQuickTags'
 import ExpenseAmountField from '@/components/business/expense/ExpenseAmountField'
 import {
   categoriesForTransaction,
-  categoryQuickTagsFor,
   itemPlaceholderFor,
   usesCategoryExtraFields,
 } from '@/lib/expenseMetadata'
+import { useCategoryQuickTags } from '@/hooks/useCustomQuickTags'
 import { type FormDraft } from '@/components/business/expense/expenseFormHelpers'
 
 /** 卡内属性格：浅灰胶囊；子控件拉满，避免右侧空白点不中 */
@@ -71,9 +71,8 @@ export default function ExpenseFormFields({
     draft.tripName,
     spaceType,
   )
-  // 快捷标签仅日常；旅行账本强制空
-  const quickTags =
-    spaceType === 'daily' ? categoryQuickTagsFor(draft.category, 'daily') : []
+  // 全局快捷标签：旅行 / 日常共用；无标签则不渲染
+  const quickTags = useCategoryQuickTags(draft.category)
   const indicatorId = useId()
   const reduceMotion = useReducedMotion()
   /** 首屏先关掉弹簧，下划线直接落在默认分类上，避免从左侧滑入 */

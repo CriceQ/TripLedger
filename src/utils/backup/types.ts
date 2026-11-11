@@ -50,6 +50,9 @@ export type BackupPreferences = {
   tripSortPref?: string
   protectMyExpenses?: boolean
   exchangeRates?: Record<string, number>
+  /** 全局自定义快捷标签 */
+  customQuickTags?: Record<string, string[]>
+  tripCardStyle?: string
 }
 
 export type BackupPayload = {

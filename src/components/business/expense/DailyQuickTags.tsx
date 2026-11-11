@@ -1,6 +1,6 @@
 /**
- * @file 日常行程快捷说明标签
- * @description 点选后覆盖 item；极短高亮反馈；不抢输入框焦点。
+ * @file 记账快捷说明标签
+ * @description 点选后覆盖 item；旅行 / 日常共用；极短高亮反馈。
  */
 import { useEffect, useState } from 'react'
 

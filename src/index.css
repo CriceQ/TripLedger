@@ -240,6 +240,38 @@ html.barcode-scanner-active #root {
   }
 }
 
+/* 明信片封面预算环 */
+.budget-ring-progress {
+  transition: stroke 0.3s ease;
+}
+
+@keyframes budget-ring-breath {
+  0%,
+  100% {
+    opacity: 0.3;
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 6px var(--budget-glow, rgba(236, 72, 153, 0.6)));
+  }
+}
+
+.budget-ring-breath {
+  animation: budget-ring-breath 2.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .budget-ring-progress {
+    transition: none;
+  }
+  .budget-ring-breath {
+    animation: none;
+    opacity: 1;
+    filter: none;
+  }
+}
+
 .trip-view {
   animation: trip-fade 300ms ease-out;
 }

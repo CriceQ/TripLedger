@@ -32,6 +32,10 @@ const TRIP_SORT_PREF_KEY = 'trip_sort_pref'
 const PROTECT_MY_EXPENSES_KEY = 'shilv.protectMyExpenses'
 /** 币种显示：国际代码 / 货币符号；默认 code */
 const CURRENCY_DISPLAY_MODE_KEY = 'currency_display_mode'
+/** 足迹封面样式：邮票风 / 经典明信片；默认 stamp */
+const TRIP_CARD_STYLE_KEY = 'trip_card_style'
+/** 全局自定义快捷标签：{ 分类: string[] }；缺 key 用默认兜底 */
+const CUSTOM_QUICK_TAGS_KEY = 'custom_quick_tags'
 /** 折算用的基准币种（通常为本国货币） */
 const BASE_CURRENCY_KEY = 'shilv.baseCurrency'
 /** 汇率表：1 外币 = N 基准币；键为外币代码 */
@@ -54,10 +58,24 @@ const TRIP_SORT_OPTIONS: readonly TripSortBy[] = ['tripDate', 'created']
 /** 币种展示偏好（与 utils/currencyDisplay 一致） */
 export type CurrencyDisplayMode = 'code' | 'symbol'
 
+/** 足迹行程卡视觉风格 */
+export type TripCardStyle = 'stamp' | 'postcard'
+
+/** 用户自定义快捷标签表（分类 → 标签列表） */
+export type CustomQuickTagsMap = Partial<Record<string, string[]>>
+
 const CURRENCY_DISPLAY_MODES: readonly CurrencyDisplayMode[] = ['code', 'symbol']
+const TRIP_CARD_STYLES: readonly TripCardStyle[] = ['stamp', 'postcard']
 
 const currencyDisplayListeners = new Set<() => void>()
+const tripCardStyleListeners = new Set<() => void>()
+const customQuickTagsListeners = new Set<() => void>()
 const fxListeners = new Set<() => void>()
+
+/** useSyncExternalStore 要求 getSnapshot 引用稳定 */
+const EMPTY_QUICK_TAGS: CustomQuickTagsMap = Object.freeze({})
+let cachedQuickTagsRaw: string | null = null
+let cachedQuickTags: CustomQuickTagsMap = EMPTY_QUICK_TAGS
 
 /** useSyncExternalStore 要求 getSnapshot 引用稳定；每次 new {} 会白屏死循环 */
 const EMPTY_EXCHANGE_RATES: Record<string, number> = Object.freeze({})
@@ -419,6 +437,110 @@ export function subscribeCurrencyDisplayMode(onStoreChange: () => void): () => v
   currencyDisplayListeners.add(onStoreChange)
   return () => {
     currencyDisplayListeners.delete(onStoreChange)
+  }
+}
+
+/**
+ * @description 读取足迹卡片样式。缺省或非法值回落邮票风。
+ */
+export function loadTripCardStyle(): TripCardStyle {
+  const raw = localStorage.getItem(TRIP_CARD_STYLE_KEY)?.trim() ?? ''
+  if ((TRIP_CARD_STYLES as readonly string[]).includes(raw)) {
+    return raw as TripCardStyle
+  }
+  return 'stamp'
+}
+
+/**
+ * @description 持久化足迹卡片样式，并通知订阅方即时刷新。
+ */
+export function saveTripCardStyle(style: TripCardStyle): void {
+  if (!(TRIP_CARD_STYLES as readonly string[]).includes(style)) return
+  localStorage.setItem(TRIP_CARD_STYLE_KEY, style)
+  tripCardStyleListeners.forEach((listener) => listener())
+}
+
+/**
+ * @description 订阅足迹卡片样式变化（供 useSyncExternalStore / 全局偏好）。
+ */
+export function subscribeTripCardStyle(onStoreChange: () => void): () => void {
+  tripCardStyleListeners.add(onStoreChange)
+  return () => {
+    tripCardStyleListeners.delete(onStoreChange)
+  }
+}
+
+function normalizeQuickTagsMap(raw: unknown): CustomQuickTagsMap {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return EMPTY_QUICK_TAGS
+  const out: CustomQuickTagsMap = {}
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const category = key.trim()
+    if (!category || !Array.isArray(value)) continue
+    const tags = value
+      .map((item) => String(item ?? '').trim())
+      .filter(Boolean)
+    // 去重保序
+    out[category] = [...new Set(tags)]
+  }
+  return Object.keys(out).length > 0 ? out : EMPTY_QUICK_TAGS
+}
+
+/**
+ * @description 读取用户自定义快捷标签表。缺省 / 损坏时返回稳定空对象。
+ */
+export function loadCustomQuickTags(): CustomQuickTagsMap {
+  const raw = localStorage.getItem(CUSTOM_QUICK_TAGS_KEY)
+  if (raw === cachedQuickTagsRaw) return cachedQuickTags
+  cachedQuickTagsRaw = raw
+  if (!raw) {
+    cachedQuickTags = EMPTY_QUICK_TAGS
+    return cachedQuickTags
+  }
+  try {
+    cachedQuickTags = normalizeQuickTagsMap(JSON.parse(raw))
+  } catch {
+    cachedQuickTags = EMPTY_QUICK_TAGS
+  }
+  return cachedQuickTags
+}
+
+/**
+ * @description 整表写入自定义快捷标签，并通知订阅方。
+ */
+export function saveCustomQuickTags(map: CustomQuickTagsMap): void {
+  const next = normalizeQuickTagsMap(map)
+  if (Object.keys(next).length === 0) {
+    localStorage.removeItem(CUSTOM_QUICK_TAGS_KEY)
+    cachedQuickTagsRaw = null
+    cachedQuickTags = EMPTY_QUICK_TAGS
+  } else {
+    const serialized = JSON.stringify(next)
+    localStorage.setItem(CUSTOM_QUICK_TAGS_KEY, serialized)
+    cachedQuickTagsRaw = serialized
+    cachedQuickTags = next
+  }
+  customQuickTagsListeners.forEach((listener) => listener())
+}
+
+/**
+ * @description 覆盖某一分类的标签列表；传空数组表示该分类无快捷标签。
+ */
+export function saveCategoryQuickTags(category: string, tags: string[]): void {
+  const key = category.trim()
+  if (!key) return
+  const current = { ...loadCustomQuickTags() }
+  const cleaned = [...new Set(tags.map((t) => t.trim()).filter(Boolean))]
+  current[key] = cleaned
+  saveCustomQuickTags(current)
+}
+
+/**
+ * @description 订阅自定义快捷标签变化。
+ */
+export function subscribeCustomQuickTags(onStoreChange: () => void): () => void {
+  customQuickTagsListeners.add(onStoreChange)
+  return () => {
+    customQuickTagsListeners.delete(onStoreChange)
   }
 }
 
