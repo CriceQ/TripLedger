@@ -36,9 +36,9 @@
 
 ## Screenshots · 界面预览
 
-| 记一笔 | 足迹 | 账本 | 设置 |
-|:---:|:---:|:---:|:---:|
-| ![记账页](screenshots/entry.jpg) | ![足迹页](screenshots/footprint.jpg) | ![账本页](screenshots/ledger.jpg) | ![设置页](screenshots/settings.jpg) |
+| 记一笔 | 足迹 | 明细 | 账本 | 设置 |
+|:---:|:---:|:---:|:---:|:---:|
+| ![记账页](screenshots/entry.png) | ![足迹页](screenshots/footprint.jpg) | ![明细页](screenshots/details.png) | ![账本页](screenshots/ledger.png) | ![设置页](screenshots/settings.png) |
 
 ---
 
