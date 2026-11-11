@@ -7,13 +7,13 @@
 import { createPortal } from 'react-dom'
 import { useEffect, useState } from 'react'
 import {
-  fetchExpenseLogs,
   formatExpenseLogTime,
   listExpenseLogChanges,
   type ExpenseLog,
   type ExpenseLogChangeRow,
 } from '@/api/expenseLogs'
 import { registerModalDismiss } from '@/hooks/modalDismissGate'
+import { useExpenseLogs } from '@/hooks/useExpenseLogs'
 import { useOverlayPresence } from '@/hooks/useOverlayPresence'
 
 type ExpenseHistorySheetProps = {
@@ -120,38 +120,7 @@ export default function ExpenseHistorySheet({
   onClose,
 }: ExpenseHistorySheetProps) {
   const { mounted, shown } = useOverlayPresence(open)
-  const [loading, setLoading] = useState(false)
-  const [logs, setLogs] = useState<ExpenseLog[]>([])
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (open || mounted) return
-    setLogs([])
-    setError('')
-    setLoading(false)
-  }, [open, mounted])
-
-  useEffect(() => {
-    if (!open || !expenseId.trim()) return
-    let cancelled = false
-    setLoading(true)
-    setError('')
-    void fetchExpenseLogs(expenseId)
-      .then((rows) => {
-        if (!cancelled) setLogs(rows)
-      })
-      .catch((err) => {
-        if (cancelled) return
-        const text = err instanceof Error ? err.message : String(err ?? '加载失败')
-        setError(text)
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [open, expenseId])
+  const { loading, logs, error } = useExpenseLogs(open, expenseId, mounted)
 
   useEffect(() => {
     if (!open) return

@@ -30,26 +30,23 @@ import DeleteLedgerOverlay from '@/components/ui/DeleteLedgerOverlay'
 import EmptyState from '@/components/ui/EmptyState'
 import { showToast } from '@/components/ui/Toast'
 import LedgerActionMenuModal from '@/components/business/ledger/LedgerActionMenuModal'
-import LedgerAddMenuModal from '@/components/business/ledger/LedgerAddMenuModal'
-import LedgerBatchConfirmModal from '@/components/business/ledger/LedgerBatchConfirmModal'
-import LedgerBatchSharedWarnModal from '@/components/business/ledger/LedgerBatchSharedWarnModal'
 import CrossSpaceStatsEntryCard from '@/components/business/ledger/CrossSpaceStatsEntryCard'
 import CrossSpaceStatsModal from '@/components/business/ledger/CrossSpaceStatsModal'
 import LedgerCard from '@/components/business/ledger/LedgerCard'
 import LedgerCreateModal from '@/components/business/ledger/LedgerCreateModal'
-import LedgerDangerConfirmModal from '@/components/business/ledger/LedgerDangerConfirmModal'
-import LedgerDissolveConfirmModal from '@/components/business/ledger/LedgerDissolveConfirmModal'
 import LedgerInviteModal from '@/components/business/ledger/LedgerInviteModal'
 import LedgerJoinModal from '@/components/business/ledger/LedgerJoinModal'
-import LedgerLastOwnedGuardModal from '@/components/business/ledger/LedgerLastOwnedGuardModal'
-import LedgerMemberActionModal from '@/components/business/ledger/LedgerMemberActionModal'
 import LedgerMembersModal from '@/components/business/ledger/LedgerMembersModal'
 import LedgerOwnerGateModal from '@/components/business/ledger/LedgerOwnerGateModal'
-import LedgerRemoveConfirmModal from '@/components/business/ledger/LedgerRemoveConfirmModal'
 import LedgerRenameModal from '@/components/business/ledger/LedgerRenameModal'
-import LedgerTransferConfirmModal from '@/components/business/ledger/LedgerTransferConfirmModal'
 import type { LedgerRow } from '@/components/business/ledger/types'
-import { labelOf } from '@/components/business/ledger/types'
+import {
+  dangerBody,
+  dangerLabel,
+  dangerTitle,
+  labelOf,
+} from '@/components/business/ledger/types'
+import ConfirmModal from '@/components/ui/ConfirmModal'
 
 /** 首屏加载骨架：固定高度，避免半成品标签逐个出现挤布局 */
 function LedgerListSkeleton() {
@@ -384,35 +381,69 @@ export default function LedgerPage() {
         userId={userId}
         onClose={() => setStatsOpen(false)}
       />
-      <LedgerBatchSharedWarnModal
+      <ConfirmModal
         open={select.sharedBatchWarnOpen}
+        title="无法批量删除"
+        description="所选账本中包含共享账本。为保证数据安全，请单独进入账本进行解散或退出操作。"
+        showFooter={false}
         onClose={() => select.setSharedBatchWarnOpen(false)}
-      />
-      <LedgerBatchConfirmModal
+      >
+        <div className="px-5 pb-5">
+          <button
+            type="button"
+            className="min-h-10 w-full text-sm font-light text-mute-soft"
+            onClick={() => select.setSharedBatchWarnOpen(false)}
+          >
+            知道了
+          </button>
+        </div>
+      </ConfirmModal>
+      <ConfirmModal
         open={select.batchConfirmOpen}
-        count={select.selectedRows.length}
-        batchDeleting={select.batchDeleting}
+        title="确认删除"
+        description={`确认彻底删除这 ${select.selectedRows.length} 个账本及所有账单数据吗？`}
+        confirmText={select.batchDeleting ? '删除中…' : '彻底删除'}
         confirmDisabled={select.batchDeleting || select.selectedRows.length === 0}
-        onClose={() => select.setBatchConfirmOpen(false)}
+        onClose={() => {
+          if (select.batchDeleting) return
+          select.setBatchConfirmOpen(false)
+        }}
         onConfirm={() => {
           void select.confirmBatchDelete()
         }}
       />
-      <LedgerAddMenuModal
+      <ConfirmModal
         open={addMenuOpen && !select.selectMode}
+        title="账本"
+        showFooter={false}
         onClose={() => setAddMenuOpen(false)}
-        onCreate={() => {
-          setAddMenuOpen(false)
-          form.setCreateName('')
-          form.setCreateSpaceType('travel')
-          form.setCreateOpen(true)
-        }}
-        onJoin={() => {
-          setAddMenuOpen(false)
-          form.setJoinCode('')
-          form.setJoinOpen(true)
-        }}
-      />
+      >
+        <div className="px-2 pb-2 pt-1">
+          <button
+            type="button"
+            className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-ink transition-colors active:bg-paper"
+            onClick={() => {
+              setAddMenuOpen(false)
+              form.setCreateName('')
+              form.setCreateSpaceType('travel')
+              form.setCreateOpen(true)
+            }}
+          >
+            新建账本
+          </button>
+          <button
+            type="button"
+            className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-ink transition-colors active:bg-paper"
+            onClick={() => {
+              setAddMenuOpen(false)
+              form.setJoinCode('')
+              form.setJoinOpen(true)
+            }}
+          >
+            通过邀请码加入
+          </button>
+        </div>
+      </ConfirmModal>
       <LedgerActionMenuModal
         open={
           actionMenuOpen &&
@@ -519,19 +550,40 @@ export default function LedgerPage() {
           void invite.openInvite(space)
         }}
       />
-      <LedgerMemberActionModal
-        target={members.memberActionTarget}
-        busy={busy}
-        onClose={() => members.setMemberActionTarget(null)}
-        onTransfer={() => {
-          if (!members.memberActionTarget) return
-          members.requestTransfer(members.memberActionTarget)
+      <ConfirmModal
+        open={Boolean(members.memberActionTarget)}
+        title={members.memberActionTarget?.name ?? '成员'}
+        showFooter={false}
+        onClose={() => {
+          if (busy) return
+          members.setMemberActionTarget(null)
         }}
-        onRemove={() => {
-          if (!members.memberActionTarget) return
-          members.requestRemove(members.memberActionTarget)
-        }}
-      />
+      >
+        <div className="px-2 pb-2 pt-1">
+          <button
+            type="button"
+            className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-ink transition-colors active:bg-paper"
+            disabled={busy}
+            onClick={() => {
+              if (!members.memberActionTarget) return
+              members.requestTransfer(members.memberActionTarget)
+            }}
+          >
+            设为群主
+          </button>
+          <button
+            type="button"
+            className="flex min-h-11 w-full items-center px-3 text-left text-sm font-light text-[#d4a0a0] transition-colors active:bg-paper"
+            disabled={busy}
+            onClick={() => {
+              if (!members.memberActionTarget) return
+              members.requestRemove(members.memberActionTarget)
+            }}
+          >
+            移出账本
+          </button>
+        </div>
+      </ConfirmModal>
       <LedgerInviteModal
         open={invite.inviteOpen}
         inviteLoading={invite.inviteLoading}
@@ -548,12 +600,18 @@ export default function LedgerPage() {
           void invite.copyInvite()
         }}
       />
-      <LedgerDangerConfirmModal
+      <ConfirmModal
         open={danger.dangerOpen}
-        busy={busy}
-        selfUserId={userId}
-        actionSpace={actionSpace}
-        onClose={() => danger.setDangerOpen(false)}
+        title={
+          actionSpace ? dangerTitle(actionSpace, userId) : '确认'
+        }
+        description={actionSpace ? dangerBody(actionSpace) : ''}
+        confirmText={actionSpace ? dangerLabel(actionSpace) : '确定'}
+        confirmDisabled={busy || !actionSpace}
+        onClose={() => {
+          if (busy) return
+          danger.setDangerOpen(false)
+        }}
         onConfirm={() => {
           void danger.confirmDanger()
         }}
@@ -574,40 +632,96 @@ export default function LedgerPage() {
           danger.setDissolveConfirmOpen(true)
         }}
       />
-      <LedgerDissolveConfirmModal
+      <ConfirmModal
         open={danger.dissolveConfirmOpen}
-        busy={busy}
-        selfUserId={userId}
-        actionSpace={actionSpace}
-        onClose={() => danger.setDissolveConfirmOpen(false)}
+        title={
+          actionSpace
+            ? `确认解散「${labelOf(actionSpace, userId)}」吗？`
+            : '确认解散'
+        }
+        description={
+          actionSpace
+            ? `该账本已分享给 ${actionSpace.memberCount} 人，解散将清空所有人的数据，是否继续？`
+            : ''
+        }
+        confirmText="解散账本"
+        confirmDisabled={busy || !actionSpace}
+        onClose={() => {
+          if (busy) return
+          danger.setDissolveConfirmOpen(false)
+        }}
         onConfirm={() => {
           void danger.confirmDissolveShared()
         }}
       />
-      <LedgerLastOwnedGuardModal
+      <ConfirmModal
         open={danger.lastOwnedGuardOpen}
-        kind={danger.lastOwnedGuardKind}
+        title={
+          danger.lastOwnedGuardKind === 'transfer' ? '无法转让' : '无法删除/解散'
+        }
+        description={
+          danger.lastOwnedGuardKind === 'transfer'
+            ? '你至少需要保留一个由自己创建的账本，无法转让唯一账本。请先新建一个账本。'
+            : '你至少需要保留一个由自己创建的账本。请先新建一个账本，再对本账本进行操作。'
+        }
+        showFooter={false}
         onClose={() => danger.setLastOwnedGuardOpen(false)}
-        onCreate={() => {
-          danger.setLastOwnedGuardOpen(false)
-          setActionSpace(null)
-          form.setCreateName('')
-          form.setCreateSpaceType('travel')
-          form.setCreateOpen(true)
+      >
+        <div className="space-y-4 px-5 pb-5">
+          <button
+            type="button"
+            className="flex min-h-11 w-full items-center justify-center rounded-xl border border-ink/20 text-sm font-light text-ink transition-opacity active:opacity-70"
+            onClick={() => {
+              danger.setLastOwnedGuardOpen(false)
+              setActionSpace(null)
+              form.setCreateName('')
+              form.setCreateSpaceType('travel')
+              form.setCreateOpen(true)
+            }}
+          >
+            去新建账本
+          </button>
+          <button
+            type="button"
+            className="min-h-10 w-full text-sm font-light text-mute-soft"
+            onClick={() => danger.setLastOwnedGuardOpen(false)}
+          >
+            知道了
+          </button>
+        </div>
+      </ConfirmModal>
+      <ConfirmModal
+        open={Boolean(members.transferTarget)}
+        title={
+          members.transferTarget
+            ? `确认将群主转让给 ${members.transferTarget.name} 吗？`
+            : '转让群主'
+        }
+        description="转让后你将变为普通成员，对方将获得解散与邀请管理权限。"
+        confirmText="确认转让"
+        confirmDisabled={busy || !members.transferTarget}
+        onClose={() => {
+          if (busy) return
+          members.setTransferTarget(null)
         }}
-      />
-      <LedgerTransferConfirmModal
-        target={members.transferTarget}
-        busy={busy}
-        onClose={() => members.setTransferTarget(null)}
         onConfirm={() => {
           void members.confirmTransfer()
         }}
       />
-      <LedgerRemoveConfirmModal
-        target={members.removeTarget}
-        busy={busy}
-        onClose={() => members.setRemoveTarget(null)}
+      <ConfirmModal
+        open={Boolean(members.removeTarget)}
+        title={
+          members.removeTarget
+            ? `确认移出 ${members.removeTarget.name} 吗？`
+            : '移出成员'
+        }
+        description="移出后对方将无法再查看该账本的账单。"
+        confirmText="移出"
+        confirmDisabled={busy || !members.removeTarget}
+        onClose={() => {
+          if (busy) return
+          members.setRemoveTarget(null)
+        }}
         onConfirm={() => {
           void members.confirmRemove()
         }}

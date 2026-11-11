@@ -9,12 +9,11 @@ import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState } from 'react'
 import {
   canonicalizeServerUrl,
+  commitPocketBaseUrlChange,
   getCurrentPocketBaseUrl,
   getStoredPocketBaseUrl,
   isBlockedDeveloperPocketBaseUrl,
-  needsForcedServerConfig,
   parseServerConfigQrPayload,
-  updatePocketBaseUrl,
 } from '@/api/pocketbase'
 import CenterModal from '@/components/ui/CenterModal'
 import ScannerOverlay from '@/pages/ScannerOverlay'
@@ -135,10 +134,8 @@ export default function ServerConfigModal({
     if (busy) return
     setBusy(true)
     try {
-      const next = updatePocketBaseUrl(pendingUrlRef.current || value)
-      if (needsForcedServerConfig()) {
-        throw new Error('请配置您自己的 PocketBase 服务器地址')
-      }
+      // 换服写入集中在 api 层，组件只处理成功后的登出回调
+      const next = commitPocketBaseUrlChange(pendingUrlRef.current || value)
       applySaved(next)
     } catch (error) {
       showToast(error instanceof Error ? error.message : '保存失败')

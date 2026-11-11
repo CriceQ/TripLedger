@@ -1,14 +1,14 @@
 /**
  * @file 设置页账户卡片
- * @description 资料展示 + ActionSheet（改昵称 / 退出）；不做多账号切换。
+ * @description 资料展示 + ActionSheet（改昵称 / 退出）；昵称写入走 useSettingsProfile。
  */
 import { useState, type Dispatch, type SetStateAction } from 'react'
-import { pb } from '@/api/pocketbase'
 import ActionSheet from '@/components/ui/ActionSheet'
 import CenterModal from '@/components/ui/CenterModal'
 import { showToast } from '@/components/ui/Toast'
 import { LogOutIcon, PencilIcon } from '@/components/layout/icons'
 import { ChevronIcon } from '@/components/business/settings/settingsShared'
+import { useSettingsProfile } from '@/hooks/useSettingsProfile'
 
 const cardClass =
   'rounded-2xl border border-hairline/40 bg-white p-5 shadow-paper'
@@ -27,50 +27,22 @@ export default function SettingsProfileSection({
   setBusy,
   onLogout,
 }: SettingsProfileSectionProps) {
-  const email = String(pb.authStore.record?.email ?? '')
-  const userId = String(pb.authStore.record?.id ?? '')
+  const { email, userName, saveDisplayName, draftFromCurrent } =
+    useSettingsProfile({ busy, setBusy })
   const [menuOpen, setMenuOpen] = useState(false)
   const [logoutOpen, setLogoutOpen] = useState(false)
   const [nameEditOpen, setNameEditOpen] = useState(false)
   const [nameDraft, setNameDraft] = useState('')
-  const [userName, setUserName] = useState(
-    () => String(pb.authStore.record?.name ?? '').trim() || '我',
-  )
   const avatarLetter = userName.slice(0, 1).toUpperCase()
 
-  function openAccountMenu() {
-    setMenuOpen(true)
-  }
-
   function openNameEdit() {
-    const current = String(pb.authStore.record?.name ?? '').trim() || userName
-    setNameDraft(current === '我' ? '' : current)
+    setNameDraft(draftFromCurrent())
     setNameEditOpen(true)
   }
 
-  async function saveDisplayName() {
-    const next = nameDraft.trim()
-    if (!next) {
-      showToast('请输入昵称')
-      return
-    }
-    if (!userId || busy) return
-    if (next === userName) {
-      setNameEditOpen(false)
-      return
-    }
-    setBusy(true)
-    try {
-      const updated = await pb.collection('users').update(userId, { name: next })
-      pb.authStore.save(pb.authStore.token, updated)
-      setUserName(String(updated.name ?? next).trim() || next)
-      setNameEditOpen(false)
-      showToast('昵称已更新')
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : '昵称更新失败')
-    } finally {
-      setBusy(false)
-    }
+  async function handleSaveName() {
+    const ok = await saveDisplayName(nameDraft)
+    if (ok) setNameEditOpen(false)
   }
 
   return (
@@ -79,7 +51,7 @@ export default function SettingsProfileSection({
         <button
           type="button"
           className="flex w-full items-center gap-4 text-left transition-opacity active:opacity-80"
-          onClick={openAccountMenu}
+          onClick={() => setMenuOpen(true)}
           aria-label="账户管理"
         >
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#eef2f7] text-lg font-medium text-ink">
@@ -122,7 +94,7 @@ export default function SettingsProfileSection({
           setNameEditOpen(false)
         }}
         onConfirm={() => {
-          void saveDisplayName()
+          void handleSaveName()
         }}
         confirmLabel="保存"
         cancelLabel="取消"
@@ -139,7 +111,7 @@ export default function SettingsProfileSection({
             onKeyDown={(event) => {
               if (event.key !== 'Enter') return
               event.preventDefault()
-              void saveDisplayName()
+              void handleSaveName()
             }}
           />
         </div>

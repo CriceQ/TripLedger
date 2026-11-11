@@ -238,6 +238,20 @@ export function updatePocketBaseUrl(url: string): string {
 }
 
 /**
+ * @description 确认换服：写入新地址后校验强制配置闸仍未通过则回滚式报错提示
+ * @param url 用户确认的原始输入（可含尾斜杠）
+ * @returns 规范化后的地址
+ * @throws 换服后仍落在被屏蔽/未配置态时抛出
+ */
+export function commitPocketBaseUrlChange(url: string): string {
+  const next = updatePocketBaseUrl(url)
+  if (needsForcedServerConfig()) {
+    throw new Error('请配置您自己的 PocketBase 服务器地址')
+  }
+  return next
+}
+
+/**
  * @description 判断错误是否为请求被取消（PB autoCancel / Abort），调用方应静默忽略而非 Toast
  * @param error 捕获到的未知错误
  * @returns true 表示可忽略的 abort
