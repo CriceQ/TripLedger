@@ -46,28 +46,18 @@ E:\Software\Common\SeaDrive\seadrive_root\seadrive_root\我的资料库\拾旅Wi
 拾旅Wi/
 ├── env/.env
 └── keys/
-    ├── debug.keystore      # 或正式发布用 .jks
-    └── README-签名说明.txt  # alias、密码（仅放私有云盘）
+    ├── tripledger-release.jks   # 正式版「拾旅」
+    ├── tripledger-debug.jks     # 测试版「拾旅 Dev」
+    ├── keystore.properties      # 拷到 android/keystore.properties
+    └── README-签名说明.txt      # alias、密码（仅放私有云盘）
 ```
 
 ### 必须遵守
 
 1. **密钥只用私有云盘多端同步备份**，不要发邮件、不要公开网盘、不要贴到 Issue/聊天。  
 2. **一旦签名密钥丢失，无法用新包覆盖已安装应用**（需卸载重装或换 `applicationId`，用户数据与更新链路都会受影响）。  
-3. 换电脑时：先同步云盘中的 `.env` 与 keystore，再构建发版。  
-4. 正式对外分发前，评估是否升级为独立 **release keystore**（仍放私有云盘，仍不进 Git）。  
-
-### 当前内测签名备忘（debug）
-
-若仍使用 Android 默认 debug 库：
-
-| 项 | 值 |
-|----|-----|
-| 文件 | `debug.keystore` |
-| alias | `androiddebugkey` |
-| storePassword / keyPassword | `android` |
-
-正式环境请自行更换强密码，并只把密码写在私有云盘说明文件中。
+3. 换电脑时：先同步云盘中的 `.env` 与两套 `.jks` + `keystore.properties`，再构建发版。  
+4. 正式 / 测试钥匙已拆分；密码与 alias **只写在私有云盘** `keys/README-签名说明.txt` 与 `keystore.properties`，勿写入本仓库文档。
 
 ---
 

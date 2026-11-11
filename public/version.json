@@ -1,9 +1,9 @@
 {
-  "version": "2.0.1",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.0.1/TripLedger-2.0.1-android.apk",
+  "version": "2.1.0",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.1.0/TripLedger-2.1.0-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "问题修复：\n- 日常统计补回每日柱图；修复单月筛选与默认范围；流水日汇总更清晰；服务端成功提示 API 地址与薄落地页"
+    "重点更新：\n- 足迹行程卡升级为复古邮票风格：左图右文、圆点齿孔兼容移动端 WebView"
   ],
-  "notes": "日常统计补回每日柱图；修复单月筛选与默认范围；流水日汇总更清晰；服务端成功提示 API 地址与薄落地页"
+  "notes": "足迹行程卡升级为复古邮票风格：左图右文、圆点齿孔兼容移动端 WebView"
 }

@@ -109,23 +109,27 @@ E:\Software\Common\SeaDrive\seadrive_root\seadrive_root\我的资料库\拾旅Wi
 ```
 拾旅Wi/
 ├── env/
-│   └── .env                 # 真实环境变量（勿外传）
+│   └── .env                      # 真实环境变量（含 GITEE_*；勿外传）
 ├── keys/
-│   ├── debug.keystore       # 当前内测 debug 签名（或你的正式 .jks）
-│   └── README-签名说明.txt   # alias / 密码备忘（仅私有云盘保存）
-└── README.txt               # 可选：本机路径备忘
+│   ├── tripledger-release.jks    # 正式版签名
+│   ├── tripledger-debug.jks      # 测试版「拾旅 Dev」签名
+│   ├── keystore.properties       # 路径+密码副本 → 拷到 android/
+│   └── README-签名说明.txt       # alias / 密码备忘（仅私有云盘）
+├── 双环境打包说明.txt
+└── README.txt
 ```
 
 ### 换电脑时的检查清单
 
 1. 拉取最新代码：`git pull`
-2. 从云盘拷贝 `.env` → 仓库根目录
-3. 从云盘拷贝签名文件 → 本机约定位置（如 `%USERPROFILE%\.android\debug.keystore`，或项目 `keys/` 且已被 `.gitignore` 忽略）
-4. `npm install`（依赖有变更时）
-5. 确认 `JAVA_HOME`、Android SDK、`local.properties`
-6. `npx cap sync android` 后再构建
+2. 从云盘拷贝 `env/.env` → 仓库根目录
+3. 从云盘拷贝 `keys/tripledger-*.jks` → `android/keystores/`
+4. 从云盘拷贝 `keys/keystore.properties` → `android/keystore.properties`（路径相对 `android/`）
+5. `npm install`（依赖有变更时）
+6. 确认 `android/gradle.properties` 的 JDK、`local.properties` 的 SDK
+7. `npx cap sync android` 后再构建；双包说明见云盘「双环境打包说明.txt」
 
-> **绝对不要**把 `.env`、`.jks`、`.keystore` 通过 Git 提交或发到公开聊天。密钥丢失后，已安装用户将无法用新包覆盖升级。
+> **绝对不要**把 `.env`、`.jks`、`.keystore`、`keystore.properties` 通过 Git 提交或发到公开聊天。密钥丢失后，已安装用户将无法用新包覆盖升级。
 
 ---
 
