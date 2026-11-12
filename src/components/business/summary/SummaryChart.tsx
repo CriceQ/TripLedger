@@ -1,3 +1,4 @@
+// size-exempt: 汇总图类型切换与 Recharts 渲染一体，强相关不宜再拆
 /**
  * @file 汇总卡环形图 / 折线图（Recharts）
  */

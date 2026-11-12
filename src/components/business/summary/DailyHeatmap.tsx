@@ -1,3 +1,4 @@
+// size-exempt: 热力日历导航与选中环交互一体，强相关不宜再拆
 /**
  * @file 日常账本 · 单月日历热力图
  * @description 小巧半透明方块；视图月份钳在全局 dateRange 内。
@@ -204,7 +205,8 @@ export default function DailyHeatmap({
             ))}
           </div>
 
-          <div className="grid w-full grid-cols-7 justify-items-center gap-y-2">
+          {/* gap 略加大，给选中 ring-offset 留出空间，避免被相邻格裁切 */}
+          <div className="grid w-full grid-cols-7 justify-items-center gap-y-2.5 overflow-visible py-1">
             {cells.map((day, index) => {
               if (day == null) {
                 return <div key={`pad-${index}`} className="h-7 w-7" />
@@ -219,8 +221,11 @@ export default function DailyHeatmap({
                   type="button"
                   disabled={!inRange}
                   aria-label={`${formatHeatDayLabel(iso)} ${moneyLabel} ${amount}`}
-                  className={`flex h-7 w-7 items-center justify-center rounded-md text-[9px] font-medium tabular-nums transition-transform duration-150 active:opacity-80 disabled:opacity-30 ${heatCellClass(amount)} ${
-                    selected ? 'scale-110 ring-1 ring-[#d1d5db]' : ''
+                  className={`flex h-7 w-7 items-center justify-center rounded-md text-[9px] tabular-nums transition-[box-shadow,color,font-weight] duration-150 active:opacity-80 disabled:opacity-30 ${heatCellClass(amount)} ${
+                    selected
+                      ? // 只加外环，绝不盖掉热力底色；文字加粗加深
+                        'z-10 font-bold text-ink-deep ring-2 ring-[#10b981] ring-offset-2 ring-offset-white'
+                      : 'font-medium'
                   }`}
                   onClick={() => {
                     if (!inRange) return

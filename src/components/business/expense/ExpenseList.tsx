@@ -4,16 +4,15 @@
  * 手势在卡片内完成：纵向交给页面滚动，横向只允许左滑露出删除。
  * 长按弹出操作菜单（编辑 / 复制 / 多选 / 删除）；单条删除一律先确认。
  *
- * 性能：列表级回调用 useCallback 稳住引用；每行再经 memo 行组件绑定 id，
- * 避免 map 内联箭头导致 ExpenseCard 的 memo 失效。
+ * 性能：列表级回调用 useCallback 稳住引用；行适配见 ExpenseListItem。
  */
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { pb } from '@/api/pocketbase'
 import type { Expense } from '@/types'
 import CenterModal from '@/components/ui/CenterModal'
 import EmptyState from '@/components/ui/EmptyState'
-import ExpenseCard from '@/components/business/expense/ExpenseCard'
 import ExpenseCardMenuSheet from '@/components/business/expense/ExpenseCardMenuSheet'
+import ExpenseListItem from '@/components/business/expense/ExpenseListItem'
 import { shouldShowExpenseProtectLock } from '@/lib/expenseProtection'
 
 type ExpenseListProps = {
@@ -31,69 +30,6 @@ type ExpenseListProps = {
   /** 菜单「多选」：进入多选并预勾该账单 */
   onEnterSelect?: (id: string) => void
 }
-
-type ExpenseListItemProps = {
-  expense: Expense
-  open: boolean
-  selectMode: boolean
-  checked: boolean
-  selfId: string
-  showLock: boolean
-  onOpenChange: (id: string, next: boolean) => void
-  onEdit: (id: string) => void
-  onRequestDelete: (id: string) => void
-  onLongPress: (id: string) => void
-  onToggleSelect: (id: string) => void
-}
-
-/**
- * @description 单行适配层：把「带 id 的稳定列表回调」绑成 ExpenseCard 要的无参回调。
- */
-const ExpenseListItem = memo(function ExpenseListItem({
-  expense,
-  open,
-  selectMode,
-  checked,
-  selfId,
-  showLock,
-  onOpenChange,
-  onEdit,
-  onRequestDelete,
-  onLongPress,
-  onToggleSelect,
-}: ExpenseListItemProps) {
-  const id = expense.id
-  const handleOpenChange = useCallback(
-    (next: boolean) => onOpenChange(id, next),
-    [id, onOpenChange],
-  )
-  const handleEdit = useCallback(() => onEdit(id), [id, onEdit])
-  const handleRequestDelete = useCallback(
-    () => onRequestDelete(id),
-    [id, onRequestDelete],
-  )
-  const handleLongPress = useCallback(() => onLongPress(id), [id, onLongPress])
-  const handleToggleSelect = useCallback(
-    () => onToggleSelect(id),
-    [id, onToggleSelect],
-  )
-
-  return (
-    <ExpenseCard
-      expense={expense}
-      open={open}
-      onOpenChange={handleOpenChange}
-      onEdit={handleEdit}
-      onRequestDelete={handleRequestDelete}
-      onLongPress={handleLongPress}
-      onToggleSelect={handleToggleSelect}
-      selectMode={selectMode}
-      checked={checked}
-      selfId={selfId}
-      showLock={showLock}
-    />
-  )
-})
 
 /**
  * @description 账单列表：左滑删除、短按编辑、长按菜单。

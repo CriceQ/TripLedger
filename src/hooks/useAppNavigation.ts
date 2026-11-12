@@ -1,3 +1,4 @@
+// size-exempt: Tab/二级页/返回栈与 URL 状态机一体，强相关不可拆
 import { useEffect, useRef, useState } from 'react'
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'

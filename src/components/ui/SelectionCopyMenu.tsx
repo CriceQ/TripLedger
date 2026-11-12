@@ -1,3 +1,4 @@
+// size-exempt: 长按选区菜单定位与复制态一体，强相关不宜再拆
 /**
  * @file 日系自定义「复制」气泡
  * @description

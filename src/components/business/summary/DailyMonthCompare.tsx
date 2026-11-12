@@ -1,7 +1,9 @@
+// size-exempt: 月度柱图选中态与汇总联动一体，强相关不宜再拆
 /**
- * @file 日常账本 · 近半年月度支出对比柱图
+ * @file 日常账本 · 月度支出对比柱图
  * @description
- * 选中柱柔灰蓝、未选半透明绿；脚注手账风两行排版，随选中月 soft-enter。
+ * 纤细柱 + 脚注详情；柱顶不标金额，避免 12 月挤成一团。
+ * 选中柱柔灰蓝、未选半透明绿。
  */
 import { useEffect, useMemo, useState } from 'react'
 import {
@@ -9,7 +11,6 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  LabelList,
   ResponsiveContainer,
   XAxis,
   YAxis,
@@ -29,14 +30,14 @@ import {
 } from '@/utils/currencyDisplay'
 import { isDateInRange, type DateRange } from '@/utils/dailyLedger'
 
-/** 支出选中：柔和深灰蓝 */
-const FILL_EXPENSE_SELECTED = '#64748b'
-/** 支出未选：马卡龙绿 */
+/** 支出选中：与「每日」柱图一致的主体深绿 */
+const FILL_EXPENSE_SELECTED = '#059669'
+/** 支出未选：浅薄荷绿 */
 const FILL_EXPENSE_HISTORY = '#bbf7d0'
-/** 收入选中：深灰蓝 */
-const FILL_INCOME_SELECTED = '#64748b'
-/** 收入未选：天蓝（与支出绿区分） */
-const FILL_INCOME_HISTORY = '#7dd3fc'
+/** 收入选中：清透天蓝（避免死黑） */
+const FILL_INCOME_SELECTED = '#0ea5e9'
+/** 收入未选：淡天蓝 */
+const FILL_INCOME_HISTORY = '#bae6fd'
 /** 零金额矮柱 */
 const FILL_EMPTY = '#f1f5f9'
 
@@ -62,7 +63,7 @@ type Props = {
   monthRows?: MonthCompareRow[] | null
 }
 
-/** @description 按全局区间聚合月度柱图；点柱切脚注 */
+/** @description 按全局区间聚合月度柱图；点柱切脚注，柱顶无金额标签 */
 export default function DailyMonthCompare({
   ledgerExpenses,
   dateRange,
@@ -111,24 +112,16 @@ export default function DailyMonthCompare({
     chartRows.find((row) => row.key === selectedKey) ??
     chartRows.find((row) => row.isCurrent)
 
-  const currency = selected?.currency ?? chartRows[0]?.currency ?? 'CNY'
-
   const monthTip = useMemo(() => {
     if (!selected || isIncome) return null
-    const monthRows = ledgerExpenses.filter(
+    const monthRowsScoped = ledgerExpenses.filter(
       (row) =>
         isDateInRange(row.date, dateRange) &&
         row.date.slice(0, 7) === selected.key &&
         row.transactionType !== 'income',
     )
-    return buildDailyDayInsight(monthRows)
+    return buildDailyDayInsight(monthRowsScoped)
   }, [ledgerExpenses, dateRange, selected, isIncome])
-
-  function formatBarLabel(value: unknown): string {
-    const num = typeof value === 'number' ? value : Number(value) || 0
-    if (num <= 0) return ''
-    return formatAmountWithCurrency(num, currency, currencyMode)
-  }
 
   function cellProps(row: ChartRow): {
     fill: string
@@ -155,7 +148,7 @@ export default function DailyMonthCompare({
     }
     return {
       fill: isIncome ? FILL_INCOME_HISTORY : FILL_EXPENSE_HISTORY,
-      fillOpacity: isIncome ? 0.55 : 0.4,
+      fillOpacity: 0.9,
       stroke: 'none',
       strokeWidth: 0,
     }
@@ -169,7 +162,7 @@ export default function DailyMonthCompare({
       onMouseDown={(event) => event.stopPropagation()}
       onTouchStart={(event) => event.stopPropagation()}
     >
-      <div className="h-[190px] w-full select-none outline-none focus:outline-none [-webkit-tap-highlight-color:transparent]">
+      <div className="h-[176px] w-full select-none outline-none focus:outline-none [-webkit-tap-highlight-color:transparent]">
         <ResponsiveContainer
           width="100%"
           height="100%"
@@ -177,8 +170,8 @@ export default function DailyMonthCompare({
         >
           <BarChart
             data={chartRows}
-            margin={{ top: 32, right: 12, left: 12, bottom: 4 }}
-            barCategoryGap="22%"
+            margin={{ top: 8, right: 8, left: 8, bottom: 4 }}
+            barCategoryGap="32%"
           >
             <CartesianGrid
               vertical={false}
@@ -189,17 +182,20 @@ export default function DailyMonthCompare({
               dataKey="label"
               axisLine={{ stroke: '#e5e7eb' }}
               tickLine={false}
-              padding={{ left: 20, right: 20 }}
-              tick={{ fill: '#94a3b8', fontSize: 10 }}
+              interval={0}
+              padding={{ left: 4, right: 4 }}
+              tick={{ fill: '#cbd5e1', fontSize: 10 }}
             />
             <YAxis hide domain={[0, 'auto']} />
             <Bar
               dataKey="barValue"
-              barSize={24}
-              radius={[4, 4, 0, 0]}
+              barSize={14}
+              radius={[3, 3, 0, 0]}
               minPointSize={4}
               isAnimationActive={false}
+              // 彻底关闭 Recharts 默认激活高亮（黑框 / 死黑柱）
               activeBar={false}
+              background={false}
               onClick={(data) => {
                 const payload = (data as { payload?: ChartRow })?.payload
                 if (payload?.key) setSelectedKey(payload.key)
@@ -212,26 +208,18 @@ export default function DailyMonthCompare({
                     key={row.key}
                     fill={style.fill}
                     fillOpacity={style.fillOpacity}
-                    stroke={style.stroke}
-                    strokeWidth={style.strokeWidth}
-                    style={{ outline: 'none' }}
+                    stroke="none"
+                    strokeWidth={0}
+                    style={{ outline: 'none', stroke: 'none' }}
                   />
                 )
               })}
-              <LabelList
-                dataKey="amount"
-                position="top"
-                offset={12}
-                fill="#94a3b8"
-                fontSize={10}
-                formatter={formatBarLabel}
-              />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
 
-      {/* 收入：单行「10月：总收入 …」；支出：手账风两行 */}
+      {/* 收入：单行；支出：手账风两行（金额只在脚注，不堆柱顶） */}
       {selected ? (
         isIncome ? (
           <p

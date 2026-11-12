@@ -1,3 +1,4 @@
+// size-exempt: 区间触发条与双日历弹层状态一体，硬拆易 props 钻孔
 /**
  * @file 日期区间字段（草稿日历，确认后才写回）
  * @description

@@ -1,3 +1,4 @@
+// size-exempt: 记账草稿读写与生命周期辅助同文件，逻辑内聚不宜碎片化
 /**
  * @file 记账页静默草稿（localStorage）
  * @description

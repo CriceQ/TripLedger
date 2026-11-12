@@ -1,3 +1,4 @@
+// size-exempt: 日常统计筛选与洞察视图编排一体，强相关不宜再拆
 /**
  * @file 日常账本 · 统计 Tab
  * @description 强时间筛选 + 服务端聚合图表；短区间才附带明细排行。
@@ -128,8 +129,9 @@ export default function DailyStatsPanel({
     setSelectedDay((prev) => (prev === isoDay ? '' : isoDay))
   }
 
+  // 底部加大留白，避免排行最后一项被全局导航挡住
   return (
-    <div className="flex flex-col pb-10">
+    <div className="flex flex-col pb-28">
       <div className="space-y-2 px-6 pb-2">
         <div className="flex items-center justify-between gap-3">
           <button

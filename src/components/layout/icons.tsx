@@ -1,3 +1,4 @@
+// size-exempt: 全站线描图标合集，按文件聚合便于复用，不设拆分
 export function SettleIcon() {
   return (
     <svg

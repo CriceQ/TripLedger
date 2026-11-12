@@ -1,3 +1,4 @@
+// size-exempt: 行程胶囊滚动/搜索/+新建模态一体，强相关不宜再拆
 /** @file 行程胶囊条：右固定搜索；标签末尾「+ 新建」打开 CreateTripModal */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import CreateTripModal from '@/components/business/trip/CreateTripModal'

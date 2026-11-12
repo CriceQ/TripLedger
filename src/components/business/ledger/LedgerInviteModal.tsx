@@ -1,3 +1,4 @@
+// size-exempt: 邀请码展示/倒计时/刷新复制一体，强相关不宜再拆
 import { useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { INVITE_TTL_SECONDS } from '@/api/spaces'

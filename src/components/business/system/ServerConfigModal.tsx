@@ -1,3 +1,4 @@
+// size-exempt: 换服输入/扫码/二次确认一体，强相关不宜再拆
 /**
  * @file 配置 PocketBase 服务器地址
  * @description
