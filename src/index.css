@@ -34,6 +34,18 @@ body,
 #root {
   background-color: var(--color-canvas);
   min-height: 100%;
+  /* 去掉移动端默认点击高亮闪烁，交给组件自身 active 反馈 */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 可点元素统一禁灰闪，避免 WebView 残留 tap 高亮 */
+button,
+a,
+[role='button'],
+[role='tab'],
+input,
+label {
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* MainActivity 在 Android 15+ 注入；默认 0，Web 仍可用 env(safe-area-*) */
@@ -144,6 +156,20 @@ html.barcode-scanner-active #root {
   animation: fadeInUp 0.3s ease-out forwards;
 }
 
+/* 统计大盘数字随选中日切换：只淡入，不位移，避免闪跳 */
+@keyframes heroFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.hero-fade {
+  animation: heroFade 0.18s ease-out;
+}
+
 /* 日常月度/每日柱图：封死 Recharts 激活态橙框 / 焦点环 / 系统点击高亮 */
 .daily-month-chart,
 .daily-month-chart * {
@@ -153,11 +179,19 @@ html.barcode-scanner-active #root {
 .daily-month-chart .recharts-active-bar,
 .daily-month-chart .recharts-tooltip-cursor,
 .daily-month-chart .recharts-rectangle.recharts-tooltip-cursor,
-.daily-month-chart .recharts-active-shape {
+.daily-month-chart .recharts-active-shape,
+.daily-month-chart .recharts-bar-rectangles .recharts-active-bar {
   display: none !important;
   fill: transparent !important;
   stroke: none !important;
+  stroke-width: 0 !important;
   opacity: 0 !important;
+}
+/* 禁止默认焦点/选中描边变成死黑 */
+.daily-month-chart .recharts-bar-rectangle:focus,
+.daily-month-chart .recharts-rectangle:focus {
+  stroke: none !important;
+  outline: none !important;
 }
 /* 选中切换：柱色 / 透明度柔和过渡 */
 .daily-month-chart .recharts-bar-rectangle,
@@ -210,6 +244,7 @@ html.barcode-scanner-active #root {
 @media (prefers-reduced-motion: reduce) {
   .detail-fade-in-up,
   .soft-enter,
+  .hero-fade,
   .page-enter,
   .trip-view {
     animation: none !important;

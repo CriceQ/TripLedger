@@ -31,6 +31,10 @@ type Props = {
   moneyMode?: MoneyMode
   /** 服务端按日聚合（优先于本地 expenses） */
   heatData?: DailyHeatmapData | null
+  /** 顶部大盘同口径合计；用于校正柱图求和 */
+  expectedTotal?: number | null
+  /** 「按日」组合：矮柱 + 脚注保留选中金额 */
+  compact?: boolean
 }
 
 /** @description 按全局区间日金额柱图；点柱筛列表，无系统高亮框 */
@@ -42,6 +46,8 @@ export default function DailyDayCompare({
   onSelectDay,
   moneyMode = 'expense',
   heatData = null,
+  expectedTotal = null,
+  compact = false,
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const moneyLabel = moneyMode === 'income' ? '收入' : '支出'
@@ -53,8 +59,9 @@ export default function DailyDayCompare({
         3,
         moneyMode,
         heatData,
+        expectedTotal,
       ),
-    [expenses, dateRange, moneyMode, heatData],
+    [expenses, dateRange, moneyMode, heatData, expectedTotal],
   )
 
   const yMax = useMemo(
@@ -107,7 +114,9 @@ export default function DailyDayCompare({
 
   return (
     <div
-      className="daily-month-chart space-y-2.5 outline-none focus:outline-none"
+      className={`daily-month-chart outline-none focus:outline-none ${
+        compact ? 'space-y-1.5' : 'space-y-2.5'
+      }`}
       data-summary-interactive
       onClick={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.stopPropagation()}
@@ -122,12 +131,15 @@ export default function DailyDayCompare({
         moneyLabel={moneyLabel}
         scrollRef={scrollRef}
         onSelectIndex={handleSelectIndex}
+        compact={compact}
       />
 
       {selected ? (
         <p
           key={selected.key}
-          className="soft-enter text-center text-[11px] font-light tabular-nums text-ink-soft"
+          className={`soft-enter text-center font-light tabular-nums text-ink-soft ${
+            compact ? 'text-[10px]' : 'text-[11px]'
+          }`}
         >
           {formatDayCompareLabel(selected.key)} · {moneyLabel}{' '}
           {formatAmountWithCurrency(
@@ -137,7 +149,11 @@ export default function DailyDayCompare({
           )}
         </p>
       ) : (
-        <p className="text-center text-[11px] font-light text-mute-warm-soft">
+        <p
+          className={`text-center font-light text-mute-warm-soft ${
+            compact ? 'text-[10px]' : 'text-[11px]'
+          }`}
+        >
           点选日期查看当日{moneyLabel}
         </p>
       )}

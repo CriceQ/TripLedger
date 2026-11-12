@@ -1,22 +1,21 @@
 /**
  * @file 汇总卡顶栏：标题、笔数、视图 / 图表切换
  * @description
- * 支出/全部：构成|日历|每日|月度；收入：仅构成|月度。
+ * 支出/全部：构成|按日|月度；收入：仅构成|月度。
  */
 import type { DailyInsightView } from '@/components/business/summary/DailyInsightPanel'
 import ViewModeIcon from '@/components/business/summary/ViewModeIcon'
 import type { ViewMode } from '@/components/business/summary/summaryModel'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 
-/** 全部 / 支出：四档 */
+/** 全部 / 支出：三档（按日 = 热力 + 柱图） */
 export const EXPENSE_INSIGHT_OPTIONS = [
   { value: 'pie', label: '构成' },
-  { value: 'heat', label: '日历' },
-  { value: 'day', label: '每日' },
+  { value: 'day', label: '按日' },
   { value: 'month', label: '月度' },
 ] as const
 
-/** 收入：无日历 / 每日 */
+/** 收入：无按日 */
 export const INCOME_INSIGHT_OPTIONS = [
   { value: 'pie', label: '构成' },
   { value: 'month', label: '月度' },
@@ -34,10 +33,10 @@ type SummaryHeaderProps = {
   titleOverride?: string
   /** 日常支出构成视图：隐藏 list/pie/line 切换 */
   hideViewToggle?: boolean
-  /** 日常：环形 / 日历单槽 */
+  /** 日常：环形 / 按日 / 月度单槽 */
   insightView?: DailyInsightView
   onInsightViewChange?: (view: DailyInsightView) => void
-  /** 收入仅两档；默认四档 */
+  /** 收入仅两档；默认三档 */
   insightOptions?: readonly InsightOption[]
 }
 
@@ -55,7 +54,10 @@ export default function SummaryHeader({
 }: SummaryHeaderProps) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <p className="min-w-0 truncate text-[10px] font-light tracking-wide text-mute-warm-soft">
+      <p
+        key={titleOverride || selectedCategory || 'total'}
+        className="hero-fade min-w-0 truncate text-[10px] font-light tracking-wide text-mute-warm-soft"
+      >
         {selectedCategory
           ? selectedCategory
           : titleOverride || '总支出'}

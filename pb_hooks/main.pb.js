@@ -304,6 +304,39 @@ routerAdd(
       return byCurrency
     }
 
+    /**
+     * 区间内指定收支类型的账单笔数（供「共 X 笔」）。
+     * 用 .one() + REAL，避免 COUNT 整型写不进 DynamicModel 导致恒为 0。
+     */
+    var countByTxType = function (spaceId, startDate, endDate, txType) {
+      var row = new DynamicModel({
+        total: -0,
+      })
+      try {
+        $app
+          .db()
+          .newQuery(
+            'SELECT CAST(COUNT(*) AS REAL) AS total FROM expenses ' +
+              'WHERE space = {:spaceId} ' +
+              'AND date >= {:startDate} ' +
+              'AND date <= {:endDate} ' +
+              "AND COALESCE(NULLIF(TRIM(transactionType), ''), 'expense') = {:txType}",
+          )
+          .bind({
+            spaceId: spaceId,
+            startDate: startDate,
+            endDate: endDate,
+            txType: txType,
+          })
+          .one(row)
+      } catch (countErr) {
+        return 0
+      }
+      var n = Number(row.total)
+      if (!isFiniteNumber(n) || n < 0) return 0
+      return Math.floor(n)
+    }
+
     var sumByCategoryCurrency = function (spaceId, startDate, endDate, txType) {
       var rows = arrayOf(
         new DynamicModel({
@@ -506,11 +539,16 @@ routerAdd(
       }
 
       var daySpan = inclusiveDaySpan(startDate, endDate)
+      var expenseCount = countByTxType(spaceId, startDate, endDate, 'expense')
+      var incomeCount = countByTxType(spaceId, startDate, endDate, 'income')
       var payload = {
         spaceId: spaceId,
         startDate: startDate,
         endDate: endDate,
         daySpan: daySpan,
+        expenseCount: expenseCount,
+        incomeCount: incomeCount,
+        totalCount: expenseCount + incomeCount,
         expenseByCurrency: sumByCurrency(spaceId, startDate, endDate, 'expense'),
         incomeByCurrency: sumByCurrency(spaceId, startDate, endDate, 'income'),
         expenseByCategory: sumByCategoryCurrency(

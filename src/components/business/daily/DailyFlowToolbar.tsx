@@ -1,6 +1,6 @@
 /**
  * @file 日常流水 · 控制面板内筛选条
- * @description 一级收支、二级分类（可横滑）、月份胶囊；供吸顶控制面板使用。
+ * @description 二级收支胶囊（居中窄宽）+ 三级分类横滑 + 月份；与一级 Tab 共用 gap-2 控制中心。
  */
 import { CATEGORIES, INCOME_CATEGORIES } from '@/types'
 import type { DailyFlowTxFilter } from '@/hooks/useDailyFlowExpenses'
@@ -11,6 +11,9 @@ const TX_TABS: { value: DailyFlowTxFilter; label: string }[] = [
   { value: 'expense', label: '支出' },
   { value: 'income', label: '收入' },
 ]
+
+/** 按下瞬间微形变；transform/颜色统一 150ms 跟手（去 scale-95 钝感） */
+const TAP = 'transition-all duration-150 ease-out active:scale-[0.98]'
 
 type Props = {
   /** 当前屏幕可见月份（滚动联动） */
@@ -23,7 +26,7 @@ type Props = {
   onCategoryChange: (next: string) => void
 }
 
-/** @description 流水筛选：一级 + 条件二级 + 月份 */
+/** @description 流水筛选：窄胶囊收支 + 条件分类 + 月份 */
 export default function DailyFlowToolbar({
   monthKey,
   txFilter,
@@ -40,43 +43,45 @@ export default function DailyFlowToolbar({
         : null
 
   return (
-    <div className="space-y-2.5 px-6 pb-2 pt-1">
-      {/* 一级：全部 | 支出 | 收入 */}
-      <div
-        role="tablist"
-        aria-label="收支筛选"
-        className="flex rounded-lg bg-gray-100 p-1"
-      >
-        {TX_TABS.map((tab) => {
-          const selected = txFilter === tab.value
-          return (
-            <button
-              key={tab.value || 'all'}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              className={`min-h-8 flex-1 rounded-md text-xs font-light tracking-tight transition-[transform,colors] duration-200 active:scale-95 ${
-                selected
-                  ? 'bg-white font-medium text-slate-600 shadow-paper-sm'
-                  : 'text-gray-400'
-              }`}
-              onClick={() => {
-                if (txFilter === tab.value) return
-                onTxFilterChange(tab.value)
-              }}
-            >
-              {tab.label}
-            </button>
-          )
-        })}
+    <div className="flex flex-col gap-2">
+      {/* 二级：全部 | 支出 | 收入 · 窄胶囊居中，不占满全宽 */}
+      <div className="flex justify-center">
+        <div
+          role="tablist"
+          aria-label="收支筛选"
+          className="inline-flex rounded-full bg-gray-100 p-1"
+        >
+          {TX_TABS.map((tab) => {
+            const selected = txFilter === tab.value
+            return (
+              <button
+                key={tab.value || 'all'}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                className={`min-h-8 shrink-0 rounded-full px-4 text-xs font-light tracking-tight ${TAP} ${
+                  selected
+                    ? 'bg-white font-medium text-slate-600 shadow-paper-sm'
+                    : 'text-gray-400'
+                }`}
+                onClick={() => {
+                  if (txFilter === tab.value) return
+                  onTxFilterChange(tab.value)
+                }}
+              >
+                {tab.label}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
-      {/* 二级分类：仅支出/收入时展示，横向可滑 */}
+      {/* 三级分类：仅支出/收入时展示，横向可滑 */}
       {categoryTabs ? (
         <div
           role="tablist"
           aria-label="分类筛选"
-          className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <CategoryChip
             label="全部"
@@ -95,10 +100,10 @@ export default function DailyFlowToolbar({
       ) : null}
 
       {/* 月份选择 */}
-      <div className="flex justify-center pt-0.5">
+      <div className="flex justify-center">
         <button
           type="button"
-          className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-light text-slate-500 transition-[transform,opacity] active:scale-95 active:opacity-80"
+          className={`inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-light text-slate-500 ${TAP}`}
           onClick={onOpenMonth}
         >
           <span className="tabular-nums">{formatMonthKeyLabel(monthKey)}</span>
@@ -117,14 +122,14 @@ type ChipProps = {
   onClick: () => void
 }
 
-/** @description 二级分类胶囊 */
+/** @description 三级分类胶囊：轻触缩放 + 选中色平顺过渡 */
 function CategoryChip({ label, selected, onClick }: ChipProps) {
   return (
     <button
       type="button"
       role="tab"
       aria-selected={selected}
-      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-light tracking-tight transition-[transform,colors] duration-200 active:scale-95 ${
+      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-light tracking-tight ${TAP} ${
         selected
           ? 'bg-slate-600 font-medium text-white'
           : 'bg-stone-100 text-stone-400 active:bg-stone-200'

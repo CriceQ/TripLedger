@@ -218,46 +218,47 @@ export function DailyLedgerPage({
         onAdd={onAdd}
       />
 
-      {/* 吸顶控制面板：流水|统计 + 筛选 + 月份 */}
+      {/* 吸顶控制中心：三排紧凑 gap-2，触感跟手 */}
       <div className="z-30 w-full shrink-0 border-b border-stone-200/60 bg-paper">
-        <div
-          role="tablist"
-          aria-label="日常视图"
-          className="mx-6 mt-1 flex rounded-lg bg-gray-100 p-1"
-        >
-          {HOME_TABS.map((tab) => {
-            const selected = homeTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                className={`min-h-9 flex-1 rounded-md text-[13px] font-light tracking-tight transition-[transform,colors] duration-200 active:scale-95 ${
-                  selected
-                    ? 'bg-white font-medium text-slate-600 shadow-paper-sm'
-                    : 'text-gray-400'
-                }`}
-                onClick={() => setHomeTab(tab.id)}
-              >
-                {tab.label}
-              </button>
-            )
-          })}
-        </div>
+        <div className="flex flex-col gap-2 px-6 pb-2 pt-1">
+          {/* 一级：流水 | 统计 · 等宽大按钮 */}
+          <div
+            role="tablist"
+            aria-label="日常视图"
+            className="flex w-full rounded-lg bg-gray-100 p-1"
+          >
+            {HOME_TABS.map((tab) => {
+              const selected = homeTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  className={`min-h-9 flex-1 rounded-md text-[13px] font-light tracking-tight transition-all duration-150 ease-out active:scale-[0.98] ${
+                    selected
+                      ? 'bg-white font-medium text-slate-600 shadow-paper-sm'
+                      : 'text-gray-400'
+                  }`}
+                  onClick={() => setHomeTab(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
+          </div>
 
-        {homeTab === 'flow' ? (
-          <DailyFlowToolbar
-            monthKey={visibleMonthKey}
-            txFilter={txFilter}
-            category={category}
-            onOpenMonth={() => setMonthOpen(true)}
-            onTxFilterChange={handleTxFilterChange}
-            onCategoryChange={setCategory}
-          />
-        ) : (
-          <div className="h-2" aria-hidden />
-        )}
+          {homeTab === 'flow' ? (
+            <DailyFlowToolbar
+              monthKey={visibleMonthKey}
+              txFilter={txFilter}
+              category={category}
+              onOpenMonth={() => setMonthOpen(true)}
+              onTxFilterChange={handleTxFilterChange}
+              onCategoryChange={setCategory}
+            />
+          ) : null}
+        </div>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">

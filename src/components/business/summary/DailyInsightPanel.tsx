@@ -1,15 +1,14 @@
 /**
  * @file 日常账本 · 汇总洞察单槽切换
  * @description
- * 构成 / 日历 / 每日 / 月度四选一，同槽交叉淡入，绝不上下叠高。
+ * 构成 / 按日 / 月度三选一；按日 = 压缩热力 + 精简柱图，同槽交叉淡入。
  * moneyMode 切换支出 / 收入数据口径。
  */
 import { useEffect, useState } from 'react'
-import DailyDayCompare from '@/components/business/summary/DailyDayCompare'
+import DailyByDayInsight from '@/components/business/summary/DailyByDayInsight'
 import DailyExpenseBreakdown, {
   type BreakdownRow,
 } from '@/components/business/summary/DailyExpenseBreakdown'
-import DailyHeatmap from '@/components/business/summary/DailyHeatmap'
 import DailyMonthCompare from '@/components/business/summary/DailyMonthCompare'
 import type { MonthCompareRow } from '@/components/business/summary/dailyMonthCompareModel'
 import type {
@@ -20,7 +19,7 @@ import type { Expense } from '@/types'
 import type { CurrencyDisplayMode } from '@/utils/currencyDisplay'
 import type { DateRange } from '@/utils/dailyLedger'
 
-export type DailyInsightView = 'pie' | 'heat' | 'day' | 'month'
+export type DailyInsightView = 'pie' | 'day' | 'month'
 
 type Props = {
   view: DailyInsightView
@@ -38,11 +37,11 @@ type Props = {
   moneyMode?: MoneyMode
   /** 服务端月度行（优先） */
   serverMonthRows?: MonthCompareRow[] | null
-  /** 服务端按日聚合（日历 / 每日柱共用，优先） */
+  /** 服务端按日聚合（热力 / 柱共用，优先） */
   serverHeatData?: DailyHeatmapData | null
 }
 
-/** @description 单槽交叉淡入：构成 / 日历 / 每日 / 月度 */
+/** @description 单槽交叉淡入：构成 / 按日 / 月度 */
 export default function DailyInsightPanel({
   view,
   rows,
@@ -75,10 +74,9 @@ export default function DailyInsightPanel({
     }`
   }
 
-  // 收入仅构成 / 月度，不挂载日历与每日
+  // 收入仅构成 / 月度，不挂载按日
   const allowDayCharts = moneyMode !== 'income'
   const showPie = view === 'pie' || mounted === 'pie'
-  const showHeat = allowDayCharts && (view === 'heat' || mounted === 'heat')
   const showDay = allowDayCharts && (view === 'day' || mounted === 'day')
   const showMonth = view === 'month' || mounted === 'month'
 
@@ -98,33 +96,17 @@ export default function DailyInsightPanel({
         </div>
       ) : null}
 
-      {showHeat ? (
-        <div
-          className={paneClass(view === 'heat')}
-          aria-hidden={view !== 'heat'}
-        >
-          <DailyHeatmap
-            expenses={expenses}
-            dateRange={dateRange}
-            selectedDay={selectedDay}
-            onSelectDay={onSelectDay}
-            moneyMode={moneyMode}
-            heatData={serverHeatData}
-            embedded
-          />
-        </div>
-      ) : null}
-
       {showDay ? (
         <div className={paneClass(view === 'day')} aria-hidden={view !== 'day'}>
-          <DailyDayCompare
+          <DailyByDayInsight
             expenses={expenses}
             dateRange={dateRange}
-            currencyMode={currencyMode}
             selectedDay={selectedDay}
             onSelectDay={onSelectDay}
+            currencyMode={currencyMode}
             moneyMode={moneyMode}
             heatData={serverHeatData}
+            expectedTotal={total}
           />
         </div>
       ) : null}

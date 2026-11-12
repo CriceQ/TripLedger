@@ -88,10 +88,10 @@ export default function DailyExpenseRank({
               <li key={row.id}>
                 <button
                   type="button"
-                  className="flex w-full items-center gap-3 py-3 text-left transition-opacity active:opacity-70"
+                  className="flex w-full items-center gap-3 py-3 pl-1.5 text-left transition-opacity active:opacity-70"
                   onClick={() => onEdit(row.id)}
                 >
-                  <span className="w-5 shrink-0 text-center text-xs font-light tabular-nums text-mute-warm-soft">
+                  <span className="w-6 shrink-0 text-center text-xs font-light tabular-nums text-mute-warm-soft">
                     {index + 1}
                   </span>
                   <div className="min-w-0 flex-1">

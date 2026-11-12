@@ -185,6 +185,82 @@ export function isFullCalendarYear(
 }
 
 /**
+ * @description 统计卡结余标题：随全局时间筛选变「本月 / 本年 / 区间」。
+ * 与筛选 Sheet 的单月 / 整年 / 自定义三档对齐。
+ */
+export function dailyBalanceTitle(
+  range: Pick<DateRange, 'start' | 'end'>,
+): string {
+  if (isFullCalendarYear(range)) return '本年结余'
+  if (isSingleCalendarMonth(range)) return '本月结余'
+  return '区间结余'
+}
+
+/** @description 选中某一天时的结余标题，如「11月10日结余」 */
+export function dailyDayBalanceTitle(isoDay: string): string {
+  const parsed = parseIsoDay(isoDay)
+  if (!parsed) return '当日结余'
+  return `${parsed.month}月${parsed.day}日结余`
+}
+
+export type DailyDayHero = {
+  title: string
+  /** 大字：当日无收入时为支出正数，有收入时为结余（可负） */
+  amount: number
+}
+
+/**
+ * @description 按日大盘：收入为 0 时改展示纯支出，避免每天都是赤字。
+ * 收入大于 0 时仍是「结余 = 收入 − 支出」。
+ */
+export function dailyDayHero(
+  isoDay: string,
+  income: number,
+  expense: number,
+): DailyDayHero {
+  const parsed = parseIsoDay(isoDay)
+  const prefix = parsed ? `${parsed.month}月${parsed.day}日` : '当日'
+  if (income > 0) {
+    return { title: `${prefix}结余`, amount: income - expense }
+  }
+  return { title: `${prefix}支出`, amount: Math.abs(expense) }
+}
+
+/**
+ * @description 进入「按日」且尚未选中时的默认日。
+ * 今天落在当前展示月（区间起始月）内则用今天；跨月则用该月在区间内的第一天。
+ */
+export function defaultInsightDay(
+  range: Pick<DateRange, 'start' | 'end'>,
+  todayIso: string,
+): string {
+  const start = parseIsoDay(range.start)
+  if (!start) return ''
+  const today = parseIsoDay(todayIso)
+  const todayInShownMonth = Boolean(
+    today &&
+      today.year === start.year &&
+      today.month === start.month &&
+      isDateInRange(todayIso, range),
+  )
+  if (todayInShownMonth) return todayIso.slice(0, 10)
+  const monthFirst = `${start.year}-${pad2(start.month)}-01`
+  if (isDateInRange(monthFirst, range)) return monthFirst
+  return range.start.slice(0, 10)
+}
+
+/**
+ * @description 统计卡收入大数字标题：同样跟筛选档位走。
+ */
+export function dailyIncomeTitle(
+  range: Pick<DateRange, 'start' | 'end'>,
+): string {
+  if (isFullCalendarYear(range)) return '本年总收入'
+  if (isSingleCalendarMonth(range)) return '本月总收入'
+  return '区间总收入'
+}
+
+/**
  * @description 闭区间天数（含起止日）。
  * 例：同日 → 1；1/1～1/31 → 31
  */

@@ -655,19 +655,19 @@ export default function ExpenseForm({
       <div className="min-w-0 flex-1 text-left">
         {hasOverviewData && spaceType === 'daily' && dailyBalance ? (
           <>
-            <p className="truncate text-[11px] font-light text-mute">本月收支</p>
-            <p
-              className={`mt-0.5 truncate text-sm font-semibold tracking-wide ${
-                dailyBalance.balance < 0 ? 'text-rose-500' : 'text-ink-deep'
-              }`}
-            >
-              收入{' '}
+            {/* 标题浅灰；金额统一深灰蓝，避免结余为负时整行飘红 */}
+            <p className="truncate text-[11px] font-light text-[#94a3b8]">
+              本月收支
+            </p>
+            <p className="mt-0.5 truncate text-sm font-medium tracking-wide text-[#4a5568]">
+              <span className="font-light text-[#94a3b8]">收入</span>{' '}
               {formatAmountWithCurrency(
                 dailyBalance.income,
                 dailyBalance.currency,
                 currencyMode,
-              )}{' '}
-              · 支出{' '}
+              )}
+              <span className="mx-1 font-light text-[#94a3b8]">·</span>
+              <span className="font-light text-[#94a3b8]">支出</span>{' '}
               {formatAmountWithCurrency(
                 dailyBalance.expense,
                 dailyBalance.currency,

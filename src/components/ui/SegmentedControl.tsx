@@ -46,7 +46,7 @@ export default function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={selected}
             disabled={disabled}
-            className={`rounded-full transition-[transform,colors,opacity] active:scale-95 active:opacity-80 disabled:opacity-50 ${
+            className={`rounded-full transition-all duration-150 ease-out active:scale-[0.98] disabled:opacity-50 ${
               compact
                 ? 'min-h-7 flex-none px-1.5 text-[10px] font-medium'
                 : 'min-h-9 flex-1 rounded-lg px-2 text-sm font-light'

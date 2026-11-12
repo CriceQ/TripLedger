@@ -44,6 +44,9 @@ import {
 } from '@/components/business/summary/summaryModel'
 import {
   allowsDayCharts,
+  dailyBalanceTitle,
+  dailyDayHero,
+  dailyIncomeTitle,
   rangeThisYear,
   type DateRange,
 } from '@/utils/dailyLedger'
@@ -67,7 +70,7 @@ type SummaryProps = {
   /** 日常热力图：按日筛选 ISO；空 = 未筛（由 TripDetail 顶层持有） */
   selectedDay?: string
   onSelectDay?: (isoDay: string) => void
-  /** 构成|日历|每日|月度：由 TripDetail 顶层控制，跨 Tab 保持 */
+  /** 构成|按日|月度：由父级控制，跨 Tab 保持 */
   insightView?: DailyInsightView
   onInsightViewChange?: (view: DailyInsightView) => void
   /**
@@ -159,11 +162,24 @@ export default function Summary({
     txFilter === 'income' &&
     isCategoryAll &&
     (useServer || Boolean(primary))
-  const totalCount = useServer
-    ? 0
-    : showDailyBalance
-      ? (dailyPrimary?.count ?? 0)
-      : (primary?.count ?? visible.length)
+  // 服务端笔数优先；旧服务端无 count 时回落本地明细
+  const totalCount = (() => {
+    if (!useServer || !serverBundle) {
+      return showDailyBalance
+        ? (dailyPrimary?.count ?? 0)
+        : (primary?.count ?? visible.length)
+    }
+    if (txFilter === 'income') {
+      return serverBundle.incomeCount || visible.length
+    }
+    if (txFilter === 'expense') {
+      return serverBundle.expenseCount || visible.length
+    }
+    const all =
+      serverBundle.totalCount ||
+      serverBundle.expenseCount + serverBundle.incomeCount
+    return all || visible.length
+  })()
   const amount = useServer
     ? txFilter === 'income'
       ? (serverBundle?.incomeTotal ?? 0)
@@ -176,29 +192,15 @@ export default function Summary({
         ? dailyPrimary?.currency
         : primary?.currency) ?? 'CNY'
   const amountText = formatAmountWithCurrency(amount, primaryCurrency, currencyMode)
-  const balanceAmount = useServer
+  const rangeBalance = useServer
     ? (serverBundle?.balance ?? 0)
     : (dailyPrimary?.balance ?? 0)
-  const balanceText = formatAmountWithCurrency(
-    balanceAmount,
-    primaryCurrency,
-    currencyMode,
-  )
-  const incomeText = formatAmountWithCurrency(
-    useServer
-      ? (serverBundle?.incomeTotal ?? 0)
-      : (dailyPrimary?.incomeTotal ?? 0),
-    primaryCurrency,
-    currencyMode,
-  )
-  const expenseText = formatAmountWithCurrency(
-    useServer
-      ? (serverBundle?.expenseTotal ?? 0)
-      : (dailyPrimary?.expenseTotal ?? 0),
-    primaryCurrency,
-    currencyMode,
-  )
-  const balanceNegative = balanceAmount < 0
+  const rangeIncome = useServer
+    ? (serverBundle?.incomeTotal ?? 0)
+    : (dailyPrimary?.incomeTotal ?? 0)
+  const rangeExpense = useServer
+    ? (serverBundle?.expenseTotal ?? 0)
+    : (dailyPrimary?.expenseTotal ?? 0)
   const categories = primary?.byCategory ?? []
 
   /** 构成图口径：收入 Tab 用收入；全部/支出用支出（全部不把收入混进环） */
@@ -248,26 +250,64 @@ export default function Summary({
 
   /** 全局区间：图表聚合最高优先级边界 */
   const dateRange = dateRangeProp ?? rangeThisYear()
-  /** 跨度 >31 天禁止日历/每日（防卡死） */
+  /** 跨度 >31 天禁止按日（防卡死） */
   const dayChartsOk = allowsDayCharts(dateRange)
-  /** 日常 + 细分类「全部」：构成/日历/每日/月度单槽（含收入 Tab） */
+  /** 日常 + 细分类「全部」：构成/按日/月度单槽（含收入 Tab） */
   const showDailyComposition = isDailySpace && isCategoryAll
   /**
-   * 收入或长区间：无日历/每日，强制回月度（收入回构成）。
+   * 收入或长区间：无按日，强制回月度（收入回构成）。
    * 渲染前兜底，避免分段控件 value 越界。
    */
   const safeInsightView: DailyInsightView =
-    (moneyMode === 'income' || !dayChartsOk) &&
-    (insightView === 'heat' || insightView === 'day')
+    (moneyMode === 'income' || !dayChartsOk) && insightView === 'day'
       ? moneyMode === 'income'
         ? 'pie'
         : 'month'
       : insightView
+  /** 仅「按日」且点中某一天才改大盘；默认空 = 区间结余 */
+  const pinnedDay =
+    showDailyBalance && safeInsightView === 'day' && selectedDay
+      ? selectedDay
+      : ''
+  const daySlice = useMemo(() => {
+    if (!pinnedDay) return null
+    if (serverBundle && (serverBundle.heatExpense || serverBundle.heatIncome)) {
+      const income = serverBundle.heatIncome?.byDay[pinnedDay] ?? 0
+      const expense = serverBundle.heatExpense?.byDay[pinnedDay] ?? 0
+      return { income, expense, balance: income - expense }
+    }
+    const rows = expenses.filter((row) => row.date.slice(0, 10) === pinnedDay)
+    const income =
+      sumToBase(filterByTransactionType(rows, 'income'), baseCurrency, rates) ?? 0
+    const expense =
+      sumToBase(filterByTransactionType(rows, 'expense'), baseCurrency, rates) ?? 0
+    return { income, expense, balance: income - expense }
+  }, [pinnedDay, serverBundle, expenses, baseCurrency, rates])
+  const dayHero = daySlice
+    ? dailyDayHero(pinnedDay, daySlice.income, daySlice.expense)
+    : null
+  const balanceAmount = dayHero?.amount ?? rangeBalance
+  const balanceText = formatAmountWithCurrency(
+    balanceAmount,
+    primaryCurrency,
+    currencyMode,
+  )
+  const incomeText = formatAmountWithCurrency(
+    daySlice?.income ?? rangeIncome,
+    primaryCurrency,
+    currencyMode,
+  )
+  const expenseText = formatAmountWithCurrency(
+    daySlice?.expense ?? rangeExpense,
+    primaryCurrency,
+    currencyMode,
+  )
+  const balanceNegative = balanceAmount < 0
 
-  // 长区间时强制离开日历/每日 → 月度
+  // 长区间时强制离开按日 → 月度
   useEffect(() => {
     if (dayChartsOk) return
-    if (insightView === 'heat' || insightView === 'day') {
+    if (insightView === 'day') {
       setInsightView('month')
     }
   }, [dayChartsOk, insightView])
@@ -401,23 +441,16 @@ export default function Summary({
             showDailyComposition
               ? (next) => {
                   setInsightView(next)
-                  // 离开日历/每日时清掉按日筛选
-                  if (
-                    next !== 'heat' &&
-                    next !== 'day' &&
-                    selectedDay &&
-                    onSelectDay
-                  ) {
-                    onSelectDay(selectedDay)
-                  }
+                  // 离开按日：清空选中日，大盘回到区间结余
+                  if (next !== 'day' && onSelectDay) onSelectDay('')
                 }
               : undefined
           }
           titleOverride={
             showDailyBalance
-              ? '本月结余'
+              ? (dayHero?.title ?? dailyBalanceTitle(dateRange))
               : showDailyIncomeHero
-                ? '本月总收入'
+                ? dailyIncomeTitle(dateRange)
                 : txFilter === 'expense' && isCategoryAll
                   ? '总支出'
                   : subCategory
@@ -435,10 +468,11 @@ export default function Summary({
           {showHero || showDailyComposition ? (
             <div className="mt-2">
               {showDailyBalance ? (
-                <>
+                <div key={dayHero?.title ?? 'range'} className="hero-fade">
+                  {/* 正负都保持柔和：负数深灰蓝，不用刺眼大红 */}
                   <p
-                    className={`text-4xl font-medium tracking-tight tabular-nums ${
-                      balanceNegative ? 'text-[#ef4444]' : 'text-ink-deep'
+                    className={`text-3xl font-medium tracking-tight tabular-nums ${
+                      balanceNegative ? 'text-[#4a5568]' : 'text-ink-deep'
                     }`}
                   >
                     {balanceText}
@@ -447,7 +481,7 @@ export default function Summary({
                     <span>收入 {incomeText}</span>
                     <span>支出 {expenseText}</span>
                   </p>
-                </>
+                </div>
               ) : (
                 <p
                   className={`text-4xl font-medium tracking-tight tabular-nums ${
@@ -465,7 +499,7 @@ export default function Summary({
               <p
                 className={`text-xl font-medium leading-none tabular-nums tracking-tight ${
                   showDailyBalance && balanceNegative
-                    ? 'text-[#ef4444]'
+                    ? 'text-[#4a5568]'
                     : showDailyIncomeHero
                       ? 'text-emerald-700/70'
                       : 'text-ink-deep'
@@ -545,7 +579,7 @@ export default function Summary({
             </p>
           ) : null}
 
-          {/* 每日/月度视图自带脚注，避免与图表打架 */}
+          {/* 按日/月度自带脚注，构成才挂 tip */}
           {showDailyTip &&
           safeInsightView !== 'month' &&
           safeInsightView !== 'day' ? (

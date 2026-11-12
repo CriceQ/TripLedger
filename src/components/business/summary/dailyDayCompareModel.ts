@@ -99,8 +99,19 @@ function buildRowsFromByDay(
 }
 
 /**
+ * @description 区间内按日金额之和（只计真实 amount，不含零日 stub 柱高）。
+ */
+export function sumDayCompareAmounts(rows: readonly DayCompareRow[]): number {
+  return rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0)
+}
+
+/** 顶部大盘与柱图允许的最大误差（分位浮点） */
+const TOTAL_EPS = 0.02
+
+/**
  * @description 按全局时间范围生成每日对比行（唯一合法入口）。
  * heatData 优先：与日历共用服务端按日聚合，避免明细未回时柱图变平。
+ * 若传入 expectedTotal 且热力日加总对不上，改用本地明细，避免「柱和不等于大盘」。
  */
 export function buildDayCompareRowsInRange(
   expenses: readonly Expense[],
@@ -108,6 +119,7 @@ export function buildDayCompareRowsInRange(
   topLabelCount = 3,
   mode: MoneyMode = 'expense',
   heatData?: DailyHeatmapData | null,
+  expectedTotal?: number | null,
 ): {
   rows: DayCompareRow[]
   year: number
@@ -115,8 +127,21 @@ export function buildDayCompareRowsInRange(
   currency: string
   peakDay: string
 } {
-  if (heatData) {
+  const fromLocal = () => {
+    const scoped = expenses.filter((row) => isDateInRange(row.date, range))
+    const data = buildDailyMoneyHeatmap([...scoped], mode)
     return buildRowsFromByDay(
+      data.byDay,
+      data.currency,
+      range,
+      topLabelCount,
+      data.initialYear,
+      data.initialMonth,
+    )
+  }
+
+  if (heatData) {
+    const fromHeat = buildRowsFromByDay(
       heatData.byDay,
       heatData.currency,
       range,
@@ -124,17 +149,23 @@ export function buildDayCompareRowsInRange(
       heatData.initialYear,
       heatData.initialMonth,
     )
+    if (
+      expectedTotal == null ||
+      !Number.isFinite(expectedTotal) ||
+      Math.abs(sumDayCompareAmounts(fromHeat.rows) - expectedTotal) <= TOTAL_EPS
+    ) {
+      return fromHeat
+    }
+    // 热力与大盘不一致：本地明细若更接近则用之，否则仍保留热力（明细可能未回全）
+    const local = fromLocal()
+    const heatGap = Math.abs(
+      sumDayCompareAmounts(fromHeat.rows) - expectedTotal,
+    )
+    const localGap = Math.abs(sumDayCompareAmounts(local.rows) - expectedTotal)
+    return localGap + TOTAL_EPS < heatGap ? local : fromHeat
   }
-  const scoped = expenses.filter((row) => isDateInRange(row.date, range))
-  const data = buildDailyMoneyHeatmap([...scoped], mode)
-  return buildRowsFromByDay(
-    data.byDay,
-    data.currency,
-    range,
-    topLabelCount,
-    data.initialYear,
-    data.initialMonth,
-  )
+
+  return fromLocal()
 }
 
 /**

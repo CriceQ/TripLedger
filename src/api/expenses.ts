@@ -209,6 +209,36 @@ function buildExpenseFilter(
 }
 
 /**
+ * @description 仅取区间笔数（getList pageSize=1 读 totalItems），不拉明细。
+ * 供统计卡「共 X 笔」在服务端 count 缺失时兜底。
+ */
+export async function countExpensesInRange(
+  spaceId: string,
+  opts: {
+    dateStart: string
+    dateEnd: string
+    transactionType?: TransactionType
+    requestKey?: string | null
+  },
+): Promise<number> {
+  const id = spaceId.trim()
+  if (!id || !opts.dateStart || !opts.dateEnd) return 0
+  const filter = buildExpenseFilter(id, {
+    dateStart: opts.dateStart,
+    dateEnd: opts.dateEnd,
+    transactionType: opts.transactionType,
+  })
+  const result = await pb.collection('expenses').getList(1, 1, {
+    filter,
+    fields: 'id',
+    requestKey:
+      opts.requestKey ??
+      `expenses:count:${id}:${opts.dateStart}:${opts.dateEnd}:${opts.transactionType ?? 'all'}`,
+  })
+  return Math.max(0, Math.floor(Number(result.totalItems) || 0))
+}
+
+/**
  * @description
  * 按页拉取账单（PocketBase getList）。日常流水禁止用 getFullList 拉整本账本。
  * @returns 当前页 items + 分页元数据（totalItems / totalPages）

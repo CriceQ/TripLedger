@@ -18,6 +18,12 @@ export type DailyServerChartBundle = {
   incomeTotal: number
   balance: number
   currency: string
+  /** 区间支出笔数 */
+  expenseCount: number
+  /** 区间收入笔数 */
+  incomeCount: number
+  /** 支出 + 收入笔数 */
+  totalCount: number
   skippedMissingRate: boolean
   expenseBreakdown: BreakdownRow[]
   incomeBreakdown: BreakdownRow[]
@@ -153,11 +159,21 @@ export function buildDailyServerChartBundle(
     }
   }
 
+  const expenseCount = Math.max(0, Math.floor(Number(payload.expenseCount) || 0))
+  const incomeCount = Math.max(0, Math.floor(Number(payload.incomeCount) || 0))
+  const totalCount = Math.max(
+    0,
+    Math.floor(Number(payload.totalCount) || expenseCount + incomeCount),
+  )
+
   return {
     expenseTotal: expense.total,
     incomeTotal: income.total,
     balance: income.total - expense.total,
     currency: baseCurrency,
+    expenseCount,
+    incomeCount,
+    totalCount,
     skippedMissingRate: skipped,
     expenseBreakdown: expenseCat.rows,
     incomeBreakdown: incomeCat.rows,

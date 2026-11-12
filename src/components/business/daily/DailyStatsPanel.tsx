@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import DailyDateRangeSheet from '@/components/business/daily/DailyDateRangeSheet'
 import DailyExpenseRank from '@/components/business/daily/DailyExpenseRank'
 import type { DailyInsightView } from '@/components/business/summary/DailyInsightPanel'
+import { localTodayIso } from '@/components/business/summary/dailyHeatmapModel'
 import Summary from '@/components/business/summary/Summary'
 import type { DailySummaryPayload } from '@/api/stats/dailySummary'
 import { useBaseCurrency, useExchangeRates } from '@/hooks/useFx'
@@ -15,6 +16,7 @@ import type { Expense } from '@/types'
 import {
   DAILY_LEDGER_TRIP_NAME,
   allowsDayCharts,
+  defaultInsightDay,
   formatDateRangeLabel,
   isDateInRange,
   type DateRange,
@@ -53,11 +55,17 @@ export default function DailyStatsPanel({
   const [txFilter, setTxFilter] = useState<'' | 'expense' | 'income'>('')
   const [subCategory, setSubCategory] = useState('')
   const [selectedDay, setSelectedDay] = useState('')
-  const [insightView, setInsightView] = useState<DailyInsightView>('pie')
+  /** ≤31 天默认落「按日」；长区间由 Summary 兜底到月度 */
+  const [insightView, setInsightView] = useState<DailyInsightView>('day')
   const baseCurrency = useBaseCurrency()
   const rates = useExchangeRates()
 
   const dayChartsOk = allowsDayCharts(dateRange)
+  /** 默认日：今天在展示月内用今天，跨月用该月区间内第一天 */
+  const defaultFocusDay = useMemo(
+    () => defaultInsightDay(dateRange, localTodayIso()),
+    [dateRange],
+  )
 
   useEffect(() => {
     void ensureGlobalExchangeRates(false)
@@ -83,12 +91,23 @@ export default function DailyStatsPanel({
     if (!isDateInRange(selectedDay, dateRange)) setSelectedDay('')
   }, [dateRange, selectedDay])
 
+  // 切到按日且当前没选中时补默认日；不把 selectedDay 放进依赖，避免再点今天取消后又被种回去
+  useEffect(() => {
+    if (insightView !== 'day' || !dayChartsOk || txFilter === 'income') return
+    if (!defaultFocusDay) return
+    setSelectedDay((prev) => prev || defaultFocusDay)
+  }, [insightView, dayChartsOk, txFilter, defaultFocusDay])
+
   useEffect(() => {
     if (txFilter !== 'income') return
-    if (insightView === 'heat' || insightView === 'day') {
-      setInsightView('pie')
-    }
+    if (insightView === 'day') setInsightView('pie')
   }, [txFilter, insightView])
+
+  // 离开按日（构成 / 月度 / 收入）时清掉选中日，大盘回到区间
+  useEffect(() => {
+    if (insightView === 'day') return
+    setSelectedDay('')
+  }, [insightView])
 
   const dateRangeLabel = useMemo(
     () => formatDateRangeLabel(dateRange),
@@ -110,14 +129,19 @@ export default function DailyStatsPanel({
     })
   }, [rangedExpenses, txFilter, subCategory, selectedDay, dayChartsOk])
 
+  /** 非默认日筛选或细分类时才露出清除 */
+  const showClear =
+    Boolean(subCategory) ||
+    (Boolean(selectedDay) && selectedDay !== defaultFocusDay)
+
   function switchTx(next: '' | 'expense' | 'income') {
     if (next === txFilter) return
     setTxFilter(next)
     setSubCategory('')
-    if (next === 'income' && (insightView === 'heat' || insightView === 'day')) {
+    if (next === 'income' && insightView === 'day') {
       setInsightView('pie')
-    } else if (selectedDay) {
-      setInsightView('heat')
+    } else if (selectedDay || defaultFocusDay) {
+      setInsightView('day')
     }
   }
 
@@ -127,6 +151,13 @@ export default function DailyStatsPanel({
 
   function selectHeatDay(isoDay: string) {
     setSelectedDay((prev) => (prev === isoDay ? '' : isoDay))
+  }
+
+  /** 清除：回按日并高亮今天（若今天在区间内） */
+  function clearFilters() {
+    setSubCategory('')
+    setSelectedDay(defaultFocusDay)
+    setInsightView(dayChartsOk ? 'day' : 'month')
   }
 
   // 底部加大留白，避免排行最后一项被全局导航挡住
@@ -152,15 +183,11 @@ export default function DailyStatsPanel({
               </motion.span>
             </AnimatePresence>
           </button>
-          {subCategory || selectedDay ? (
+          {showClear ? (
             <button
               type="button"
               className="text-xs font-light text-mute transition-opacity active:opacity-70"
-              onClick={() => {
-                setSubCategory('')
-                setSelectedDay('')
-                setInsightView('pie')
-              }}
+              onClick={clearFilters}
             >
               清除筛选
             </button>

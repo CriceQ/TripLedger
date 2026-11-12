@@ -1,10 +1,9 @@
 {
-  "version": "2.1.1",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.1.1/TripLedger-2.1.1-android.apk",
+  "version": "2.2.0",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.2.0/TripLedger-2.2.0-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "重点更新：\n- 新增快捷标签可自定义：按分类增删改\n- 新增足迹行程卡可在邮票风与明信片风之间切换\n- 旅行与日常账本共用",
-    "体验优化：\n- 优化设置页将导出导入备份收拢为数据备份与恢复入口"
+    "重点更新：\n- 新增日常统计「按日」视图\n- 日历与柱图合一\n- 点选日期后顶部结余同步切换"
   ],
-  "notes": "新增快捷标签可自定义：按分类增删改，旅行与日常账本共用，新增足迹行程卡可在邮票风与明信片风之间切换，优化设置页将导出导入备份收拢为数据备份与恢复入口"
+  "notes": "新增日常统计「按日」视图，日历与柱图合一，点选日期后顶部结余同步切换"
 }

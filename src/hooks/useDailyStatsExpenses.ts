@@ -3,10 +3,17 @@
  * @description
  * 图表一律走 `/api/stats/daily-summary`；
  * 仅当跨度 ≤31 天时额外拉区间明细，供排行/点选编辑（日历按日数据已在 summary.daily）。
+ * 若 summary 未带笔数（旧 hooks / COUNT 失败），用 getList.totalItems 补齐。
  */
 import { useEffect, useRef, useState } from 'react'
-import { fetchExpensesInRange } from '@/api/expenses'
-import { fetchDailySummary, type DailySummaryPayload } from '@/api/stats/dailySummary'
+import {
+  countExpensesInRange,
+  fetchExpensesInRange,
+} from '@/api/expenses'
+import {
+  fetchDailySummary,
+  type DailySummaryPayload,
+} from '@/api/stats/dailySummary'
 import { isRequestAborted } from '@/api/pocketbase'
 import type { Expense } from '@/types'
 import { allowsDayCharts, type DateRange } from '@/utils/dailyLedger'
@@ -20,7 +27,7 @@ type Args = {
 }
 
 /**
- * @description 区间变化时拉 summary；短区间再拉明细
+ * @description 区间变化时拉 summary；短区间再拉明细；必要时补笔数。
  */
 export function useDailyStatsExpenses({
   spaceId,
@@ -65,7 +72,39 @@ export function useDailyStatsExpenses({
             : Promise.resolve([] as Expense[]),
         ])
         if (cancelled || seq !== seqRef.current) return
-        setSummary(nextSummary)
+
+        // hooks COUNT 若仍为 0，用 PB totalItems 兜底，保证「共 X 笔」可读
+        let patched = nextSummary
+        const hasServerCount =
+          (Number(nextSummary.totalCount) || 0) > 0 ||
+          (Number(nextSummary.expenseCount) || 0) > 0 ||
+          (Number(nextSummary.incomeCount) || 0) > 0
+        if (!hasServerCount) {
+          // 全部 = 不限类型；收入单独计；支出 = 全部 − 收入（含旧数据空 transactionType）
+          const [totalCount, incomeCount] = await Promise.all([
+            countExpensesInRange(id, {
+              dateStart: dateRange.start,
+              dateEnd: dateRange.end,
+              requestKey: `daily-stats-count-all:${id}:${dateRange.start}:${dateRange.end}`,
+            }),
+            countExpensesInRange(id, {
+              dateStart: dateRange.start,
+              dateEnd: dateRange.end,
+              transactionType: 'income',
+              requestKey: `daily-stats-count-inc:${id}:${dateRange.start}:${dateRange.end}`,
+            }),
+          ])
+          if (cancelled || seq !== seqRef.current) return
+          const expenseCount = Math.max(0, totalCount - incomeCount)
+          patched = {
+            ...nextSummary,
+            expenseCount,
+            incomeCount,
+            totalCount,
+          }
+        }
+
+        setSummary(patched)
         const sorted = sortExpenses(detailList)
         setItems(sorted)
         if (sorted.length > 0) onMergeRef.current?.(sorted)

@@ -37,6 +37,7 @@ import {
 } from '@/types'
 import { ExportNavIcon, SettleIcon } from '@/components/layout/icons'
 import { useCurrentSpace } from '@/hooks/useCurrentSpace'
+import { localTodayIso } from '@/components/business/summary/dailyHeatmapModel'
 import { isDateInRange, type DateRange } from '@/utils/dailyLedger'
 import { sortExpensesBy } from '@/utils/tripOverview'
 
@@ -128,8 +129,8 @@ export function TripDetail({
   const [detailSub, setDetailSub] = useState<string>('')
   /** 日常按日筛选：YYYY-MM-DD；空 = 不限日（跨 Tab 保持） */
   const [detailDay, setDetailDay] = useState<string>('')
-  /** 构成|日历|每日|月度：跨 Tab 保持；有选日切 Tab 时强制回日历 */
-  const [insightView, setInsightView] = useState<DailyInsightView>('pie')
+  /** 日常默认「按日」；旅行账本不走洞察分段 */
+  const [insightView, setInsightView] = useState<DailyInsightView>('day')
   const [sortBy, setSortBy] = useState<ExpenseSortBy>(loadExpenseSortPref)
   const [swipeResetKey, setSwipeResetKey] = useState(0)
   const [settlementOpen, setSettlementOpen] = useState(false)
@@ -210,24 +211,28 @@ export function TripDetail({
     setDetailTx(next)
     setDetailSub('')
     if (next === 'income') {
-      // 收入无日历/每日：若停在这两档，回落构成
-      if (insightView === 'heat' || insightView === 'day') {
-        setInsightView('pie')
-      }
+      // 收入无按日：停在按日则回落构成
+      if (insightView === 'day') setInsightView('pie')
     } else if (detailDay) {
-      // 全部/支出：有选日则回到日历高亮
-      setInsightView('heat')
+      // 全部/支出：有选日则回到按日高亮
+      setInsightView('day')
     }
     setSwipeResetKey((key) => key + 1)
   }
 
-  // 收入 Tab 兜底：禁止停留在日历 / 每日
+  // 收入 Tab 兜底：禁止停留在按日
   useEffect(() => {
     if (detailTx !== 'income') return
-    if (insightView === 'heat' || insightView === 'day') {
-      setInsightView('pie')
-    }
+    if (insightView === 'day') setInsightView('pie')
   }, [detailTx, insightView])
+
+  // 日常短区间：默认高亮今天（不覆盖用户已选）
+  useEffect(() => {
+    if (!isDailySpace || !dateRange) return
+    const today = localTodayIso()
+    if (!isDateInRange(today, dateRange)) return
+    setDetailDay((prev) => prev || today)
+  }, [isDailySpace, dateRange])
 
   // 全局区间变化：选中日若不在新区间内则清空
   useEffect(() => {
@@ -261,16 +266,22 @@ export function TripDetail({
   const hasDetailFilter =
     detailTx !== '' || detailSub !== '' || detailDay !== ''
 
-  /** 清空筛选，回到详情总览（不退出行程） */
+  /** 清空筛选：日常回按日并高亮今天；旅行回总览 */
   const clearDetailFilters = useCallback(() => {
     setDetailTx('')
     setDetailSub('')
-    setDetailDay('')
-    setInsightView('pie')
+    if (isDailySpace && dateRange) {
+      const today = localTodayIso()
+      setDetailDay(isDateInRange(today, dateRange) ? today : '')
+      setInsightView('day')
+    } else {
+      setDetailDay('')
+      setInsightView('pie')
+    }
     setSwipeResetKey((key) => key + 1)
-  }, [])
+  }, [isDailySpace, dateRange])
 
-  /** 日历 / 每日图选日：筛列表；再点同一天则取消按日 */
+  /** 按日图选日：筛列表；再点同一天则取消按日 */
   function selectHeatDay(isoDay: string) {
     setDetailDay((prev) => (prev === isoDay ? '' : isoDay))
     setSwipeResetKey((key) => key + 1)

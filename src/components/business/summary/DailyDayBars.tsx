@@ -31,6 +31,8 @@ const FILL_DAY = '#bbf7d0'
 const FILL_EMPTY = '#f1f5f9'
 
 const CHART_MARGIN = { top: 22, right: 8, left: 0, bottom: 0 }
+/** 「按日」组合：无柱顶标签，压矮给热力让位 */
+const CHART_MARGIN_COMPACT = { top: 8, right: 6, left: 0, bottom: 0 }
 
 type Props = {
   rows: DayCompareRow[]
@@ -41,6 +43,8 @@ type Props = {
   moneyLabel: string
   scrollRef: RefObject<HTMLDivElement | null>
   onSelectIndex: (index: number) => void
+  /** 压到约 120px，去掉柱顶金额 */
+  compact?: boolean
 }
 
 /** @description 柱顶只标 Top 金额，其余留白 */
@@ -80,19 +84,27 @@ export default function DailyDayBars({
   moneyLabel,
   scrollRef,
   onSelectIndex,
+  compact = false,
 }: Props) {
+  const margin = compact ? CHART_MARGIN_COMPACT : CHART_MARGIN
+  const chartH = compact ? 'h-[120px]' : 'h-[168px]'
+  const yWidth = compact ? 28 : 34
+  const tickSize = compact ? 8 : 10
+
   return (
-    <div className="flex h-[168px] w-full select-none outline-none [-webkit-tap-highlight-color:transparent]">
-      <div className="h-full w-9 shrink-0">
+    <div
+      className={`flex w-full select-none outline-none [-webkit-tap-highlight-color:transparent] ${chartH}`}
+    >
+      <div className={`h-full shrink-0 ${compact ? 'w-8' : 'w-9'}`}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} margin={{ ...CHART_MARGIN, right: 0 }}>
+          <BarChart data={rows} margin={{ ...margin, right: 0 }}>
             <YAxis
               dataKey="barValue"
               domain={[0, yMax]}
-              width={34}
+              width={yWidth}
               axisLine={false}
               tickLine={false}
-              tick={{ fill: '#94a3b8', fontSize: 10 }}
+              tick={{ fill: '#cbd5e1', fontSize: tickSize }}
               tickFormatter={formatDayAxisTick}
             />
             <XAxis dataKey="label" hide />
@@ -107,7 +119,7 @@ export default function DailyDayBars({
       >
         <div className="relative h-full min-w-[500px]">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={rows} margin={CHART_MARGIN} barCategoryGap="18%">
+            <BarChart data={rows} margin={margin} barCategoryGap="18%">
               <CartesianGrid
                 vertical={false}
                 strokeDasharray="3 3"
@@ -118,13 +130,13 @@ export default function DailyDayBars({
                 axisLine={{ stroke: '#e5e7eb' }}
                 tickLine={false}
                 interval={0}
-                tick={{ fill: '#c4c0ba', fontSize: 9 }}
+                tick={{ fill: '#c4c0ba', fontSize: compact ? 8 : 9 }}
               />
               <YAxis hide domain={[0, yMax]} />
               <Bar
                 dataKey="barValue"
                 radius={[4, 4, 0, 0]}
-                maxBarSize={14}
+                maxBarSize={compact ? 12 : 14}
                 isAnimationActive={false}
                 activeBar={false}
                 style={{ pointerEvents: 'none' }}
@@ -148,16 +160,18 @@ export default function DailyDayBars({
                     />
                   )
                 })}
-                <LabelList
-                  dataKey="amount"
-                  content={(props) =>
-                    formatTopLabel(
-                      props as Record<string, unknown>,
-                      currency,
-                      currencyMode,
-                    )
-                  }
-                />
+                {!compact ? (
+                  <LabelList
+                    dataKey="amount"
+                    content={(props) =>
+                      formatTopLabel(
+                        props as Record<string, unknown>,
+                        currency,
+                        currencyMode,
+                      )
+                    }
+                  />
+                ) : null}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -165,7 +179,7 @@ export default function DailyDayBars({
           {/* 透明日格：接点击，不触发 Recharts 激活矩形 */}
           <div
             className="absolute inset-0 z-10 flex"
-            style={{ paddingTop: CHART_MARGIN.top }}
+            style={{ paddingTop: margin.top }}
           >
             {rows.map((row, index) => (
               <button

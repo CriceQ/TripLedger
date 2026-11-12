@@ -22,6 +22,12 @@ export type DailySummaryPayload = {
   startDate: string
   endDate: string
   daySpan: number
+  /** 区间支出笔数（服务端 COUNT） */
+  expenseCount?: number
+  /** 区间收入笔数 */
+  incomeCount?: number
+  /** 支出 + 收入 */
+  totalCount?: number
   expenseByCurrency: CurrencyAmountMap
   incomeByCurrency: CurrencyAmountMap
   /** 分类 → 币种 → 金额 */
