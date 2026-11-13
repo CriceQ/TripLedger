@@ -1,10 +1,9 @@
 {
-  "version": "2.3.0",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.3.0/TripLedger-2.3.0-android.apk",
+  "version": "2.3.1",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.3.1/TripLedger-2.3.1-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "重点更新：\n- 新增月度对比：单月看近半年、整年看全年，当前月高亮\n- 新增按周结余，本周和上周用口语标题\n- 支出排行跟着月度柱选中的月份变化",
-    "体验优化：\n- 优化按日柱图，不再画出还没到的周"
+    "重点更新：\n- 按日打开时默认选中今天这根柱"
   ],
-  "notes": "新增月度对比：单月看近半年、整年看全年，当前月高亮\n新增按周结余，本周和上周用口语标题\n支出排行跟着月度柱选中的月份变化\n优化按日柱图，不再画出还没到的周"
+  "notes": "按日打开时默认选中今天这根柱"
 }

@@ -340,26 +340,13 @@ export function sumIsoMapInRange(
 }
 
 /**
- * @description 进入「按日」且尚未选中时的默认日。
- * 今天落在当前展示月（区间起始月）内则用今天；跨月则用该月在区间内的第一天。
+ * @description 按日的默认柱。今天在筛选区间内则选今天，否则不预选。
  */
 export function defaultInsightDay(
   range: Pick<DateRange, 'start' | 'end'>,
   todayIso: string,
 ): string {
-  const start = parseIsoDay(range.start)
-  if (!start) return ''
-  const today = parseIsoDay(todayIso)
-  const todayInShownMonth = Boolean(
-    today &&
-      today.year === start.year &&
-      today.month === start.month &&
-      isDateInRange(todayIso, range),
-  )
-  if (todayInShownMonth) return todayIso.slice(0, 10)
-  const monthFirst = `${start.year}-${pad2(start.month)}-01`
-  if (isDateInRange(monthFirst, range)) return monthFirst
-  return range.start.slice(0, 10)
+  return isDateInRange(todayIso, range) ? todayIso.slice(0, 10) : ''
 }
 
 /**

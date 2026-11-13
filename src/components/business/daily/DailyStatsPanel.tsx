@@ -18,6 +18,7 @@ import type { Expense } from '@/types'
 import {
   DAILY_LEDGER_TRIP_NAME,
   allowsDayCharts,
+  defaultInsightDay,
   defaultInsightWeek,
   formatDateRangeLabel,
   isDateInRange,
@@ -57,7 +58,9 @@ export default function DailyStatsPanel({
   const [rangeOpen, setRangeOpen] = useState(false)
   const [txFilter, setTxFilter] = useState<'' | 'expense' | 'income'>('')
   const [subCategory, setSubCategory] = useState('')
-  const [selectedDay, setSelectedDay] = useState('')
+  const [selectedDay, setSelectedDay] = useState(() =>
+    defaultInsightDay(dateRange, localTodayIso()),
+  )
   const [dayGrain, setDayGrain] = useState<'day' | 'week'>('day')
   const [weekRange, setWeekRange] = useState<{
     start: string
@@ -128,6 +131,12 @@ export default function DailyStatsPanel({
     if (insightView === 'day') setInsightView('pie')
   }, [txFilter, insightView])
 
+  // 停在按日：今天在区间内选今天。不监听 selectedDay，避免再点取消后又被种回去
+  useEffect(() => {
+    if (insightView !== 'day' || dayGrain !== 'day') return
+    setSelectedDay(defaultInsightDay(dateRange, localTodayIso()))
+  }, [insightView, dayGrain, dateRange.start, dateRange.end])
+
   // 切到按周或改区间：今天在区间内选本周，否则不预选。不监听 weekRange，避免再点取消后又被种回去
   useEffect(() => {
     if (dayGrain !== 'week') return
@@ -180,9 +189,11 @@ export default function DailyStatsPanel({
     return rankedSource.filter((row) => row.date.slice(0, 7) === chartMonthKey)
   }, [dayChartsOk, monthChartOn, chartMonthKey, rankedSource])
 
-  /** 非默认日、选中周或细分类时才露出清除 */
+  /** 非默认日、选中周或细分类时才露出清除。当天是按日默认柱，不算筛选 */
   const showClear =
-    Boolean(subCategory) || Boolean(weekRange) || Boolean(selectedDay)
+    Boolean(subCategory) ||
+    Boolean(weekRange) ||
+    (Boolean(selectedDay) && selectedDay !== localTodayIso())
 
   function switchTx(next: '' | 'expense' | 'income') {
     if (next === txFilter) return
@@ -217,6 +228,7 @@ export default function DailyStatsPanel({
     setDayGrain(next)
     if (next !== 'week') {
       setWeekRange(null)
+      setSelectedDay(defaultInsightDay(dateRange, localTodayIso()))
       return
     }
     setSelectedDay('')
@@ -228,7 +240,7 @@ export default function DailyStatsPanel({
     setSubCategory('')
     setWeekRange(null)
     setDayGrain('day')
-    setSelectedDay('')
+    setSelectedDay(defaultInsightDay(dateRange, localTodayIso()))
     setInsightView(dayChartsOk ? 'day' : 'month')
   }
 
