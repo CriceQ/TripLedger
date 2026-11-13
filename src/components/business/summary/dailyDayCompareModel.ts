@@ -10,9 +10,13 @@ import {
   type MoneyMode,
 } from '@/components/business/summary/dailyHeatmapModel'
 import {
+  formatWeekDayLabel,
+  formatWeekSpanLabel,
   isDateInRange,
   listIsoDaysInRange,
+  listIsoWeeksOverlapping,
   parseIsoDay,
+  previousIsoWeek,
   type DateRange,
 } from '@/utils/dailyLedger'
 
@@ -96,6 +100,68 @@ function buildRowsFromByDay(
     currency,
     peakDay,
   }
+}
+
+export type WeekCompareRow = DayCompareRow & {
+  /** 该 ISO 周的周日 */
+  end: string
+  /** 图表下方的完整区间，如 `11.09-11.15` */
+  spanLabel: string
+}
+
+/**
+ * @description 按 ISO 周聚合。不画还没开始的周，并在最前多补已经过去的一周。
+ * 金额只加总落在 dateRange 内的天。
+ */
+export function buildWeekCompareRows(
+  expenses: readonly Expense[],
+  range: Pick<DateRange, 'start' | 'end'>,
+  mode: MoneyMode = 'expense',
+  heatData?: DailyHeatmapData | null,
+  expectedTotal?: number | null,
+  todayIso?: string,
+): { rows: WeekCompareRow[]; currency: string } {
+  const { rows: days, currency } = buildDayCompareRowsInRange(
+    expenses,
+    range,
+    0,
+    mode,
+    heatData,
+    expectedTotal,
+  )
+  const today = (todayIso || range.end).slice(0, 10)
+  const started = listIsoWeeksOverlapping(range).filter(
+    (week) => week.start <= today,
+  )
+  const lead = started[0] ? previousIsoWeek(started[0].start) : null
+  const weeks =
+    lead && lead.start <= today && lead.start < started[0].start
+      ? [lead, ...started]
+      : started
+  const rows: WeekCompareRow[] = []
+
+  for (const week of weeks) {
+    let amount = 0
+    let rowCurrency = currency
+    for (const day of days) {
+      if (day.key < range.start || day.key > range.end) continue
+      if (day.key < week.start || day.key > week.end) continue
+      amount += day.amount
+      if (day.currency) rowCurrency = day.currency
+    }
+    rows.push({
+      key: week.start,
+      end: week.end,
+      label: formatWeekDayLabel(week.start),
+      spanLabel: formatWeekSpanLabel(week.start, week.end),
+      amount,
+      barValue: amount > 0 ? amount : 0,
+      currency: rowCurrency,
+      showLabel: false,
+    })
+  }
+
+  return { rows, currency }
 }
 
 /**

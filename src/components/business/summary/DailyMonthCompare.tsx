@@ -20,6 +20,7 @@ import {
   buildMonthCompareRowsInRange,
   type MonthCompareRow,
 } from '@/components/business/summary/dailyMonthCompareModel'
+import { formatDayAxisTick } from '@/components/business/summary/dailyDayCompareModel'
 import { buildDailyDayInsight } from '@/components/business/summary/dailyMonthInsight'
 import type { MoneyMode } from '@/components/business/summary/dailyHeatmapModel'
 import { getCategoryColor } from '@/config/theme'
@@ -38,8 +39,6 @@ const FILL_EXPENSE_HISTORY = '#bbf7d0'
 const FILL_INCOME_SELECTED = '#0ea5e9'
 /** 收入未选：淡天蓝 */
 const FILL_INCOME_HISTORY = '#bae6fd'
-/** 零金额矮柱 */
-const FILL_EMPTY = '#f1f5f9'
 
 type ChartRow = {
   key: string
@@ -61,6 +60,12 @@ type Props = {
   moneyMode?: MoneyMode
   /** 服务端月度行（优先于本地 ledgerExpenses 聚合） */
   monthRows?: MonthCompareRow[] | null
+  /** 为真时只用传入的月行，不用当前筛选明细凑成一根柱 */
+  useProvidedMonths?: boolean
+  /** 默认高亮的 YYYY-MM，单月筛选即该月 */
+  highlightKey?: string
+  /** 选中柱变化（含默认高亮），供下方支出排行跟着走 */
+  onMonthChange?: (monthKey: string) => void
 }
 
 /** @description 按全局区间聚合月度柱图；点柱切脚注，柱顶无金额标签 */
@@ -70,11 +75,15 @@ export default function DailyMonthCompare({
   currencyMode,
   moneyMode = 'expense',
   monthRows = null,
+  useProvidedMonths = false,
+  highlightKey = '',
+  onMonthChange,
 }: Props) {
   const isIncome = moneyMode === 'income'
   const chartRows: ChartRow[] = useMemo(() => {
-    const base =
-      monthRows && monthRows.length > 0
+    const base = useProvidedMonths
+      ? (monthRows ?? [])
+      : monthRows && monthRows.length > 0
         ? monthRows
         : buildMonthCompareRowsInRange(ledgerExpenses, dateRange)
     const amounts = base.map((row) =>
@@ -95,11 +104,14 @@ export default function DailyMonthCompare({
         isCurrent: row.isCurrent,
       }
     })
-  }, [ledgerExpenses, dateRange, isIncome, monthRows])
+  }, [ledgerExpenses, dateRange, isIncome, monthRows, useProvidedMonths])
 
   const defaultKey =
-    chartRows.find((row) => row.isCurrent)?.key ??
-    chartRows[chartRows.length - 1]?.key ??
+    (highlightKey && chartRows.some((row) => row.key === highlightKey)
+      ? highlightKey
+      : '') ||
+    chartRows.find((row) => row.isCurrent)?.key ||
+    chartRows[chartRows.length - 1]?.key ||
     ''
   const [selectedKey, setSelectedKey] = useState(defaultKey)
 
@@ -107,6 +119,11 @@ export default function DailyMonthCompare({
   useEffect(() => {
     setSelectedKey(defaultKey)
   }, [defaultKey])
+
+  useEffect(() => {
+    if (!selectedKey) return
+    onMonthChange?.(selectedKey)
+  }, [selectedKey, onMonthChange])
 
   const selected =
     chartRows.find((row) => row.key === selectedKey) ??
@@ -130,14 +147,6 @@ export default function DailyMonthCompare({
     strokeWidth: number
   } {
     const picked = row.key === selectedKey
-    if (row.amount <= 0) {
-      return {
-        fill: FILL_EMPTY,
-        fillOpacity: 1,
-        stroke: '#e2e8f0',
-        strokeWidth: 1,
-      }
-    }
     if (picked) {
       return {
         fill: isIncome ? FILL_INCOME_SELECTED : FILL_EXPENSE_SELECTED,
@@ -170,8 +179,8 @@ export default function DailyMonthCompare({
         >
           <BarChart
             data={chartRows}
-            margin={{ top: 8, right: 8, left: 8, bottom: 4 }}
-            barCategoryGap="32%"
+            margin={{ top: 8, right: 4, left: 0, bottom: 4 }}
+            barCategoryGap="18%"
           >
             <CartesianGrid
               vertical={false}
@@ -186,10 +195,17 @@ export default function DailyMonthCompare({
               padding={{ left: 4, right: 4 }}
               tick={{ fill: '#cbd5e1', fontSize: 10 }}
             />
-            <YAxis hide domain={[0, 'auto']} />
+            <YAxis
+              width={32}
+              axisLine={false}
+              tickLine={false}
+              domain={[0, 'auto']}
+              tick={{ fill: '#cbd5e1', fontSize: 10 }}
+              tickFormatter={formatDayAxisTick}
+            />
             <Bar
               dataKey="barValue"
-              barSize={14}
+              maxBarSize={28}
               radius={[3, 3, 0, 0]}
               minPointSize={4}
               isAnimationActive={false}

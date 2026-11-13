@@ -37,7 +37,6 @@ import {
 } from '@/types'
 import { ExportNavIcon, SettleIcon } from '@/components/layout/icons'
 import { useCurrentSpace } from '@/hooks/useCurrentSpace'
-import { localTodayIso } from '@/components/business/summary/dailyHeatmapModel'
 import { isDateInRange, type DateRange } from '@/utils/dailyLedger'
 import { sortExpensesBy } from '@/utils/tripOverview'
 
@@ -226,14 +225,6 @@ export function TripDetail({
     if (insightView === 'day') setInsightView('pie')
   }, [detailTx, insightView])
 
-  // 日常短区间：默认高亮今天（不覆盖用户已选）
-  useEffect(() => {
-    if (!isDailySpace || !dateRange) return
-    const today = localTodayIso()
-    if (!isDateInRange(today, dateRange)) return
-    setDetailDay((prev) => prev || today)
-  }, [isDailySpace, dateRange])
-
   // 全局区间变化：选中日若不在新区间内则清空
   useEffect(() => {
     if (!dateRange || !detailDay) return
@@ -271,8 +262,7 @@ export function TripDetail({
     setDetailTx('')
     setDetailSub('')
     if (isDailySpace && dateRange) {
-      const today = localTodayIso()
-      setDetailDay(isDateInRange(today, dateRange) ? today : '')
+      setDetailDay('')
       setInsightView('day')
     } else {
       setDetailDay('')

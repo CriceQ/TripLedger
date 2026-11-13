@@ -1,24 +1,24 @@
 /**
  * @file 汇总卡顶栏：标题、笔数、视图 / 图表切换
  * @description
- * 支出/全部：构成|按日|月度；收入：仅构成|月度。
+ * 支出/全部：按日|月度|构成；收入或长区间：仅月度|构成。
  */
 import type { DailyInsightView } from '@/components/business/summary/DailyInsightPanel'
 import ViewModeIcon from '@/components/business/summary/ViewModeIcon'
 import type { ViewMode } from '@/components/business/summary/summaryModel'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 
-/** 全部 / 支出：三档（按日 = 热力 + 柱图） */
+/** 全部 / 支出：三档，进页默认第一档「按日」 */
 export const EXPENSE_INSIGHT_OPTIONS = [
-  { value: 'pie', label: '构成' },
   { value: 'day', label: '按日' },
   { value: 'month', label: '月度' },
+  { value: 'pie', label: '构成' },
 ] as const
 
-/** 收入：无按日 */
+/** 收入或跨度超过 31 天：不提供按日 */
 export const INCOME_INSIGHT_OPTIONS = [
-  { value: 'pie', label: '构成' },
   { value: 'month', label: '月度' },
+  { value: 'pie', label: '构成' },
 ] as const
 
 type InsightOption = { value: DailyInsightView; label: string }

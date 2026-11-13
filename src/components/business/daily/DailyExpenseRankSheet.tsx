@@ -18,6 +18,7 @@ type Props = {
   open: boolean
   spaceId: string | null
   dateRange: DateRange
+  category?: string
   onClose: () => void
   onEdit: (id: string) => void
 }
@@ -27,6 +28,7 @@ export default function DailyExpenseRankSheet({
   open,
   spaceId,
   dateRange,
+  category = '',
   onClose,
   onEdit,
 }: Props) {
@@ -38,6 +40,7 @@ export default function DailyExpenseRankSheet({
   const { items, isLoading, isLoadingMore, hasMore, error, loadMore } =
     useDailyExpenseRank({
       spaceId,
+      category,
       dateRange,
       enabled: open,
     })

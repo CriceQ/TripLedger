@@ -5,7 +5,11 @@
 import type { Expense } from '@/types'
 import {
   isDateInRange,
+  isFullCalendarYear,
+  isSingleCalendarMonth,
   listMonthKeysInRange,
+  parseIsoDay,
+  toLocalIsoDay,
   type DateRange,
 } from '@/utils/dailyLedger'
 
@@ -42,6 +46,37 @@ export function listRecentMonthKeys(
     keys.push(`${d.getFullYear()}-${pad2(d.getMonth() + 1)}`)
   }
   return keys
+}
+
+/**
+ * @description 月度柱的查询区间，与左上角筛选脱钩。
+ * 整年看当年 12 个月；否则以区间结束月为锚，往前共 6 个月。
+ */
+export function monthChartRange(
+  range: Pick<DateRange, 'start' | 'end'>,
+): DateRange {
+  if (isFullCalendarYear(range)) {
+    return { start: range.start, end: range.end }
+  }
+  const end = parseIsoDay(range.end) ?? parseIsoDay(range.start)
+  if (!end) return { start: range.start, end: range.end }
+  const start = new Date(end.year, end.month - 1 - 5, 1)
+  const last = new Date(end.year, end.month, 0)
+  return { start: toLocalIsoDay(start), end: toLocalIsoDay(last) }
+}
+
+/** @description 月度柱默认高亮：单月用该月，整年用今年里的今天所在月 */
+export function monthChartHighlightKey(
+  range: Pick<DateRange, 'start' | 'end'>,
+  now = new Date(),
+): string {
+  if (isSingleCalendarMonth(range)) return range.start.slice(0, 7)
+  if (isFullCalendarYear(range)) {
+    const key = currentYearMonthKey(now)
+    const year = range.start.slice(0, 4)
+    return key.startsWith(year) ? key : `${year}-12`
+  }
+  return (range.end || range.start).slice(0, 7)
 }
 
 /** @description YYYY-MM → 06月；跨年集合用「26年06月」 */

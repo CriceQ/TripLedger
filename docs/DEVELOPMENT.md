@@ -27,19 +27,21 @@
 
 | 配置文件 | 键 | 本机当前值 | 是否进 Git |
 |----------|----|------------|------------|
-| `android/gradle.properties` | `org.gradle.java.home` | `D:\private\project\Tool\jdk21\jdk-21.0.13+9` | **提交**（无密码；换机改路径） |
-| `android/local.properties` | `sdk.dir` | `D:\private\project\Tool\android-sdk` | **忽略**（勿提交） |
+| `android/gradle.properties` | `org.gradle.java.home` | `E:\Software\Office\Java\jdk21\jdk-21.0.13+9` | **提交**（无密码；换机改路径） |
+| `android/local.properties` | `sdk.dir` | `E:\Software\Office\android-sdk` | **忽略**（勿提交） |
+| `android/gradle/wrapper/gradle-wrapper.properties` | `distributionUrl` | `file:///E:/Software/Office/gradle/gradle-8.14.3-all.zip` | **提交** |
 
-本机工具目录：`D:\private\project\Tool\`（含 `jdk21`、`jdk17`、`android-sdk`、`gradle-9.3.1`）。打包必须用 **JDK 21**；`jdk17` 仅作备用，勿用系统 `E:\Software\Office\Java\jdk1.8.0_202`。
+本机共用工具在 `E:\Software\Office\`：`Java\jdk21`（打包用）、`Java\jdk17`（备用）、`Java\jdk1.8.0_202`（系统旧 JDK，本项目不用）、`android-sdk`、`gradle`（8.14.3 与 9.3.1）、`nodejs`（含 npm 缓存 `node_cache` 和全局包 `node_global`）。签名密钥留在仓库的 `android/keystores/`，不放进公共工具目录。
 
 换新电脑拉取代码后：
 
-1. 编辑 `android/gradle.properties`，把 `org.gradle.java.home` 改成新机器上的 JDK 21 绝对路径（Windows 用双反斜杠，如 `D:\\path\\to\\jdk-21`）。
-2. 创建或编辑 `android/local.properties`（已被 `.gitignore`），写入：
+1. 编辑 `android/gradle.properties`，把 `org.gradle.java.home` 改成这台机器的 JDK 21 绝对路径（Windows 用双反斜杠，如 `E:\\Software\\Office\\Java\\jdk21\\jdk-21.0.13+9`）。
+2. 编辑 `android/gradle/wrapper/gradle-wrapper.properties` 的 `distributionUrl`，指向本机 Gradle 压缩包，如 `file\:///E:/Software/Office/gradle/gradle-8.14.3-all.zip`。
+3. 创建或编辑 `android/local.properties`（已被 `.gitignore`），写入：
    ```properties
-   sdk.dir=D\:\\private\\project\\Tool\\android-sdk
+   sdk.dir=E\:\\Software\\Office\\android-sdk
    ```
-3. 验证（无需设置 `JAVA_HOME`）：
+4. 验证（无需设置 `JAVA_HOME`）：
    ```powershell
    cd android
    .\gradlew.bat -version

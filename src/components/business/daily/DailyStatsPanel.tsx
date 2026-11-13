@@ -3,22 +3,25 @@
  * @file 日常账本 · 统计 Tab
  * @description 强时间筛选 + 服务端聚合图表；短区间才附带明细排行。
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import DailyDateRangeSheet from '@/components/business/daily/DailyDateRangeSheet'
 import DailyExpenseRank from '@/components/business/daily/DailyExpenseRank'
-import type { DailyInsightView } from '@/components/business/summary/DailyInsightPanel'
 import { localTodayIso } from '@/components/business/summary/dailyHeatmapModel'
+import { monthChartHighlightKey } from '@/components/business/summary/dailyMonthCompareModel'
+import type { DailyInsightView } from '@/components/business/summary/DailyInsightPanel'
 import Summary from '@/components/business/summary/Summary'
 import type { DailySummaryPayload } from '@/api/stats/dailySummary'
 import { useBaseCurrency, useExchangeRates } from '@/hooks/useFx'
+import { useDailyMonthTrend } from '@/hooks/useDailyMonthTrend'
 import type { Expense } from '@/types'
 import {
   DAILY_LEDGER_TRIP_NAME,
   allowsDayCharts,
-  defaultInsightDay,
+  defaultInsightWeek,
   formatDateRangeLabel,
   isDateInRange,
+  rangeForYearMonth,
   type DateRange,
 } from '@/utils/dailyLedger'
 import { buildDailyServerChartBundle } from '@/utils/dailyStatsSummary'
@@ -55,17 +58,46 @@ export default function DailyStatsPanel({
   const [txFilter, setTxFilter] = useState<'' | 'expense' | 'income'>('')
   const [subCategory, setSubCategory] = useState('')
   const [selectedDay, setSelectedDay] = useState('')
+  const [dayGrain, setDayGrain] = useState<'day' | 'week'>('day')
+  const [weekRange, setWeekRange] = useState<{
+    start: string
+    end: string
+  } | null>(null)
   /** ≤31 天默认落「按日」；长区间由 Summary 兜底到月度 */
   const [insightView, setInsightView] = useState<DailyInsightView>('day')
   const baseCurrency = useBaseCurrency()
   const rates = useExchangeRates()
 
   const dayChartsOk = allowsDayCharts(dateRange)
-  /** 默认日：今天在展示月内用今天，跨月用该月区间内第一天 */
-  const defaultFocusDay = useMemo(
-    () => defaultInsightDay(dateRange, localTodayIso()),
-    [dateRange],
+  const monthChartOn =
+    insightView === 'month' ||
+    ((txFilter === 'income' || !dayChartsOk) && insightView === 'day')
+  const monthTrend = useDailyMonthTrend({
+    spaceId,
+    filterRange: dateRange,
+    enabled: monthChartOn,
+    baseCurrency,
+    rates,
+  })
+  const monthHighlightKey = useMemo(
+    () => monthChartHighlightKey(dateRange),
+    [dateRange.start, dateRange.end],
   )
+  const [chartMonthKey, setChartMonthKey] = useState('')
+  const onChartMonth = useCallback((key: string) => {
+    setChartMonthKey((prev) => (prev === key ? prev : key))
+  }, [])
+  useEffect(() => {
+    if (!monthChartOn || !monthHighlightKey) return
+    setChartMonthKey(monthHighlightKey)
+  }, [monthChartOn, monthHighlightKey])
+  const rankRange = useMemo(() => {
+    if (!monthChartOn || !/^\d{4}-\d{2}$/.test(chartMonthKey)) return dateRange
+    const year = Number(chartMonthKey.slice(0, 4))
+    const month = Number(chartMonthKey.slice(5, 7))
+    if (!year || !month) return dateRange
+    return rangeForYearMonth(year, month)
+  }, [monthChartOn, chartMonthKey, dateRange])
 
   useEffect(() => {
     void ensureGlobalExchangeRates(false)
@@ -91,22 +123,23 @@ export default function DailyStatsPanel({
     if (!isDateInRange(selectedDay, dateRange)) setSelectedDay('')
   }, [dateRange, selectedDay])
 
-  // 切到按日且当前没选中时补默认日；不把 selectedDay 放进依赖，避免再点今天取消后又被种回去
-  useEffect(() => {
-    if (insightView !== 'day' || !dayChartsOk || txFilter === 'income') return
-    if (!defaultFocusDay) return
-    setSelectedDay((prev) => prev || defaultFocusDay)
-  }, [insightView, dayChartsOk, txFilter, defaultFocusDay])
-
   useEffect(() => {
     if (txFilter !== 'income') return
     if (insightView === 'day') setInsightView('pie')
   }, [txFilter, insightView])
 
-  // 离开按日（构成 / 月度 / 收入）时清掉选中日，大盘回到区间
+  // 切到按周或改区间：今天在区间内选本周，否则不预选。不监听 weekRange，避免再点取消后又被种回去
+  useEffect(() => {
+    if (dayGrain !== 'week') return
+    setWeekRange(defaultInsightWeek(dateRange, localTodayIso()))
+  }, [dayGrain, dateRange.start, dateRange.end])
+
+  // 离开按日（构成 / 月度 / 收入）时清掉选中日和周，大盘回到区间
   useEffect(() => {
     if (insightView === 'day') return
     setSelectedDay('')
+    setWeekRange(null)
+    setDayGrain('day')
   }, [insightView])
 
   const dateRangeLabel = useMemo(
@@ -124,15 +157,32 @@ export default function DailyStatsPanel({
         return false
       }
       if (subCategory && row.category !== subCategory) return false
-      if (selectedDay && row.date.slice(0, 10) !== selectedDay) return false
+      const day = row.date.slice(0, 10)
+      if (weekRange) {
+        return day >= weekRange.start && day <= weekRange.end
+      }
+      if (dayGrain === 'day' && selectedDay && day !== selectedDay) return false
       return true
     })
-  }, [rangedExpenses, txFilter, subCategory, selectedDay, dayChartsOk])
+  }, [
+    rangedExpenses,
+    txFilter,
+    subCategory,
+    selectedDay,
+    dayChartsOk,
+    weekRange,
+    dayGrain,
+  ])
 
-  /** 非默认日筛选或细分类时才露出清除 */
+  const rankExpenses = useMemo(() => {
+    if (!dayChartsOk) return []
+    if (!monthChartOn || !chartMonthKey) return rankedSource
+    return rankedSource.filter((row) => row.date.slice(0, 7) === chartMonthKey)
+  }, [dayChartsOk, monthChartOn, chartMonthKey, rankedSource])
+
+  /** 非默认日、选中周或细分类时才露出清除 */
   const showClear =
-    Boolean(subCategory) ||
-    (Boolean(selectedDay) && selectedDay !== defaultFocusDay)
+    Boolean(subCategory) || Boolean(weekRange) || Boolean(selectedDay)
 
   function switchTx(next: '' | 'expense' | 'income') {
     if (next === txFilter) return
@@ -140,7 +190,7 @@ export default function DailyStatsPanel({
     setSubCategory('')
     if (next === 'income' && insightView === 'day') {
       setInsightView('pie')
-    } else if (selectedDay || defaultFocusDay) {
+    } else if (dayChartsOk) {
       setInsightView('day')
     }
   }
@@ -150,13 +200,35 @@ export default function DailyStatsPanel({
   }
 
   function selectHeatDay(isoDay: string) {
+    setWeekRange(null)
     setSelectedDay((prev) => (prev === isoDay ? '' : isoDay))
+  }
+
+  function selectWeek(start: string, end: string) {
+    if (!start) {
+      setWeekRange(null)
+      return
+    }
+    setSelectedDay('')
+    setWeekRange((prev) => (prev?.start === start ? null : { start, end }))
+  }
+
+  function changeDayGrain(next: 'day' | 'week') {
+    setDayGrain(next)
+    if (next !== 'week') {
+      setWeekRange(null)
+      return
+    }
+    setSelectedDay('')
+    setWeekRange(defaultInsightWeek(dateRange, localTodayIso()))
   }
 
   /** 清除：回按日并高亮今天（若今天在区间内） */
   function clearFilters() {
     setSubCategory('')
-    setSelectedDay(defaultFocusDay)
+    setWeekRange(null)
+    setDayGrain('day')
+    setSelectedDay('')
     setInsightView(dayChartsOk ? 'day' : 'month')
   }
 
@@ -238,17 +310,26 @@ export default function DailyStatsPanel({
               onSelectCategory={switchSub}
               selectedDay={selectedDay}
               onSelectDay={selectHeatDay}
+              dayGrain={dayGrain}
+              onDayGrainChange={changeDayGrain}
+              selectedWeekStart={weekRange?.start ?? ''}
+              selectedWeekEnd={weekRange?.end ?? ''}
+              onSelectWeek={selectWeek}
               insightView={insightView}
               onInsightViewChange={setInsightView}
               dateRange={dateRange}
               serverBundle={serverBundle}
+              trendMonthRows={monthChartOn ? monthTrend.rows : undefined}
+              monthHighlightKey={monthHighlightKey}
+              onSelectMonth={onChartMonth}
             />
             {/* 支出排行：短区间用本地明细 Top5；长区间走服务端金额分页 */}
             {txFilter !== 'income' ? (
               <DailyExpenseRank
                 spaceId={spaceId}
-                dateRange={dateRange}
-                expenses={dayChartsOk ? rankedSource : []}
+                dateRange={rankRange}
+                expenses={rankExpenses}
+                category={subCategory}
                 onEdit={onEdit}
               />
             ) : null}

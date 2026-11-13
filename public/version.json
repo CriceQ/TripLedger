@@ -1,9 +1,9 @@
 {
-  "version": "2.2.0",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.2.0/TripLedger-2.2.0-android.apk",
+  "version": "2.3.0",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.3.0/TripLedger-2.3.0-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "重点更新：\n- 新增日常统计「按日」视图\n- 日历与柱图合一\n- 点选日期后顶部结余同步切换"
+    "重点更新：\n- 新增月度对比：单月看近半年、整年看全年\n- 当前月高亮"
   ],
-  "notes": "新增日常统计「按日」视图，日历与柱图合一，点选日期后顶部结余同步切换"
+  "notes": "新增月度对比：单月看近半年、整年看全年，当前月高亮"
 }

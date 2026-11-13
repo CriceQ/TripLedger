@@ -7,6 +7,7 @@
 2. **绝对禁止**在未获用户明确指令时触发发版，包括但不限于：
    - `npm run release`
    - `node scripts/release.js`
+   - `npm run docker:push`（构建并推送阿里云镜像）
    - 任何打包 APK、上传 Gitee Release、覆盖服务器 `version.json` 的自动化发版流程
 3. 「修完就顺手发版」「方便手机验证就发一版」**一律不允许**。手机验证若需要安装包，等待用户说「执行发版 / 可以发版了」。
 
@@ -22,11 +23,15 @@ Android `versionCode` 仅在正式发版时 +1。
 1. 用 `git log` 汇总上一版本至今的变更。
 2. 自动草拟一段**人话版**更新公告。
 3. **先询问用户**：「本次更新升 Minor、Patch 还是 Major？」——未确认前不得打包上传。
-4. 执行：构建 → 提交 → 推送 → Gitee Release → 更新 `version.json`。
+4. 执行一整套，不得只做 Gitee 就停：
+   - `npm run release`：构建 → 提交 → 推送 → Gitee Release → 更新 `version.json`
+   - 紧接着 `npm run docker:push`：同一版本推送 `:x.y.z`、`:vx.y.z`、`:latest`
+   - Docker 引擎未启动时先打开 Docker Desktop，就绪后重试推送，直到镜像成功或明确失败原因
+   - 线上容器 `docker compose pull` / 重启不包含在「发版」里，除非用户另外要求
 
 ## 四、Android 打包环境（禁止探测系统 JDK）
 - 涉及 Android 打包的终端命令，请直接依赖 `android/gradle.properties`（`org.gradle.java.home`）和 `android/local.properties`（`sdk.dir`）中配置的绝对路径，不要再尝试探测系统环境变量、不要先试 `JAVA_HOME=JDK8` 再重试。
-- 本机工具目录参考：`D:\private\project\Tool\`（含 `jdk21`、`jdk17`、`android-sdk`）。换机后只改上述两个 properties 文件中的绝对路径。
+- 本机打包工具在 `E:\Software\Office\`：JDK 21 为 `Java\jdk21\jdk-21.0.13+9`，Android SDK 为 `android-sdk`，Gradle 8.14.3 压缩包为 `gradle\gradle-8.14.3-all.zip`。Node 在 `nodejs`（含 `node_cache`、`node_global`）。换机后只改 `android/gradle.properties`、`android/local.properties` 和 Gradle Wrapper 的 `distributionUrl`。签名密钥留在项目 `android/keystores/`，不要放进公共工具目录。
 - 详情见 `docs/DEVELOPMENT.md`「本地打包环境说明」。
 
 ---

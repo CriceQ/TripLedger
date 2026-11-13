@@ -5,7 +5,9 @@
  * moneyMode 切换支出 / 收入数据口径。
  */
 import { useEffect, useState } from 'react'
-import DailyByDayInsight from '@/components/business/summary/DailyByDayInsight'
+import DailyByDayInsight, {
+  type DayInsightGrain,
+} from '@/components/business/summary/DailyByDayInsight'
 import DailyExpenseBreakdown, {
   type BreakdownRow,
 } from '@/components/business/summary/DailyExpenseBreakdown'
@@ -34,9 +36,18 @@ type Props = {
   dateRange: DateRange
   selectedDay: string
   onSelectDay: (isoDay: string) => void
+  dayGrain?: DayInsightGrain
+  onDayGrainChange?: (grain: DayInsightGrain) => void
+  selectedWeekStart?: string
+  onSelectWeek?: (start: string, end: string) => void
   moneyMode?: MoneyMode
   /** 服务端月度行（优先） */
   serverMonthRows?: MonthCompareRow[] | null
+  /** 月度对比用更宽区间的月行；有则不再回落到筛选区间 */
+  trendMonthRows?: MonthCompareRow[] | null
+  /** 月度柱默认高亮的 YYYY-MM */
+  monthHighlightKey?: string
+  onSelectMonth?: (monthKey: string) => void
   /** 服务端按日聚合（热力 / 柱共用，优先） */
   serverHeatData?: DailyHeatmapData | null
 }
@@ -54,8 +65,15 @@ export default function DailyInsightPanel({
   dateRange,
   selectedDay,
   onSelectDay,
+  dayGrain,
+  onDayGrainChange,
+  selectedWeekStart = '',
+  onSelectWeek,
   moneyMode = 'expense',
   serverMonthRows = null,
+  trendMonthRows,
+  monthHighlightKey = '',
+  onSelectMonth,
   serverHeatData = null,
 }: Props) {
   const [mounted, setMounted] = useState<DailyInsightView>(view)
@@ -107,6 +125,10 @@ export default function DailyInsightPanel({
             moneyMode={moneyMode}
             heatData={serverHeatData}
             expectedTotal={total}
+            grain={dayGrain}
+            onGrainChange={onDayGrainChange}
+            selectedWeekStart={selectedWeekStart}
+            onSelectWeek={onSelectWeek}
           />
         </div>
       ) : null}
@@ -121,7 +143,12 @@ export default function DailyInsightPanel({
             dateRange={dateRange}
             currencyMode={currencyMode}
             moneyMode={moneyMode}
-            monthRows={serverMonthRows}
+            monthRows={
+              trendMonthRows !== undefined ? trendMonthRows : serverMonthRows
+            }
+            useProvidedMonths={trendMonthRows !== undefined}
+            highlightKey={monthHighlightKey}
+            onMonthChange={onSelectMonth}
           />
         </div>
       ) : null}

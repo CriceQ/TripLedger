@@ -16,6 +16,7 @@ import {
   currencyLabel,
   formatAmountWithCurrency,
 } from '@/utils/currencyDisplay'
+import { localTodayIso } from '@/components/business/summary/dailyHeatmapModel'
 import { formatBaseApprox, sumToBase } from '@/utils/fx'
 import EmptyState from '@/components/ui/EmptyState'
 import DailyInsightPanel, {
@@ -46,10 +47,14 @@ import {
   allowsDayCharts,
   dailyBalanceTitle,
   dailyDayHero,
+  dailyWeekHero,
+  formatWeekSpanLabel,
+  sumIsoMapInRange,
   dailyIncomeTitle,
   rangeThisYear,
   type DateRange,
 } from '@/utils/dailyLedger'
+import type { MonthCompareRow } from '@/components/business/summary/dailyMonthCompareModel'
 import type { DailyServerChartBundle } from '@/utils/dailyStatsSummary'
 
 type SummaryProps = {
@@ -70,7 +75,15 @@ type SummaryProps = {
   /** 日常热力图：按日筛选 ISO；空 = 未筛（由 TripDetail 顶层持有） */
   selectedDay?: string
   onSelectDay?: (isoDay: string) => void
-  /** 构成|按日|月度：由父级控制，跨 Tab 保持 */
+  /** 按日视图内的日 / 周 */
+  dayGrain?: 'day' | 'week'
+  onDayGrainChange?: (grain: 'day' | 'week') => void
+  /** 按周柱选中的起止日；空 = 未点周 */
+  selectedWeekStart?: string
+  selectedWeekEnd?: string
+  /** start 空串表示清除 */
+  onSelectWeek?: (start: string, end: string) => void
+  /** 按日|月度|构成：由父级控制，跨 Tab 保持 */
   insightView?: DailyInsightView
   onInsightViewChange?: (view: DailyInsightView) => void
   /**
@@ -80,6 +93,11 @@ type SummaryProps = {
   dateRange?: DateRange
   /** 服务端聚合图表包（日常统计 Tab）；有则优先于本地 groupBy */
   serverBundle?: DailyServerChartBundle | null
+  /** 月度对比的独立 6/12 月聚合；不传则沿用 serverBundle 区间 */
+  trendMonthRows?: MonthCompareRow[] | null
+  monthHighlightKey?: string
+  /** 月度柱选中的 YYYY-MM，只驱动支出排行，不改大盘 */
+  onSelectMonth?: (monthKey: string) => void
 }
 
 export default function Summary({
@@ -92,10 +110,18 @@ export default function Summary({
   onSelectCategory,
   selectedDay = '',
   onSelectDay,
+  dayGrain,
+  onDayGrainChange,
+  selectedWeekStart = '',
+  selectedWeekEnd = '',
+  onSelectWeek,
   insightView: insightViewProp,
   onInsightViewChange,
   dateRange: dateRangeProp,
   serverBundle = null,
+  trendMonthRows,
+  monthHighlightKey = '',
+  onSelectMonth,
 }: SummaryProps) {
   // 仅作初始值；页内 cycle 不写 localStorage，退出再进仍用设置默认
   const [viewMode, setViewMode] = useState<ViewMode>(() => loadDefaultChartType())
@@ -264,12 +290,57 @@ export default function Summary({
         ? 'pie'
         : 'month'
       : insightView
-  /** 仅「按日」且点中某一天才改大盘；默认空 = 区间结余 */
+  /** 点中某一周才改大盘；未点则保持区间 */
+  const pinnedWeek =
+    showDailyBalance &&
+    safeInsightView === 'day' &&
+    selectedWeekStart &&
+    selectedWeekEnd
+      ? { start: selectedWeekStart, end: selectedWeekEnd }
+      : null
+  /** 点中某一天才改大盘；默认空 = 区间结余 */
   const pinnedDay =
-    showDailyBalance && safeInsightView === 'day' && selectedDay
+    !pinnedWeek &&
+    showDailyBalance &&
+    safeInsightView === 'day' &&
+    selectedDay
       ? selectedDay
       : ''
   const daySlice = useMemo(() => {
+    const weekFrom = pinnedWeek
+      ? pinnedWeek.start > dateRange.start
+        ? pinnedWeek.start
+        : dateRange.start
+      : ''
+    const weekTo = pinnedWeek
+      ? pinnedWeek.end < dateRange.end
+        ? pinnedWeek.end
+        : dateRange.end
+      : ''
+    if (pinnedWeek && serverBundle && (serverBundle.heatExpense || serverBundle.heatIncome)) {
+      const income = sumIsoMapInRange(
+        serverBundle.heatIncome?.byDay,
+        weekFrom,
+        weekTo,
+      )
+      const expense = sumIsoMapInRange(
+        serverBundle.heatExpense?.byDay,
+        weekFrom,
+        weekTo,
+      )
+      return { income, expense, balance: income - expense }
+    }
+    if (pinnedWeek) {
+      const rows = expenses.filter((row) => {
+        const day = row.date.slice(0, 10)
+        return day >= weekFrom && day <= weekTo
+      })
+      const income =
+        sumToBase(filterByTransactionType(rows, 'income'), baseCurrency, rates) ?? 0
+      const expense =
+        sumToBase(filterByTransactionType(rows, 'expense'), baseCurrency, rates) ?? 0
+      return { income, expense, balance: income - expense }
+    }
     if (!pinnedDay) return null
     if (serverBundle && (serverBundle.heatExpense || serverBundle.heatIncome)) {
       const income = serverBundle.heatIncome?.byDay[pinnedDay] ?? 0
@@ -282,9 +353,16 @@ export default function Summary({
     const expense =
       sumToBase(filterByTransactionType(rows, 'expense'), baseCurrency, rates) ?? 0
     return { income, expense, balance: income - expense }
-  }, [pinnedDay, serverBundle, expenses, baseCurrency, rates])
+  }, [pinnedWeek, pinnedDay, serverBundle, expenses, baseCurrency, rates, dateRange])
   const dayHero = daySlice
-    ? dailyDayHero(pinnedDay, daySlice.income, daySlice.expense)
+    ? pinnedWeek
+      ? dailyWeekHero(
+          daySlice.income,
+          daySlice.expense,
+          pinnedWeek.start,
+          localTodayIso(),
+        )
+      : dailyDayHero(pinnedDay, daySlice.income, daySlice.expense)
     : null
   const balanceAmount = dayHero?.amount ?? rangeBalance
   const balanceText = formatAmountWithCurrency(
@@ -442,7 +520,11 @@ export default function Summary({
               ? (next) => {
                   setInsightView(next)
                   // 离开按日：清空选中日，大盘回到区间结余
-                  if (next !== 'day' && onSelectDay) onSelectDay('')
+                  if (next !== 'day') {
+                    onSelectDay?.('')
+                    onSelectWeek?.('', '')
+                    onDayGrainChange?.('day')
+                  }
                 }
               : undefined
           }
@@ -478,6 +560,11 @@ export default function Summary({
                     {balanceText}
                   </p>
                   <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-light tabular-nums text-mute">
+                    {pinnedWeek ? (
+                      <span>
+                        {formatWeekSpanLabel(pinnedWeek.start, pinnedWeek.end)}
+                      </span>
+                    ) : null}
                     <span>收入 {incomeText}</span>
                     <span>支出 {expenseText}</span>
                   </p>
@@ -540,8 +627,15 @@ export default function Summary({
               dateRange={dateRange}
               selectedDay={selectedDay}
               onSelectDay={onSelectDay ?? (() => undefined)}
+              dayGrain={dayGrain}
+              onDayGrainChange={onDayGrainChange}
+              selectedWeekStart={selectedWeekStart}
+              onSelectWeek={onSelectWeek}
               moneyMode={moneyMode}
               serverMonthRows={serverBundle?.monthRows ?? null}
+              trendMonthRows={trendMonthRows}
+              monthHighlightKey={monthHighlightKey}
+              onSelectMonth={onSelectMonth}
               serverHeatData={
                 moneyMode === 'income'
                   ? (serverBundle?.heatIncome ?? null)

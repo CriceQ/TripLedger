@@ -2,7 +2,7 @@
 
 > 用途：开启新 Cursor 对话时的主脑上下文。当前应用版本 **v2.1.1**。  
 > 仓库：`D:\private\project\TripLedger`（Gitee：`PencilSilent/trip-ledger`）  
-> 协作约定：**主脑规划 + 模块单开**；日常只提交，**禁止擅自 `npm run release`**；手机冒烟用 `npm run build:android:debug`（拾旅 Dev）。
+> 协作约定：**主脑规划 + 模块单开**；日常只提交，**禁止擅自发版**。用户说「发版」= 一整套：`npm run release`（Gitee）+ `npm run docker:push`（同版本镜像）。手机冒烟用 `npm run build:android:debug`（拾旅 Dev）。
 
 ---
 
@@ -25,7 +25,7 @@
 | 包 | 包名 | 桌面名 | 命令 |
 |---|---|---|---|
 | Dev 冒烟 | `com.travel.expense.debug` | 拾旅 Dev | `npm run build:android:debug` → `releases/TripLedger-dev-debug.apk` |
-| 正式版 | `com.travel.expense` | 拾旅 | 仅用户明确说「可以发版了」后走 `npm run release` |
+| 正式版 | `com.travel.expense` | 拾旅 | 仅用户明确说「发版」后：`npm run release` + `npm run docker:push` |
 
 Android 打包 **不要探测系统 JDK**，直接用 `android/gradle.properties` 的 `org.gradle.java.home`（本机 JDK21）与 `android/local.properties` 的 `sdk.dir`。详见 `docs/DEVELOPMENT.md`。
 
@@ -168,7 +168,7 @@ TripLedger/
 - **现象**：半截拆分导致双向同步、筛选、洞察逻辑散落；或「顺手 release」污染正式版。  
 - **铁律**：  
   - 职责 > 可读性 > 行数；巨石可 `size-exempt`，禁止碎片山。  
-  - Dev 冒烟 ≠ 正式发版；升版本号 / 上传 Gitee Release / 改线上 `version.json` **必须用户明确指令**。  
+  - Dev 冒烟 ≠ 正式发版；升版本号 / Gitee Release / 同版本镜像 / 改线上 `version.json` **必须用户明确指令**。用户说发版时 Gitee 与镜像一起做。  
   - Android 构建禁止探测系统 JDK8 再重试。
 
 ---
@@ -223,7 +223,7 @@ TripLedger/
 
 ```text
 你在维护「拾旅 TripLedger」。先读本交接文档与根目录 .cursorrules。
-约束：不擅自发版；Android 用 gradle.properties 的 JDK；遵守 SRP 与行数预算；改完附自检报告。
+约束：不擅自发版；用户说发版 = Gitee Release + 同版本 docker 镜像；Android 用 gradle.properties 的 JDK；遵守 SRP 与行数预算；改完附自检报告。
 当前焦点：日常统计「按日」合并已合入代码，优先真机验收与按验收清单修偏差；不要重开日历/每日四档。
 模块单开：一次只做一个垂直切片，改完说明影响面，禁止顺手大重构。
 ```
@@ -236,5 +236,6 @@ TripLedger/
 npm run dev                      # 本地 Web
 npm run build                    # 前端产物
 npm run build:android:debug      # 拾旅 Dev APK（冒烟）
-# npm run release                # 禁止：除非用户明确「可以发版了」
+# npm run release && npm run docker:push
+# 禁止擅自执行。用户说「发版」时两者都要做，版本号一致。
 ```

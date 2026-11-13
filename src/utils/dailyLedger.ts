@@ -226,6 +226,119 @@ export function dailyDayHero(
   return { title: `${prefix}支出`, amount: Math.abs(expense) }
 }
 
+/** @description 给定周一，返回紧挨着的上一周 */
+export function previousIsoWeek(
+  mondayIso: string,
+): { start: string; end: string } | null {
+  const parsed = parseIsoDay(mondayIso.slice(0, 10))
+  if (!parsed) return null
+  const prev = new Date(parsed.year, parsed.month - 1, parsed.day - 1)
+  return isoWeekContaining(toLocalIsoDay(prev))
+}
+
+/** @description 本周 / 上周 / 更早一周的结余标题 */
+export function weekBalanceTitle(weekStart: string, todayIso: string): string {
+  const current = isoWeekContaining(todayIso)
+  if (current && weekStart === current.start) return '本周结余'
+  const last = current ? previousIsoWeek(current.start) : null
+  if (last && weekStart === last.start) return '上周结余'
+  const week = isoWeekContaining(weekStart)
+  if (!week) return '该周结余'
+  return `${formatWeekSpanLabel(week.start, week.end)}结余`
+}
+
+/** @description 点中某一周：本周、上周用相对称呼，更早的周用日期 */
+export function dailyWeekHero(
+  income: number,
+  expense: number,
+  weekStart: string,
+  todayIso: string,
+): DailyDayHero {
+  return {
+    title: weekBalanceTitle(weekStart, todayIso),
+    amount: income - expense,
+  }
+}
+
+/** @description 周一短标签，如 `10.26` */
+export function formatWeekDayLabel(isoDay: string): string {
+  const parsed = parseIsoDay(isoDay)
+  if (!parsed) return isoDay
+  return `${parsed.month}.${pad2(parsed.day)}`
+}
+
+/** @description 完整一周，如 `11.09-11.15` */
+export function formatWeekSpanLabel(startIso: string, endIso: string): string {
+  return `${formatWeekDayLabel(startIso)}-${formatWeekDayLabel(endIso)}`
+}
+
+/**
+ * @description 切到按周时的默认周。
+ * 今天在筛选区间内则选包含今天的那一周；否则不预选，大盘保持整段结余。
+ */
+export function defaultInsightWeek(
+  range: Pick<DateRange, 'start' | 'end'>,
+  todayIso: string,
+): { start: string; end: string } | null {
+  if (!isDateInRange(todayIso, range)) return null
+  return isoWeekContaining(todayIso)
+}
+
+/**
+ * @description 含某日的 ISO 周：周一至周日。
+ * 2026-11-01 是周日，所在周为 2026-10-26～2026-11-01。
+ */
+export function isoWeekContaining(
+  isoDay: string,
+): { start: string; end: string } | null {
+  const parsed = parseIsoDay(isoDay.slice(0, 10))
+  if (!parsed) return null
+  const date = new Date(parsed.year, parsed.month - 1, parsed.day)
+  const sinceMonday = date.getDay() === 0 ? 6 : date.getDay() - 1
+  const monday = new Date(date)
+  monday.setDate(date.getDate() - sinceMonday)
+  const sunday = new Date(monday)
+  sunday.setDate(monday.getDate() + 6)
+  return { start: toLocalIsoDay(monday), end: toLocalIsoDay(sunday) }
+}
+
+/** @description 与闭区间有交集的 ISO 周，按周一排序，标签用完整周一至周日 */
+export function listIsoWeeksOverlapping(
+  range: Pick<DateRange, 'start' | 'end'>,
+): { start: string; end: string }[] {
+  const first = isoWeekContaining(range.start)
+  const last = isoWeekContaining(range.end)
+  if (!first || !last) return []
+  const weeks: { start: string; end: string }[] = []
+  let monday = first.start
+  while (monday <= last.start) {
+    const week = isoWeekContaining(monday)
+    if (!week) break
+    weeks.push(week)
+    const sunday = parseIsoDay(week.end)
+    if (!sunday) break
+    const next = new Date(sunday.year, sunday.month - 1, sunday.day + 1)
+    const nextMonday = toLocalIsoDay(next)
+    if (nextMonday <= monday) break
+    monday = nextMonday
+  }
+  return weeks
+}
+
+/** @description 把按日 map 里落在闭区间内的金额加总 */
+export function sumIsoMapInRange(
+  byDay: Record<string, number> | undefined,
+  start: string,
+  end: string,
+): number {
+  if (!byDay) return 0
+  let total = 0
+  for (const [iso, amount] of Object.entries(byDay)) {
+    if (iso >= start && iso <= end) total += Number(amount) || 0
+  }
+  return total
+}
+
 /**
  * @description 进入「按日」且尚未选中时的默认日。
  * 今天落在当前展示月（区间起始月）内则用今天；跨月则用该月在区间内的第一天。

@@ -45,6 +45,8 @@ type Props = {
   onSelectIndex: (index: number) => void
   /** 压到约 120px，去掉柱顶金额 */
   compact?: boolean
+  /** 少量柱居中，不拉满整行 */
+  clustered?: boolean
 }
 
 /** @description 柱顶只标 Top 金额，其余留白 */
@@ -85,17 +87,22 @@ export default function DailyDayBars({
   scrollRef,
   onSelectIndex,
   compact = false,
+  clustered = false,
 }: Props) {
-  const margin = compact ? CHART_MARGIN_COMPACT : CHART_MARGIN
-  const chartH = compact ? 'h-[120px]' : 'h-[168px]'
+  const margin = clustered
+    ? { top: 20, right: 0, left: -20, bottom: 0 }
+    : compact ? CHART_MARGIN_COMPACT : CHART_MARGIN
+  const chartH = clustered ? 'h-[160px] max-h-[168px]' : compact ? 'h-[120px] max-h-[120px]' : 'h-[168px]'
+  /** 整月按日柱仍横滑；短区间铺满 */
+  const fit = !clustered && rows.length > 0 && rows.length <= 6
   const yWidth = compact ? 28 : 34
-  const tickSize = compact ? 8 : 10
+  const tickSize = clustered ? 10 : compact ? 8 : 10
 
   return (
     <div
-      className={`flex w-full select-none outline-none [-webkit-tap-highlight-color:transparent] ${chartH}`}
+      className={`daily-month-chart flex w-full select-none outline-none [-webkit-tap-highlight-color:transparent] ${chartH}`}
     >
-      <div className={`h-full shrink-0 ${compact ? 'w-8' : 'w-9'}`}>
+      <div className={`h-full shrink-0 ${clustered ? 'w-9' : compact ? 'w-8' : 'w-9'}`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} margin={{ ...margin, right: 0 }}>
             <YAxis
@@ -108,7 +115,13 @@ export default function DailyDayBars({
               tickFormatter={formatDayAxisTick}
             />
             <XAxis dataKey="label" hide />
-            <Bar dataKey="barValue" fill="transparent" isAnimationActive={false} />
+            <Bar
+              dataKey="barValue"
+              fill="transparent"
+              isAnimationActive={false}
+              activeBar={false}
+              style={{ pointerEvents: 'none' }}
+            />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -117,9 +130,14 @@ export default function DailyDayBars({
         ref={scrollRef}
         className="relative min-w-0 flex-1 overflow-x-auto [-webkit-overflow-scrolling:touch]"
       >
-        <div className="relative h-full min-w-[500px]">
+        <div className={`relative h-full ${clustered || fit ? 'w-full' : 'min-w-[500px]'}`}>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={rows} margin={margin} barCategoryGap="18%">
+            <BarChart
+              data={rows}
+              margin={margin}
+              barCategoryGap={clustered ? 12 : '18%'}
+              barGap={clustered ? 8 : 4}
+            >
               <CartesianGrid
                 vertical={false}
                 strokeDasharray="3 3"
@@ -130,25 +148,28 @@ export default function DailyDayBars({
                 axisLine={{ stroke: '#e5e7eb' }}
                 tickLine={false}
                 interval={0}
-                tick={{ fill: '#c4c0ba', fontSize: compact ? 8 : 9 }}
+                tick={{
+                  fill: '#cbd5e1',
+                  fontSize: clustered ? 10 : compact ? (fit ? 10 : 8) : 9,
+                }}
               />
               <YAxis hide domain={[0, yMax]} />
               <Bar
                 dataKey="barValue"
                 radius={[4, 4, 0, 0]}
-                maxBarSize={compact ? 12 : 14}
+                minPointSize={clustered ? 4 : undefined}
+                maxBarSize={clustered ? 40 : compact ? (fit ? 28 : 12) : 14}
                 isAnimationActive={false}
                 activeBar={false}
                 style={{ pointerEvents: 'none' }}
               >
                 {rows.map((row) => {
                   const picked = Boolean(activeKey) && row.key === activeKey
-                  const fill =
-                    row.amount <= 0
+                  const fill = picked
+                    ? FILL_ACTIVE
+                    : row.amount <= 0
                       ? FILL_EMPTY
-                      : picked
-                        ? FILL_ACTIVE
-                        : FILL_DAY
+                      : FILL_DAY
                   return (
                     <Cell
                       key={row.key}
@@ -185,7 +206,7 @@ export default function DailyDayBars({
               <button
                 key={row.key}
                 type="button"
-                aria-label={`${formatDayCompareLabel(row.key)} ${moneyLabel}`}
+                aria-label={`${row.label || formatDayCompareLabel(row.key)} ${moneyLabel}`}
                 aria-pressed={Boolean(activeKey) && row.key === activeKey}
                 className="h-full min-w-0 flex-1 bg-transparent outline-none [-webkit-tap-highlight-color:transparent]"
                 onClick={() => onSelectIndex(index)}

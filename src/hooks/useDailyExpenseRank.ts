@@ -15,12 +15,19 @@ type Args = {
   dateRange: DateRange
   /** false 时不拉数（详情未打开） */
   enabled: boolean
+  /** 与统计页细分类一致；空则不限 */
+  category?: string
 }
 
 /**
  * @description 打开详情后按金额倒序分页；loadMore 追加下一页。
  */
-export function useDailyExpenseRank({ spaceId, dateRange, enabled }: Args) {
+export function useDailyExpenseRank({
+  spaceId,
+  dateRange,
+  enabled,
+  category = '',
+}: Args) {
   const [items, setItems] = useState<Expense[]>([])
   const [page, setPage] = useState(0)
   const [hasMore, setHasMore] = useState(true)
@@ -47,8 +54,9 @@ export function useDailyExpenseRank({ spaceId, dateRange, enabled }: Args) {
         dateStart: dateRange.start,
         dateEnd: dateRange.end,
         transactionType: 'expense',
+        category: category || undefined,
         sort: '-amount,-date',
-        requestKey: `rank:${id}:${dateRange.start}:${dateRange.end}:1`,
+        requestKey: `rank:${id}:${dateRange.start}:${dateRange.end}:${category}:1`,
       })
       if (seq !== seqRef.current) return
       setItems(result.items)
@@ -63,7 +71,7 @@ export function useDailyExpenseRank({ spaceId, dateRange, enabled }: Args) {
     } finally {
       if (seq === seqRef.current) setIsLoading(false)
     }
-  }, [spaceId, dateRange.start, dateRange.end, enabled])
+  }, [spaceId, dateRange.start, dateRange.end, enabled, category])
 
   useEffect(() => {
     void reload()
@@ -83,8 +91,9 @@ export function useDailyExpenseRank({ spaceId, dateRange, enabled }: Args) {
         dateStart: dateRange.start,
         dateEnd: dateRange.end,
         transactionType: 'expense',
+        category: category || undefined,
         sort: '-amount,-date',
-        requestKey: `rank:${id}:${dateRange.start}:${dateRange.end}:${nextPage}`,
+        requestKey: `rank:${id}:${dateRange.start}:${dateRange.end}:${category}:${nextPage}`,
       })
       setItems((prev) => {
         const seen = new Set(prev.map((row) => row.id))
@@ -106,6 +115,7 @@ export function useDailyExpenseRank({ spaceId, dateRange, enabled }: Args) {
     spaceId,
     dateRange.start,
     dateRange.end,
+    category,
     enabled,
     isLoading,
     isLoadingMore,

@@ -19,6 +19,8 @@ type Props = {
   dateRange: DateRange
   /** 短区间已拉明细时优先本地 Top5，避免重复请求 */
   expenses: Expense[]
+  /** 细分类；空则不限。远程排行与本地预览共用 */
+  category?: string
   onEdit: (id: string) => void
 }
 
@@ -34,6 +36,7 @@ export default function DailyExpenseRank({
   spaceId,
   dateRange,
   expenses,
+  category = '',
   onEdit,
 }: Props) {
   const currencyMode = useCurrencyDisplayMode()
@@ -53,6 +56,7 @@ export default function DailyExpenseRank({
     spaceId,
     dateRange,
     enabled: needRemotePreview,
+    category,
   })
 
   const topRows = useMemo(() => {
@@ -136,6 +140,7 @@ export default function DailyExpenseRank({
         open={sheetOpen}
         spaceId={spaceId}
         dateRange={dateRange}
+        category={category}
         onClose={() => setSheetOpen(false)}
         onEdit={onEdit}
       />
