@@ -36,6 +36,7 @@ export default function ExpenseAmountField({
   const rates = useExchangeRates()
   const currencyMode = useCurrencyDisplayMode()
   const amountFilled = amount.trim().length > 0
+  const amountCompact = amount.length > 7 || /[+\-×÷]/.test(amount)
   const amountNum = Number(amount.replace(/,/g, ''))
   const converted =
     amountFilled && Number.isFinite(amountNum) && amountNum > 0
@@ -61,9 +62,9 @@ export default function ExpenseAmountField({
           }}
         />
         <input
-          className={`min-w-0 flex-1 scroll-mb-28 appearance-none border-none bg-transparent text-6xl font-light leading-none tracking-tight outline-none placeholder:text-mute focus:outline-none caret-transparent ${
-            amountFilled || numPadOpen ? 'text-ink-deep' : 'text-mute'
-          }`}
+          className={`min-w-0 flex-1 scroll-mb-28 appearance-none border-none bg-transparent font-light leading-none tracking-tight outline-none placeholder:text-mute focus:outline-none caret-transparent ${
+            amountCompact ? 'text-3xl' : 'text-6xl'
+          } ${amountFilled || numPadOpen ? 'text-ink-deep' : 'text-mute'}`}
           inputMode="none"
           readOnly
           type="text"

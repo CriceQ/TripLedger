@@ -1,9 +1,9 @@
 {
-  "version": "2.3.1",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.3.1/TripLedger-2.3.1-android.apk",
+  "version": "2.4.0",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.4.0/TripLedger-2.4.0-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "重点更新：\n- 按日打开时默认选中今天这根柱"
+    "重点更新：\n- 金额键盘新增加减乘除\n- 多笔费用可以直接累加"
   ],
-  "notes": "按日打开时默认选中今天这根柱"
+  "notes": "金额键盘新增加减乘除，多笔费用可以直接累加"
 }

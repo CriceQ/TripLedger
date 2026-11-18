@@ -1,16 +1,19 @@
 /**
  * @file 底部浮层金额数字键盘（实体按键 + 轻震动）
- * @description 退格支持长按清空：≥500ms 清金额并加重震动；短按仍只删一位。
+ * @description 右侧一列为加减乘除。完成或收起时把算式收成金额。
  */
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import AmountPadBackspace from '@/components/ui/AmountPadBackspace'
 import { registerModalDismiss } from '@/hooks/modalDismissGate'
 import { useOverlayPresence } from '@/hooks/useOverlayPresence'
 import {
   applyAmountPadKey,
+  evaluateAmountExpression,
+  finalizeAmountExpression,
   type AmountPadKey,
 } from '@/utils/amountNumPad'
-import { lightImpact, mediumImpact } from '@/utils/haptics'
+import { lightImpact } from '@/utils/haptics'
 
 type Props = {
   open: boolean
@@ -23,112 +26,39 @@ const GRID_KEYS: AmountPadKey[] = [
   '1',
   '2',
   '3',
+  '+',
   '4',
   '5',
   '6',
+  '-',
   '7',
   '8',
   '9',
+  '×',
   '.',
   '0',
   'backspace',
+  '÷',
 ]
 
-/** 长按判定阈值：防误触，短于此仍走单次退格 */
-const BACKSPACE_LONG_PRESS_MS = 500
+const KEY_LABEL: Partial<Record<AmountPadKey, string>> = {
+  '.': '.',
+  '+': '+',
+  '-': '−',
+  '×': '×',
+  '÷': '÷',
+}
+
+const KEY_NAME: Partial<Record<AmountPadKey, string>> = {
+  '.': '小数点',
+  '+': '加',
+  '-': '减',
+  '×': '乘',
+  '÷': '除',
+}
 
 const keyBase =
-  'flex min-h-0 items-center justify-center rounded-2xl bg-paper text-[1.65rem] font-light text-ink-deep transition-all duration-100 active:scale-95 active:bg-line-soft'
-
-function DeleteIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="h-6 w-6"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z" />
-      <path d="m18 9-6 6" />
-      <path d="m12 9 6 6" />
-    </svg>
-  )
-}
-
-/**
- * @description 退格键：短按删一位；长按清空整段金额，松开不再触发退格。
- */
-function BackspaceKey({
-  value,
-  onChange,
-}: {
-  value: string
-  onChange: (next: string) => void
-}) {
-  const timerRef = useRef<number | null>(null)
-  const longPressedRef = useRef(false)
-  const valueRef = useRef(value)
-  valueRef.current = value
-
-  function clearTimer() {
-    if (timerRef.current == null) return
-    window.clearTimeout(timerRef.current)
-    timerRef.current = null
-  }
-
-  useEffect(() => () => clearTimer(), [])
-
-  function handlePointerDown() {
-    longPressedRef.current = false
-    clearTimer()
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = null
-      longPressedRef.current = true
-      void mediumImpact()
-      onChange('')
-    }, BACKSPACE_LONG_PRESS_MS)
-  }
-
-  /** @param commitShort 抬起时是否允许短按退格（滑出/取消则否） */
-  function handlePointerEnd(commitShort: boolean) {
-    const wasLong = longPressedRef.current
-    clearTimer()
-    if (wasLong) {
-      // 长按已清空：吞掉随后的短按，避免清空后再删一位
-      longPressedRef.current = false
-      return
-    }
-    if (!commitShort) return
-    void lightImpact()
-    onChange(applyAmountPadKey(valueRef.current, 'backspace'))
-  }
-
-  return (
-    <button
-      type="button"
-      aria-label="退格，长按清空"
-      className={`${keyBase} h-[52px] touch-manipulation select-none`}
-      onPointerDown={(event) => {
-        // 仅主指针；避免多指重复开定时器
-        if (!event.isPrimary) return
-        handlePointerDown()
-      }}
-      onPointerUp={(event) => {
-        if (!event.isPrimary) return
-        handlePointerEnd(true)
-      }}
-      onPointerCancel={() => handlePointerEnd(false)}
-      onPointerLeave={() => handlePointerEnd(false)}
-      onContextMenu={(event) => event.preventDefault()}
-    >
-      <DeleteIcon />
-    </button>
-  )
-}
+  'flex min-h-0 items-center justify-center rounded-2xl bg-paper text-2xl font-light text-ink-deep transition-all duration-100 active:scale-95 active:bg-line-soft'
 
 /** 金额专用数字键盘：遮罩点空白收起，完成键确认 */
 export default function AmountNumPad({
@@ -138,33 +68,60 @@ export default function AmountNumPad({
   onClose,
 }: Props) {
   const { mounted, shown } = useOverlayPresence(open)
+  const valueRef = useRef(value)
+  const onChangeRef = useRef(onChange)
+  const wasOpenRef = useRef(open)
+  valueRef.current = value
+  onChangeRef.current = onChange
 
   useEffect(() => {
     if (!open) return
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault()
-        onClose()
+        pressDone()
       }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
+  }, [open, value, onChange, onClose])
 
   useEffect(() => {
     if (!open) return
-    return registerModalDismiss(onClose)
-  }, [open, onClose])
+    return registerModalDismiss(pressDone)
+  }, [open, value, onChange, onClose])
+
+  // 切币种或点到别的输入框时，父级会直接关掉键盘，这里把没按「完成」的算式收成金额
+  useEffect(() => {
+    const wasOpen = wasOpenRef.current
+    wasOpenRef.current = open
+    if (!wasOpen || open) return
+    const raw = valueRef.current
+    if (/[+\-×÷]/.test(raw) && evaluateAmountExpression(raw) == null) return
+    const next = finalizeAmountExpression(raw)
+    if (next !== raw) onChangeRef.current(next)
+  }, [open])
 
   function pressKey(key: AmountPadKey) {
     void lightImpact()
     onChange(applyAmountPadKey(value, key))
   }
 
+  /** 除以 0 这类算不出来的式子留在键盘上，不写进金额 */
+  function expressionStuck(raw: string): boolean {
+    if (!/[+\-×÷]/.test(raw)) return false
+    return evaluateAmountExpression(raw) == null
+  }
+
   function pressDone() {
     void lightImpact()
+    const next = finalizeAmountExpression(value)
+    if (expressionStuck(value)) return
+    if (next !== value) onChange(next)
     onClose()
   }
+
+  const running = /[+\-×÷]/.test(value) ? evaluateAmountExpression(value) : null
 
   if (!mounted) return null
 
@@ -176,7 +133,7 @@ export default function AmountNumPad({
         className={`absolute inset-0 bg-ink/20 transition-opacity duration-200 ease-out ${
           shown ? 'opacity-100' : 'opacity-0'
         }`}
-        onClick={onClose}
+        onClick={pressDone}
       />
       <div
         role="dialog"
@@ -194,19 +151,24 @@ export default function AmountNumPad({
       >
         {/* 四周留白 + 键距拉开，避免贴边发闷 */}
         <div className="mx-auto flex max-w-md flex-col gap-2.5 px-4 pb-1 pt-4">
-          <div className="grid grid-cols-3 grid-rows-4 gap-2.5">
+          {running != null ? (
+            <p className="pr-1 text-right text-sm font-light tabular-nums text-mute">
+              = {finalizeAmountExpression(value)}
+            </p>
+          ) : null}
+          <div className="grid grid-cols-4 gap-2">
             {GRID_KEYS.map((key) =>
               key === 'backspace' ? (
-                <BackspaceKey key={key} value={value} onChange={onChange} />
+                <AmountPadBackspace key={key} value={value} onChange={onChange} />
               ) : (
                 <button
                   key={key}
                   type="button"
-                  aria-label={key === '.' ? '小数点' : key}
-                  className={`${keyBase} h-[52px]`}
+                  aria-label={KEY_NAME[key] ?? key}
+                  className={`${keyBase} h-12`}
                   onClick={() => pressKey(key)}
                 >
-                  {key}
+                  {KEY_LABEL[key] ?? key}
                 </button>
               ),
             )}
