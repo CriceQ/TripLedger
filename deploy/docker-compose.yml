@@ -1,0 +1,22 @@
+# 服务端编排（仓库路径：deploy/）
+#
+# 仓库内试用（在仓库根执行）：
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env.server.example up -d
+# 卷路径含 ../pb_*，指向仓库根的数据与 hooks。
+#
+# 安装包 /opt/TripLedger 为扁平目录：pack / 安装脚本会把 ../pb_* 改写为 ./pb_*。
+#
+# 版本对齐：同目录 .env 设 TRIPLEDGER_VERSION=x.y.z（可复制 .env.server.example）
+services:
+  tripledger:
+    image: crpi-pufgcnkw5cd3g9j0.cn-shenzhen.personal.cr.aliyuncs.com/circe/app:${TRIPLEDGER_VERSION:-latest}
+    container_name: tripledger
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    volumes:
+      - ../pb_data:/pb_data
+      # 热更新服务端聚合路由（不重打镜像）；镜像内已有同目录作兜底
+      - ../pb_hooks:/app/pb_hooks
+      # 公网只暴露薄落地页，覆盖镜像内完整 SPA（tripledger.sh update 会刷新 version.json）
+      - ./pb_public_thin:/app/pb_public:ro

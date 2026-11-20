@@ -18,6 +18,7 @@ dist-ssr
 .env.*
 !.env.example
 !.env.server.example
+!deploy/.env.server.example
 **/*.pem
 **/*.p12
 **/*.jks
@@ -76,6 +77,9 @@ scripts/export-test.csv
 scripts/*.nginx.*
 scripts/*.conf
 scripts/verify.html
+
+# 禁止再往仓库根乱扔临时物；一次性脚本 / 导出物放 _local/（不入库）
+_local/
 
 # Editor directories and files
 .vscode/*

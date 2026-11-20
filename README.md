@@ -85,7 +85,7 @@ services:
       - ./pb_hooks:/app/pb_hooks
 ```
 
-同目录 `.env`（可复制仓库内 `.env.server.example`）：
+同目录 `.env`（可复制仓库内 `deploy/.env.server.example`）：
 
 ```bash
 TRIPLEDGER_VERSION=latest
@@ -94,9 +94,9 @@ TRIPLEDGER_VERSION=latest
 **服务器（推荐一键安装）：** 机器已装 Docker 后执行：
 
 ```bash
-curl -fsSL https://gitee.com/PencilSilent/trip-ledger/raw/main/tripledger_install.sh | sudo bash
+curl -fsSL https://gitee.com/PencilSilent/trip-ledger/raw/main/deploy/tripledger_install.sh | sudo bash
 # 钉死版本安装示例：
-# TRIPLEDGER_VERSION=2.0.1 sudo -E bash tripledger_install.sh
+# TRIPLEDGER_VERSION=2.0.1 sudo -E bash deploy/tripledger_install.sh
 ```
 
 会自动创建 `/opt/TripLedger`、写入 `docker-compose.yml` + `.env`、`docker pull` 并启动。

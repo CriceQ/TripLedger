@@ -58,7 +58,7 @@ elif [ -f /opt/pocketbase/pocketbase ]; then
 fi
 
 echo "==> build & start (standard compose)"
-docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.yml up -d --build
 
 sleep 3
 curl -sf http://127.0.0.1:8090/api/health && echo

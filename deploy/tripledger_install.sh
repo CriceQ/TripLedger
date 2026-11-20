@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # 拾旅 TripLedger · 一键安装服务端
 # 用法（推荐）：
-#   curl -fsSL https://gitee.com/PencilSilent/trip-ledger/raw/main/tripledger_install.sh | sudo bash
-# 或下载后：
-#   sudo bash tripledger_install.sh
+#   curl -fsSL https://gitee.com/PencilSilent/trip-ledger/raw/main/deploy/tripledger_install.sh | sudo bash
 #
 # 会创建 /opt/TripLedger、写入 compose/管理脚本、docker pull 并启动。
 set -euo pipefail
@@ -39,21 +37,23 @@ need_docker() {
 fetch_file() {
   local name="$1"
   local dest="$2"
-  # 1) 与 tripledger_install.sh 同目录（解压安装包 / 克隆仓库时）
+  # 1) 与本脚本同目录（离线包扁平布局 / deploy/ 同级）
   if [[ -n "${SELF_DIR}" && -f "${SELF_DIR}/${name}" ]]; then
     cp -f "${SELF_DIR}/${name}" "${dest}"
     echo "  · 使用本地 ${SELF_DIR}/${name}"
     return 0
   fi
-  # 2) 在线拉取
-  local url
-  for url in "${RAW_BASE}/${name}" "${RAW_FALLBACK}/${name}"; do
-    echo "  · 下载 ${url}"
-    if curl -fsSL --connect-timeout 15 --max-time 120 "${url}" -o "${dest}"; then
-      return 0
-    fi
+  # 2) 在线拉取：优先 deploy/，兼容旧根路径
+  local rel url
+  for rel in "deploy/${name}" "${name}"; do
+    for url in "${RAW_BASE}/${rel}" "${RAW_FALLBACK}/${rel}"; do
+      echo "  · 下载 ${url}"
+      if curl -fsSL --connect-timeout 15 --max-time 120 "${url}" -o "${dest}"; then
+        return 0
+      fi
+    done
   done
-  echo "错误: 无法获取 ${name}。请检查网络，或把 docker-compose.yml、tripledger.sh 与 tripledger_install.sh 放在同一目录再运行。"
+  echo "错误: 无法获取 ${name}。请检查网络，或把 docker-compose.yml、tripledger.sh 与本脚本放在同一目录再运行。"
   exit 1
 }
 
@@ -98,12 +98,29 @@ echo
 mkdir -p "${INSTALL_DIR}"
 cd "${INSTALL_DIR}"
 
+# 仓库 deploy/ 的 compose 使用 ../pb_*；安装目录扁平，需改成 ./pb_*
+flatten_compose() {
+  local src="$1"
+  local dest="$2"
+  sed -e 's|- \.\./pb_data:|- ./pb_data:|g' \
+    -e 's|- \.\./pb_hooks:|- ./pb_hooks:|g' \
+    "${src}" >"${dest}"
+}
+
 echo "==> 安装管理文件"
+compose_src=""
 if [[ -n "${SELF_DIR}" && -f "${SELF_DIR}/docker-compose.yml" ]]; then
-  cp -f "${SELF_DIR}/docker-compose.yml" "${INSTALL_DIR}/docker-compose.yml"
-  echo "  · 使用本地 docker-compose.yml"
-elif curl -fsSL --connect-timeout 15 --max-time 60 "${RAW_BASE}/docker-compose.yml" -o "${INSTALL_DIR}/docker-compose.yml" \
-  || curl -fsSL --connect-timeout 15 --max-time 60 "${RAW_FALLBACK}/docker-compose.yml" -o "${INSTALL_DIR}/docker-compose.yml"; then
+  compose_src="${SELF_DIR}/docker-compose.yml"
+fi
+if [[ -n "${compose_src}" ]]; then
+  flatten_compose "${compose_src}" "${INSTALL_DIR}/docker-compose.yml"
+  echo "  · 使用本地 ${compose_src}"
+elif curl -fsSL --connect-timeout 15 --max-time 60 "${RAW_BASE}/deploy/docker-compose.yml" -o /tmp/tl-compose.yml \
+  || curl -fsSL --connect-timeout 15 --max-time 60 "${RAW_FALLBACK}/deploy/docker-compose.yml" -o /tmp/tl-compose.yml \
+  || curl -fsSL --connect-timeout 15 --max-time 60 "${RAW_BASE}/docker-compose.yml" -o /tmp/tl-compose.yml \
+  || curl -fsSL --connect-timeout 15 --max-time 60 "${RAW_FALLBACK}/docker-compose.yml" -o /tmp/tl-compose.yml; then
+  flatten_compose /tmp/tl-compose.yml "${INSTALL_DIR}/docker-compose.yml"
+  rm -f /tmp/tl-compose.yml
   echo "  · 已下载 docker-compose.yml"
 else
   echo "  · 使用内置 docker-compose.yml"

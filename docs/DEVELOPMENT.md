@@ -19,6 +19,24 @@
 - 本仓库 Android 构建需 **JDK 21**（AGP / `languageVersion=21`）。勿用系统默认的 JDK 8。
 - **优先**依赖 `android/gradle.properties` 里的 `org.gradle.java.home`，不必再改系统 `JAVA_HOME`。
 
+### 仓库根目录约定
+
+根目录只放**工具链强制**的契约文件；部署与运维一律进 `deploy/`：
+
+| 保留在根 | 原因 |
+|------|------|
+| `package.json` / `package-lock.json` | npm 约定 |
+| `vite.config.ts` / `tsconfig*.json` / `index.html` / `connect.html` | Vite 约定 |
+| `capacitor.config.ts` | Capacitor 约定 |
+| `Dockerfile` / `.dockerignore` | `docker build .` |
+| `README.md` / `LICENSE` / `.gitignore` / `.env.example` | 开源与本地环境模板 |
+| `src/` `public/` `android/` `docs/` `scripts/` | 源码与工具 |
+| `pb_hooks/` `pb_migrations/` | PocketBase（镜像构建 COPY） |
+| `deploy/` | compose、安装脚本、薄落地页、server env 模板 |
+| `screenshots/` `offline/` | 文档截图、离线二进制占位 |
+
+一次性调试脚本、截图、导出包请放 `_local/`（已 gitignore），不要丢在根目录。
+
 ---
 
 ## 本地打包环境说明

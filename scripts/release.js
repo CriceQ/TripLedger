@@ -195,7 +195,7 @@ async function confirmSchemaMigrationGate() {
     log(c.yellow, '请先完成服务端数据库迁移，再继续打包：')
     log(
       c.dim,
-      '  1) 在 /opt/TripLedger：git pull && docker compose -f docker-compose.prod.yml up -d --build',
+      '  1) 在 /opt/TripLedger：docker compose pull && docker compose up -d',
     )
     log(
       c.dim,

@@ -7,8 +7,10 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readFileSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -74,21 +76,27 @@ if (!existsSync(tarPath) || statSync(tarPath).size < 1_000_000) {
 rmSync(distDir, { recursive: true, force: true })
 mkdirSync(distDir, { recursive: true })
 
-const shSrc = join(root, 'tripledger.sh')
-const composeSrc = join(root, 'docker-compose.yml')
+const shSrc = join(root, 'deploy', 'tripledger.sh')
+const composeSrc = join(root, 'deploy', 'docker-compose.yml')
 if (!existsSync(shSrc) || !existsSync(composeSrc)) {
-  fail('缺少 tripledger.sh 或 docker-compose.yml')
+  fail('缺少 deploy/tripledger.sh 或 deploy/docker-compose.yml')
 }
 
-const installSrc = join(root, 'tripledger_install.sh')
+const installSrc = join(root, 'deploy', 'tripledger_install.sh')
 if (!existsSync(installSrc)) {
-  fail('缺少 tripledger_install.sh')
+  fail('缺少 deploy/tripledger_install.sh')
 }
 copyFileSync(tarPath, join(distDir, 'tripledger.tar'))
-copyFileSync(composeSrc, join(distDir, 'docker-compose.yml'))
+// 安装包目录扁平：../pb_* → ./pb_*
+writeFileSync(
+  join(distDir, 'docker-compose.yml'),
+  readFileSync(composeSrc, 'utf8')
+    .replaceAll('../pb_data:', './pb_data:')
+    .replaceAll('../pb_hooks:', './pb_hooks:'),
+)
 copyFileSync(shSrc, join(distDir, 'tripledger.sh'))
 copyFileSync(installSrc, join(distDir, 'tripledger_install.sh'))
-const envExampleSrc = join(root, '.env.server.example')
+const envExampleSrc = join(root, 'deploy', '.env.server.example')
 if (existsSync(envExampleSrc)) {
   copyFileSync(envExampleSrc, join(distDir, '.env.server.example'))
 }

@@ -33,13 +33,13 @@ npm run pack
 对方机器已装 Docker 后，**一条命令**即可（会创建 `/opt/TripLedger`、pull 镜像并启动）：
 
 ```bash
-curl -fsSL https://gitee.com/PencilSilent/trip-ledger/raw/main/tripledger_install.sh | sudo bash
+curl -fsSL https://gitee.com/PencilSilent/trip-ledger/raw/main/deploy/tripledger_install.sh | sudo bash
 ```
 
-或下载 `tripledger_install.sh` 后：
+克隆仓库后：
 
 ```bash
-sudo bash tripledger_install.sh
+sudo bash deploy/tripledger_install.sh
 ```
 
 空库首次会自动：跑镜像内迁移 + 随机超管密码 + 探测局域网 IP 写入 Application URL；终端高亮打印凭证。  
@@ -120,7 +120,7 @@ App 启动时按 SemVer 比对：
 | App 新于服务端 | 全屏拦截，提示管理员 `bash tripledger.sh update` |
 
 `docker:push` 会同时推送 `:latest`、`:<version>`、`:v<version>`（历史版本 Tag 保留）。  
-部署目录用 `.env` 的 `TRIPLEDGER_VERSION` 与 APK 严格对齐，示例见仓库 `.env.server.example` 与 README「如何匹配对应版本」。
+部署目录用 `.env` 的 `TRIPLEDGER_VERSION` 与 APK 严格对齐，示例见仓库 `deploy/.env.server.example` 与 README「如何匹配对应版本」。
 
 ---
 
