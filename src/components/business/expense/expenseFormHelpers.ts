@@ -109,10 +109,13 @@ export function nowLocalTime(): string {
 
 /**
  * @description
- * 为当前行程挑一个合理默认日期：
- * - 行程无有效日期 → 今天
- * - 今天落在行程区间内 → 今天（记账最常见）
- * - 否则 → 行程最晚一天（已结束行程补记时更贴近）
+ * 为当前行程挑一个合理默认日期。
+ * `dates` 来自该行程已有账单日，不是行程日历起止；
+ * 今天晚于最晚账单日时仍用今天（尚未记今天时不能回落到昨天）。
+ * - 无有效日期 → 今天
+ * - 今天落在 [最早, 最晚] → 今天
+ * - 今天晚于最晚 → 今天
+ * - 今天早于最早 → 最早一天（贴近行程已有区间）
  * @param dates 行程日期列表（可能含非法项）
  * @param today 本地今天，YYYY-MM-DD
  * @returns 表单初始日期
@@ -123,7 +126,8 @@ export function defaultDateForTrip(dates: string[], today: string): string {
   const earliest = valid[0]
   const latest = valid[valid.length - 1]
   if (today >= earliest && today <= latest) return today
-  return latest
+  if (today > latest) return today
+  return earliest
 }
 
 /**

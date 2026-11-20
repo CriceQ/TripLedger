@@ -1,9 +1,9 @@
 {
-  "version": "2.4.0",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.4.0/TripLedger-2.4.0-android.apk",
+  "version": "2.4.1",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.4.1/TripLedger-2.4.1-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "重点更新：\n- 金额键盘新增加减乘除\n- 多笔费用可以直接累加"
+    "问题修复：\n- 修复记账页有时日期显示成昨天的问题"
   ],
-  "notes": "金额键盘新增加减乘除，多笔费用可以直接累加"
+  "notes": "修复记账页有时日期显示成昨天的问题"
 }
