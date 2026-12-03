@@ -5,7 +5,6 @@ import PullToRefresh from 'react-simple-pull-to-refresh'
 import ExpenseList from '@/components/business/expense/ExpenseList'
 import SettlementModal from '@/components/business/shared/SettlementModal'
 import type { DailyInsightView } from '@/components/business/summary/DailyInsightPanel'
-import ExpenseSortToggle from '@/components/business/summary/ExpenseSortToggle'
 import Summary from '@/components/business/Summary'
 import { normalizeTripName } from '@/components/business/trip/createTripModalHelpers'
 import {
@@ -23,12 +22,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import { showToast } from '@/components/ui/Toast'
 import { registerModalDismiss } from '@/hooks/modalDismissGate'
 import { useListSelectMode } from '@/hooks/useListSelectMode'
-import {
-  loadExpenseSortPref,
-  loadSettlementEnabled,
-  saveExpenseSortPref,
-  type ExpenseSortBy,
-} from '@/lib/storage'
+import { loadSettlementEnabled } from '@/lib/storage'
 import {
   CATEGORIES,
   INCOME_CATEGORIES,
@@ -130,7 +124,6 @@ export function TripDetail({
   const [detailDay, setDetailDay] = useState<string>('')
   /** 日常默认「按日」；旅行账本不走洞察分段 */
   const [insightView, setInsightView] = useState<DailyInsightView>('day')
-  const [sortBy, setSortBy] = useState<ExpenseSortBy>(loadExpenseSortPref)
   const [swipeResetKey, setSwipeResetKey] = useState(0)
   const [settlementOpen, setSettlementOpen] = useState(false)
   const [settlementEnabled, setSettlementEnabled] = useState(loadSettlementEnabled)
@@ -177,15 +170,9 @@ export function TripDetail({
       if (detailSub && expense.category !== detailSub) return false
       return true
     })
-    return sortExpensesBy(filtered, sortBy)
-  }, [detailTx, detailSub, detailDay, expenses, isDailySpace, sortBy])
-
-  function toggleSortBy() {
-    const next: ExpenseSortBy = sortBy === 'expense' ? 'created' : 'expense'
-    setSortBy(next)
-    saveExpenseSortPref(next)
-    setSwipeResetKey((key) => key + 1)
-  }
+    // 行程/明细流水固定按记录时间新→旧，不再提供消费时间切换
+    return sortExpensesBy(filtered, 'created')
+  }, [detailTx, detailSub, detailDay, expenses, isDailySpace])
 
   const itemIds = useMemo(
     () => filteredList.map((expense) => expense.id),
@@ -560,9 +547,6 @@ export function TripDetail({
                 }
                 dateRange={isDailyHome ? dateRange : undefined}
               />
-              <div className="flex justify-end py-0.5">
-                <ExpenseSortToggle sortBy={sortBy} onToggle={toggleSortBy} />
-              </div>
             </div>
           ) : null}
           <div className="flex flex-col">
@@ -586,7 +570,7 @@ export function TripDetail({
               </div>
             ) : (
               <div
-                key={`list-${detailTx || 'all'}-${detailSub || 'all'}-${detailDay || 'day'}-${sortBy}`}
+                key={`list-${detailTx || 'all'}-${detailSub || 'all'}-${detailDay || 'day'}`}
                 className="soft-enter"
               >
                 <ExpenseList
