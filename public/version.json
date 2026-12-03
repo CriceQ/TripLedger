@@ -1,9 +1,9 @@
 {
-  "version": "2.4.2",
-  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.4.2/TripLedger-2.4.2-android.apk",
+  "version": "2.4.3",
+  "apkUrl": "https://gitee.com/PencilSilent/trip-ledger/releases/download/v2.4.3/TripLedger-2.4.3-android.apk",
   "iosUrl": "",
   "releaseNotes": [
-    "重点更新：\n- 行程流水改按记录时间排序"
+    "问题修复：\n- 修复编辑返回与行程流水排序"
   ],
-  "notes": "行程流水改按记录时间排序"
+  "notes": "修复编辑返回与行程流水排序"
 }

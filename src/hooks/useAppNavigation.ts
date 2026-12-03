@@ -124,13 +124,12 @@ export function useAppNavigation() {
       return
     }
 
-    // 优先级 3：足迹里正在编辑或记一笔。先回到列表侧，而不是退出应用。
+    // 优先级 3：足迹里正在编辑或记一笔。关表单即可；保留 selectedTrip 以回到行程明细。
     if (editingIdRef.current || listComposerRef.current) {
       const active = document.activeElement
       if (active instanceof HTMLElement) active.blur()
       setEditingId(null)
       setListComposer(false)
-      setSelectedTrip(null)
       setActiveTab('list')
       window.scrollTo({ top: 0 })
       return
@@ -362,8 +361,7 @@ export function useAppNavigation() {
     if (active instanceof HTMLElement) active.blur()
     setEditingId(null)
     setListComposer(false)
-    // 日常若误留 selectedTrip（占位名），清掉以免壳层 unlock
-    setSelectedTrip(null)
+    // 保留 selectedTrip：旅行编辑/记一笔返回仍停在该行程明细，而不是足迹封面列表
     setActiveTab('list')
     window.scrollTo({ top: 0 })
     document.documentElement.scrollTop = 0

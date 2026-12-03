@@ -170,8 +170,8 @@ export function TripDetail({
       if (detailSub && expense.category !== detailSub) return false
       return true
     })
-    // 行程/明细流水固定按记录时间新→旧，不再提供消费时间切换
-    return sortExpensesBy(filtered, 'created')
+    // 流水固定按卡片展示的消费时间（date+time）新→旧，不再提供切换
+    return sortExpensesBy(filtered, 'expense')
   }, [detailTx, detailSub, detailDay, expenses, isDailySpace])
 
   const itemIds = useMemo(
